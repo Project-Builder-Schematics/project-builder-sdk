@@ -130,7 +130,7 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
       seed: { ...run.seed },
       packageDir: run.packageDir,
       declaredDialects: run.library?.declares ?? run.declaredDialects,
-      ...(evaluation ? { role: "evaluation" as const, schematic: `app:${run.schematic}` } : {}),
+      ...(evaluation ? { role: "evaluation" as const, name: `app:${run.schematic}` } : {}),
     }
   );
   return { result, ran };
