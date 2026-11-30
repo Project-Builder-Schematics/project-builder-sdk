@@ -16,7 +16,7 @@
 import { dirname, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync, statSync } from "node:fs";
-import { defineFactory } from "../../../authoring/application/usecases/run-factory/context.ts";
+import { defineFactory, describeFactory } from "../../../authoring/application/usecases/run-factory/context.ts";
 import { authoringOrigin, describeJsonSyntaxError } from "../../../authoring/application/usecases/run-factory/driving.ts";
 import { FrameReader, FrameFault } from "../../../../acl/irwire/frame-reader.ts";
 import { WIRE_PROTOCOL_VERSION, isStructurallyValidGreeting, versionMatches } from "../../../../shared-kernel/wire-protocol.ts";
@@ -114,7 +114,8 @@ function parseDialects(value: string): DeclaredDialect[] | undefined {
 
 // REQ-RUN-01: `--factory <url>#<export>` required; exactly one of `--input <json>` XOR
 // `--input-file <path>`; `--dialects <json>` optional, absent meaning none declared; `--role`
-// and `--name` optional, the root's role and qualified name the engine passes unread (CA-19);
+// and `--name` optional, the root's role and qualified name (CA-19), `--name` also naming a
+// factory outside the project root in the failure note;
 // `--project-root` optional, the absolute path every message names paths relative to; any
 // unrecognized flag fails closed.
 function parseArgv(argv: string[]): ParsedArgv | { error: string } {
@@ -422,9 +423,10 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
   // the factory's own directory — schema-derived validation and reserved-name checks apply
   // identically on both vehicles.
   const packageDir = dirname(fileURLToPath(new URL(moduleUrl)));
+  const packageFiles = nodePackageFilesUnder(parsed.projectRoot);
   const run = defineFactory(exportResolution.fn, {
     packageDir,
-    packageFiles: nodePackageFilesUnder(parsed.projectRoot),
+    packageFiles,
     declaredDialects: parsed.dialects.map(({ name }) => name),
   });
 
@@ -460,7 +462,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
         : err instanceof Error
           ? scrubAbsolutePaths(err.message, parsed.projectRoot)
           : "run failed";
-    note(io, `pbuilder-runner: ${label}`);
+    note(io, `pbuilder-runner: ${describeFactory({ files: packageFiles, dir: packageDir, name: parsed.name })} failed: ${label}`);
     return classifyExitCode(err);
   }
 }

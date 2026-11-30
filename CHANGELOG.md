@@ -16,6 +16,22 @@ for them, not a summary claiming no migration is needed.
   not declared. `runFactoryForTest` answers it for an unknown child of a known collection, which
   was a plain `Error`.
 
+### The runner names a failing factory without a path
+
+- **Changed**: a factory that fails ends the run with `pbuilder-runner: factory at <folder>
+  failed: <message>` instead of `pbuilder-runner: <message>`, with `<folder>` relative to the
+  project root. A factory whose package lies outside the project root is named
+  `factory <collection:schematic>` when the runner received `--name`, else just `factory`; the
+  name of the factory never carries a `../` chain or an absolute path. The `<message>` is
+  scrubbed as before, so a path outside the project root inside it still reads as a relative
+  path. The `[pbuilder] factory at <dir>:`
+  package warnings follow the same rule, so a package outside the working directory under
+  `runFactoryForTest` is now `[pbuilder] factory:`.
+  Migration: an engine or a test that matched `pbuilder-runner: <message>` matches the new
+  prefix; the exit codes are unchanged.
+- **Added**: the runner accepts `--name` without `--role`, for a generator. It only names the
+  factory in the runner's messages.
+
 ## 0.22.0
 
 ### Invoking a child schematic

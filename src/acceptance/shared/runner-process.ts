@@ -39,14 +39,15 @@ function takeFrames(buffer: Buffer, onFrame: (value: unknown) => void): Buffer {
 }
 
 /**
- * Spawns the runner bin with `argv` and stands in for the engine on the wire: greets it, then
- * answers each request with `answer` until the runner exits.
+ * Spawns the runner bin with `argv`, in `cwd` when given, and stands in for the engine on the
+ * wire: greets it, then answers each request with `answer` until the runner exits.
  */
 export async function serveRunner(
   argv: readonly string[],
-  answer: (request: RunnerRequest) => unknown
+  answer: (request: RunnerRequest) => unknown,
+  cwd?: string
 ): Promise<{ exitCode: number; stderr: string; requests: readonly RunnerRequest[] }> {
-  const runner = Bun.spawn(["bun", RUNNER, ...argv], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+  const runner = Bun.spawn(["bun", RUNNER, ...argv], { stdin: "pipe", stdout: "pipe", stderr: "pipe", ...(cwd === undefined ? {} : { cwd }) });
   const requests: RunnerRequest[] = [];
   runner.stdin.write(greeting());
   runner.stdin.flush();

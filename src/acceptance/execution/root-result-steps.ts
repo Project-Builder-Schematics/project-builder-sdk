@@ -1,5 +1,6 @@
 import { expect } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { StepDefinition, World } from "../runner/steps.ts";
@@ -17,6 +18,14 @@ interface RootRun {
   declared?: string;
   /** JavaScript source of the returned value; `undefined` returns nothing. */
   returns?: string;
+  /** R-1: the workspace-relative directory of the root's package; the runner then gets the workspace as --project-root and an empty working directory. */
+  packageDir?: string;
+  /** R-1: the root's package lives beside the workspace, as an installed collection does. */
+  outside?: true;
+  /** The folder holding the workspace and any package beside it, removed after the Run. */
+  base?: string;
+  /** The root throws before it does anything else. */
+  fails?: true;
   outcome?: RootOutcome;
 }
 
@@ -60,14 +69,14 @@ let packages = 0;
  * Under this package's node_modules, as the A-16 steps do, so the factory resolves this SDK and
  * the runner's single-instance probe passes. The caller removes the folder.
  */
-function writePackage(run: RootRun): string {
-  const dir = join(PROJECT_ROOT, "node_modules/.pbuilder-acceptance", `root-${process.pid}-${packages++}`);
+function writePackage(run: RootRun, dir: string): string {
   mkdirSync(dir, { recursive: true });
   const commons = pathToFileURL(join(PROJECT_ROOT, "src/commons/index.ts")).href;
   const creates = run.creates.map(({ path, text }) => `  create(${JSON.stringify(path)}, { template: ${JSON.stringify(text)}, options: {} });`);
   const factory = [
     `import { create } from ${JSON.stringify(commons)};`,
     "export default function factory() {",
+    ...(run.fails ? ['  throw new Error("the root schematic failed");'] : []),
     ...creates,
     ...(run.returns === undefined ? [] : [`  return ${run.returns};`]),
     "}",
@@ -81,15 +90,22 @@ function writePackage(run: RootRun): string {
 
 async function carryOut(world: World, commit: boolean): Promise<void> {
   const run = rootRun(world);
-  const dir = writePackage(run);
+  const base = (run.base = join(PROJECT_ROOT, "node_modules/.pbuilder-acceptance", `root-${process.pid}-${packages++}`));
+  const workspace = join(base, "workspace");
+  // R-1: the engine starts the runner in an empty directory and names the workspace root.
+  const located = run.packageDir !== undefined || run.outside === true;
+  let cwd: string | undefined;
   try {
-    run.outcome = await serve(dir, commit);
+    const dir = writePackage(run, run.outside ? join(base, "package") : join(workspace, run.packageDir ?? ""));
+    if (located) cwd = mkdtempSync(join(tmpdir(), "pbuilder-acceptance-cwd-"));
+    run.outcome = await serve(dir, commit, located ? ["--project-root", workspace] : [], cwd);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(base, { recursive: true, force: true });
+    if (cwd !== undefined) rmSync(cwd, { recursive: true, force: true });
   }
 }
 
-async function serve(dir: string, commit: boolean): Promise<RootOutcome> {
+async function serve(dir: string, commit: boolean, extraArgv: readonly string[], cwd: string | undefined): Promise<RootOutcome> {
   const staged = new Map<string, string>();
   const disk = new Map<string, string>();
   const answer = (request: Request): unknown => {
@@ -108,7 +124,7 @@ async function serve(dir: string, commit: boolean): Promise<RootOutcome> {
         return {};
     }
   };
-  const served = await serveRunner(["--factory", pathToFileURL(join(dir, "factory.js")).href, "--input", "{}"], answer);
+  const served = await serveRunner(["--factory", pathToFileURL(join(dir, "factory.js")).href, "--input", "{}", ...extraArgv], answer, cwd);
   return { ...served, disk };
 }
 
@@ -168,7 +184,36 @@ export const ROOT_RESULT_STEPS: readonly StepDefinition[] = [
     phrase: 'the root schematic declares no Result and returns the value "{value}" of type "{actual}"',
     run: (world, [value, actual]) => void (rootRun(world).returns = valueSource(value as string, actual as string)),
   },
+  {
+    phrase: 'the package of the root schematic lives inside the workspace at the directory "{dir}"',
+    run: (world, [dir]) => void (rootRun(world).packageDir = dir as string),
+  },
+  { phrase: "the package of the root schematic lives outside the workspace", run: (world) => void (rootRun(world).outside = true) },
+  { phrase: "a Run whose root schematic fails", run: (world) => void (rootRun(world).fails = true) },
   { phrase: "the Run is committed", run: (world) => carryOut(world, true) },
+  {
+    phrase: "the Run fails because the root schematic failed",
+    run: (world) => {
+      const run = outcome(world);
+      expect(run.exitCode).not.toBe(0);
+      expect(run.requests.some((request) => request.method === "ir.commit")).toBe(false);
+      expect(run.stderr).toContain("the root schematic failed");
+    },
+  },
+  {
+    phrase: 'the failure names the folder of the root schematic as "{dir}"',
+    run: (world, [dir]) => void expect(outcome(world).stderr).toContain(`pbuilder-runner: factory at ${dir as string} failed: the root schematic failed\n`),
+  },
+  {
+    // The runner has no --name for a generator root, so the failure names the factory by no name.
+    phrase: "the failure names no path outside the workspace",
+    run: (world) => {
+      const { stderr } = outcome(world);
+      expect(stderr).toContain("pbuilder-runner: factory failed: the root schematic failed\n");
+      expect(stderr).not.toContain("../");
+      expect(stderr).not.toContain(rootRun(world).base as string);
+    },
+  },
   { phrase: "the Run is performed as a Dry Run", run: (world) => carryOut(world, false) },
   {
     phrase: "the Commit succeeds",

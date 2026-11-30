@@ -4,7 +4,7 @@
 // directory stays the project root.
 
 import { describe, it, expect, afterEach, spyOn } from "bun:test";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -118,4 +118,40 @@ describe("sdk#99 — --project-root anchors every path in the runner's messages"
       expect(stderr).toEqual("pbuilder-runner: --project-root must be an absolute path\n");
     });
   }
+});
+
+// A factory package outside the project root, linked to this SDK as an installed collection is: the messages
+// name it by its qualified name when the engine passes --name, else by no name at all.
+function outsideFactory(): string {
+  const dir = tempDir("pbuilder-outside-factory-");
+  mkdirSync(join(dir, "node_modules", "@pbuilder"), { recursive: true });
+  symlinkSync(PROJECT_ROOT, join(dir, "node_modules", "@pbuilder", "sdk"));
+  writeFileSync(join(dir, "factory.ts"), 'export default function factory() { throw new Error("boom"); }\n');
+  return `file://${dir}/factory.ts`;
+}
+
+describe("R-1 — a failing factory is named without a path outside the project", () => {
+  const noSchema = "no schema.json found — running WITHOUT schema-derived input validation";
+
+  it("inside the project root, by its folder relative to it", async () => {
+    const pointer = `file://${PROJECT_ROOT}/test/fixtures/frame-runner/plain-error/factory.ts`;
+    const { stderr } = await stderrIn(tempDir("pbuilder-inside-cwd-"), ["--factory", pointer, "--input", "{}", "--project-root", PROJECT_ROOT]);
+
+    expect(stderr).toContain("pbuilder-runner: factory at test/fixtures/frame-runner/plain-error failed: ");
+  });
+
+  it("outside it with --name, by the qualified name, which a generator gets without --role", async () => {
+    const args = ["--factory", outsideFactory(), "--input", "{}", "--name", "@company/ui:button", "--project-root", PROJECT_ROOT];
+    const { exitCode, stderr } = await stderrIn(PROJECT_ROOT, args);
+
+    expect(exitCode).toEqual(4);
+    expect(stderr).toEqual(`[pbuilder] factory @company/ui:button: ${noSchema}\npbuilder-runner: factory @company/ui:button failed: boom\n`);
+  });
+
+  it("outside it without --name, by no name", async () => {
+    const { exitCode, stderr } = await stderrIn(PROJECT_ROOT, ["--factory", outsideFactory(), "--input", "{}", "--project-root", PROJECT_ROOT]);
+
+    expect(exitCode).toEqual(4);
+    expect(stderr).toEqual(`[pbuilder] factory: ${noSchema}\npbuilder-runner: factory failed: boom\n`);
+  });
 });

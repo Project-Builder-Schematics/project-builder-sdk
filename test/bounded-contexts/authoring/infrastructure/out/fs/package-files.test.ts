@@ -92,10 +92,22 @@ describe("nodePackageFiles.findReservedSibling", () => {
   });
 });
 
-describe("nodePackageFiles.relativeToCwd", () => {
-  it("is the path relative to the working directory", () => {
-    const dir = scratchDir();
-    expect(nodePackageFiles.relativeToCwd(dir)).toEqual(relative(process.cwd(), dir));
+describe("nodePackageFiles.relativeInsideRoot", () => {
+  it("is the path relative to the working directory for a path inside it", () => {
+    expect(nodePackageFiles.relativeInsideRoot(join(process.cwd(), "schematics", "button"))).toBe(join("schematics", "button"));
+  });
+
+  it("is undefined for a path outside the working directory, so no ../ chain reaches a message", () => {
+    expect(nodePackageFiles.relativeInsideRoot(scratchDir())).toBeUndefined();
+    expect(nodePackageFiles.relativeInsideRoot(resolve(process.cwd(), ".."))).toBeUndefined();
+  });
+
+  it('is "." for the working directory itself', () => {
+    expect(nodePackageFiles.relativeInsideRoot(process.cwd())).toBe(".");
+  });
+
+  it("keeps a folder whose name merely starts with two dots", () => {
+    expect(nodePackageFiles.relativeInsideRoot(join(process.cwd(), "..cache"))).toBe("..cache");
   });
 });
 
