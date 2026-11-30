@@ -18,7 +18,7 @@ Assumption: the registry is written to `invoke.generated.ts` next to `project-bu
 
 | ID | Specs | Route | Status | Commit |
 |----|-------|-------|--------|--------|
-| T1 | S1, S3, S4 | inline | done: RED (missing export), then 7/7; codegen suites 153 → 160 pass, 0 fail; docs+fitness same 5 env failures as base | see Log L4 |
+| T1 | S1, S3, S4 | inline | done: RED (missing export), then 7/7; codegen suites (test/bin + codegen unit) 147 → 157 pass, 0 fail; docs+fitness same 5 env failures as base | cf6afd9, probes in L5 commit |
 | T2 | S2, S5, S6 | inline | blocked on #94 merge: `InvokeRegistry` + typed overload in commons, type tests, docs, baselines, A-15/CA-12 step bindings | |
 
 ## Log
@@ -27,3 +27,4 @@ Assumption: the registry is written to `invoke.generated.ts` next to `project-bu
 - L2: sdk-2 agreed to the split (S5) and flagged the fallback overload (S6). #94 is not pushed yet; sdk-2 pings when its PR is open.
 - L3: Design change during T1: the registry is rewritten only when every entry succeeds. A partial registry would drop a failed schematic's name, so its callers would fall back to the untyped invoke unnoticed; keeping the previous registry keeps the types parents already use. The win32 leaf-refusal tests (no write when the only entry fails) pinned the same expectation.
 - L4: T1 evidence: `bun test test/bin/codegen-invoke-registry.test.ts` 7 pass, including a `tsc` run of a parent against the generated registry (`TS2322` on a wrong input and a wrong Result). Base comparison for test/bin, codegen, test/docs, test/fitness: the same 5 failures on base and branch (FIT-42N x3, fit-52, FIT-40: Bun version and local environment). `bun run typecheck` clean.
+- L5: Independent verifier on cf6afd9: pass for S1, S3, S4, no blockers. `writeOutput` matches the parent's inline write line for line; positional (5 scenarios) and project mode (11 scenarios) give identical stdout/stderr/exit vs 910fedc apart from the new file. Its probes became regression tests (directory at the registry path, a "@company/auth" collection, an evaluation schematic's Findings, escaped import specifiers). Open, not blocking: names containing ":" can collide (`{"a:b":{"c"}}` and `{"a":{"b:c"}}` both give "a:b:c", a TS2300 in the registry); one directory registered under two roles gives the second name the first one's result (existing duplicate handling). Both depend on the CLI's naming rules.

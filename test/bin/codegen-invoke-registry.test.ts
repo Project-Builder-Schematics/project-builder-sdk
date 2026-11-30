@@ -160,3 +160,38 @@ it("types each name's Input and Result for a parent that compiles against the SD
   expect(status).not.toBe(0);
   expect(out).toEqual(["parent.ts:2 TS2322", "parent.ts:3 TS2322"]);
 }, 60_000);
+
+it("refuses a directory at the registry path and leaves it in place", () => {
+  const f = fixture();
+  fs.mkdirSync(f.registry);
+  const result = run(f.project);
+  expect(result.code).toBe(1);
+  expect(result.stdout).toBe("pbuilder-codegen: generated 2, failed 1, duplicates 0\n");
+  expect(result.stderr).toBe(`pbuilder-codegen: ${JSON.stringify(INVOKE_REGISTRY_FILENAME)} (${JSON.stringify(fs.realpathSync(f.project))}): "cannot write a regular, non-symbolic-link output"\n`);
+  expect(fs.statSync(f.registry).isDirectory()).toBe(true);
+}, 30_000);
+
+it("keys a scoped collection by its declared name and types an evaluation schematic's Findings", () => {
+  const f = fixture();
+  schematic(f.project, "lint", { properties: {} });
+  fs.writeFileSync(join(f.project, "auth.json"), JSON.stringify({
+    schematics: { login: { factory: "./login/factory.ts#run" }, lint: { factory: "./lint/factory.ts#run", role: "evaluation" } },
+  }));
+  fs.writeFileSync(f.config, JSON.stringify({ collections: { "@company/auth": { path: "./auth.json" } } }));
+  expect(run(f.project).code).toBe(0);
+  const registry = fs.readFileSync(f.registry, "utf8");
+  expect(registry).toContain('import type { Input as Input0, Result as Result0 } from "./lint/schema.generated.ts";');
+  expect(registry).toContain('    "@company/auth:lint": { input: Input0; result: Result0 };');
+  expect(registry).toContain('    "@company/auth:login": { input: Input1; result: Result1 };');
+}, 30_000);
+
+it("escapes schematic directories in the import specifiers", () => {
+  const f = fixture();
+  for (const dir of ['q"uote', "ñandú"]) schematic(f.project, dir, { properties: {} });
+  fs.writeFileSync(f.config, JSON.stringify({ collections: { c: { a: { path: './q"uote' }, b: { path: "./ñandú" } } } }));
+  expect(run(f.project).code).toBe(0);
+  const registry = fs.readFileSync(f.registry, "utf8");
+  expect(registry).toContain('from "./q\\"uote/schema.generated.ts";');
+  expect(registry).toContain('from "./ñandú/schema.generated.ts";');
+  expect(typecheck(f.project, 'import type { InvokeRegistry } from "@pbuilder/sdk/commons";\nexport const a: InvokeRegistry["c:a"]["input"] = {};\n')).toEqual({ status: 0, out: [] });
+}, 60_000);
