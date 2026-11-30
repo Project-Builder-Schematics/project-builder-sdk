@@ -56,6 +56,7 @@ export class ContractFake implements EngineClient {
   readonly #deleted: Set<string> = new Set();
   // The files on the disk: the seed of a root fake, inherited by its forks.
   #workspace: ReadonlySet<string>;
+  // What the fake knows of each path the Run staged (PathMeta); forks start from a copy.
   #meta: Map<string, PathMeta> = new Map();
   lastServed: ServedFrom | null = null;
 
@@ -232,15 +233,20 @@ export class ContractFake implements EngineClient {
     }
   }
 
-  // E-4: present, and not created by the Run (a modify or a forced overwrite keeps that origin).
+  // E-4: a present path's origin is the Run unless it came from the workspace; a modify or a
+  // forced overwrite keeps it.
+  #isRun(p: string): boolean {
+    return this.#meta.get(p)?.run ?? !this.#workspace.has(p);
+  }
+
   #workspaceOwned(p: string): boolean {
-    return this.#exists(p) && !(this.#meta.get(p)?.run ?? !this.#workspace.has(p));
+    return this.#exists(p) && !this.#isRun(p);
   }
 
   // What lands at `p` is the Run's when nothing was there; over a present path it keeps the
   // path's origin.
   #landsAsRun(p: string): boolean {
-    return this.#exists(p) ? (this.#meta.get(p)?.run ?? !this.#workspace.has(p)) : true;
+    return !this.#exists(p) || this.#isRun(p);
   }
 
   // The workspace file the commit would read a copy of `p` from: `p` itself while untouched, or
@@ -309,9 +315,11 @@ export class ContractFake implements EngineClient {
       this.#land(dst, content, ref === undefined ? {} : { ref });
       return;
     }
+    // An untouched source travels as a move; a by-reference copy keeps its reference.
     const movedFrom = meta === undefined ? ref : meta.movedFrom;
+    const carried: Omit<PathMeta, "run"> = movedFrom !== undefined ? { movedFrom } : meta?.ref !== undefined ? { ref: meta.ref } : {};
     this.#release(src);
-    this.#land(dst, content, movedFrom !== undefined ? { movedFrom } : meta?.ref !== undefined ? { ref: meta.ref } : {});
+    this.#land(dst, content, carried);
   }
 
   // `index` is this directive's position in the batch — every earlier directive already

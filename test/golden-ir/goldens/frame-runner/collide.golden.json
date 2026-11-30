@@ -14,5 +14,14 @@
         }
       ]
     }
-  ]
+  ],
+  "error": {
+    "name": "AuthoringError",
+    "verb": "create",
+    "path": "out.txt",
+    "reason": "path-collision",
+    "origin": "write-rejected",
+    "appliedCount": 0,
+    "message": "create failed at out.txt: path-collision"
+  }
 }
