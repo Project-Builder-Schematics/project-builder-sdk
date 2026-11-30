@@ -201,8 +201,8 @@ Every mutation lives on `@pbuilder/sdk/commons`, detailed in
   `path` and `template` as template strings against one `options` object.
 - [`replaceContent`](./authoring-verbs.md#replacecontent) — wholesale-replaces an existing
   file's content in place.
-- [`remove`](./authoring-verbs.md#remove) — schedules a file deletion; idempotent on an
-  absent path.
+- [`remove`](./authoring-verbs.md#remove) — schedules a file deletion; an absent path is
+  rejected with `path-not-found`, so guard a file that may be absent with `find(path).read()`.
 - [`rename`](./authoring-verbs.md#rename) — schedules a basename-only rename.
 - [`move`](./authoring-verbs.md#move) — schedules a move to a different directory.
 - [`copy`](./authoring-verbs.md#copy) — schedules a tree-to-tree copy, chainable via the
