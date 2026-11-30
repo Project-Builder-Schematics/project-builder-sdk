@@ -179,16 +179,21 @@ export function remove(path: string): void {
  * Schedules a file rename (basename only) and returns a `WritableHandle` for the new path.
  * Renaming onto an existing path is rejected at the engine seam unless
  * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
- * rejected Session throws `AuthoringError`.
+ * rejected Session throws `AuthoringError`. A rename to the file's own name is a no-op: nothing
+ * is sent.
  *
  * @example
  * rename("src/foo.ts", "bar.ts");
  */
 export function rename(path: string, newName: string, opts?: { force?: boolean }): WritableHandle {
   const { session, factory } = currentContext();
-  session.buffer(factory.rename({ path, newName, ...forceEntry(opts?.force) }));
   const dir = posix.dirname(path);
-  return buildWritableHandle(dir === "." ? newName : posix.join(dir, newName));
+  const destination = dir === "." ? newName : posix.join(dir, newName);
+  // The engine refuses an Instruction onto its own source (E8): the no-op is the SDK's to filter.
+  if (posix.normalize(destination) !== posix.normalize(path)) {
+    session.buffer(factory.rename({ path, newName, ...forceEntry(opts?.force) }));
+  }
+  return buildWritableHandle(destination);
 }
 
 /**
@@ -196,7 +201,7 @@ export function rename(path: string, newName: string, opts?: { force?: boolean }
  * Moving onto an existing destination is rejected at the engine seam unless
  * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
  * rejected Session throws `AuthoringError`.
- * A move whose destination equals its source is a no-op, never a collision
+ * A move whose destination equals its source is a no-op, never a collision: nothing is sent
  * (ADR-0017 self-move amendment).
  *
  * @example
@@ -204,8 +209,12 @@ export function rename(path: string, newName: string, opts?: { force?: boolean }
  */
 export function move(path: string, toDir: string, opts?: { force?: boolean }): WritableHandle {
   const { session, factory } = currentContext();
-  session.buffer(factory.move({ path, toDir, ...forceEntry(opts?.force) }));
-  return buildWritableHandle(posix.join(toDir, posix.basename(path)));
+  const destination = posix.join(toDir, posix.basename(path));
+  // The engine refuses an Instruction onto its own source (E8): the no-op is the SDK's to filter.
+  if (destination !== posix.normalize(path)) {
+    session.buffer(factory.move({ path, toDir, ...forceEntry(opts?.force) }));
+  }
+  return buildWritableHandle(destination);
 }
 
 /**

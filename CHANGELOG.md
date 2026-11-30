@@ -32,6 +32,12 @@ for them, not a summary claiming no migration is needed.
   implementation of the port outside this package must add it. `ContractFake` rejects it with
   `InvokeUnavailableError`.
 
+### A move onto its own path
+
+- **Fixed**: `move` and `rename` onto the file's own path send nothing. The engine refuses
+  such an instruction (E8), so the no-op their docs promise failed under `builder execute`
+  while `runFactoryForTest` accepted it.
+
 ## 0.21.0
 
 ### The Manifest schema
