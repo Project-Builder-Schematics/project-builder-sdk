@@ -6,7 +6,7 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## 0.21.0 (not yet released)
+## 0.21.0
 
 ### The Manifest schema
 
