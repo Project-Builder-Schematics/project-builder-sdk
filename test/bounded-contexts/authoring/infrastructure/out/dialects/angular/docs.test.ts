@@ -44,6 +44,6 @@ describe("docs/guides/angular-dialect.md — author guide", () => {
 
   it("the README has a section linking the guide", () => {
     const section = extractSection(readme, "### `@pbuilder/sdk/angular`");
-    expect(section).toContain("./docs/guides/angular-dialect.md");
+    expect(section).toContain("https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/angular-dialect.md");
   });
 });
