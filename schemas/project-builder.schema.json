@@ -144,11 +144,6 @@
         "alias": {
           "type": "string",
           "description": "Another name the workspace addresses the library by; it shares one namespace with every other name in the Manifest (CA-6)."
-        },
-        "exclude": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "The declaration's exclusions (CA-2)."
         }
       }
     },
