@@ -317,7 +317,8 @@ function runProject(directory?: string): number {
     console.error(`pbuilder-codegen: ${project.diagnostic}`);
     return 1;
   }
-  const seen = new Set<string>();
+  // Output path -> the first entry that claimed it, so a second entry with another role is refused.
+  const seen = new Map<string, { label: string; evaluation: boolean }>();
   // Output path -> whether it exports a Result, for the schematics whose types were written.
   const written = new Map<string, boolean>();
   const registry: InvokeRegistryEntry[] = [];
@@ -334,13 +335,19 @@ function runProject(directory?: string): number {
     const schemaPath = schemaPathFor(entry.directory);
     try {
       assertWriteContained(entry.directory, output, project.root);
-      if (seen.has(output)) {
+      const owner = seen.get(output);
+      if (owner !== undefined && owner.evaluation !== entry.evaluation) {
+        failed++;
+        console.error(`pbuilder-codegen: ${JSON.stringify(entry.label)}: registers the directory of ${JSON.stringify(owner.label)} with a different role, so one directory would get two Result types`);
+        continue;
+      }
+      if (owner !== undefined) {
         duplicates++;
         const result = written.get(output);
         if (result !== undefined) registry.push(registryEntry(project.root, entry.name, output, result));
         continue;
       }
-      seen.add(output);
+      seen.set(output, { label: entry.label, evaluation: entry.evaluation });
       if (!statSync(schemaPath).isFile()) throw new Error("nonregular schema");
       const { result } = generateSchema(entry.directory, entry.evaluation);
       written.set(output, result);

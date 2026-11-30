@@ -18,9 +18,15 @@ function readObject(path: string): { [key: string]: unknown } {
   return value;
 }
 
-// The engine reads a qualified name as exactly one "collection:schematic", so no such schematic
-// can be invoked.
-const COLON_IN_NAME = 'a qualified name holds exactly one ":", so a collection or schematic name cannot contain one';
+// CA-6: a qualified name is exactly one "collection:schematic", so neither half may be empty or
+// hold a ":".
+function nameProblem(collection: string, schematic: string): string | undefined {
+  if (collection === "" || schematic === "") return "a collection or schematic name cannot be empty";
+  if (collection.includes(":") || schematic.includes(":")) {
+    return 'a qualified name holds exactly one ":", so a collection or schematic name cannot contain one';
+  }
+  return undefined;
+}
 
 function isEvaluation(registration: unknown): boolean {
   return isPlainObject(registration) && registration.role === "evaluation";
@@ -77,8 +83,9 @@ export function discoverProject(directory?: string): ProjectDiscovery {
       }
       for (const key of Object.keys(manifest).sort()) {
         const label = `${name}/${key}`;
-        if (name.includes(":") || key.includes(":")) {
-          entries.push({ kind: "failure", label, diagnostic: COLON_IN_NAME });
+        const problem = nameProblem(name, key);
+        if (problem !== undefined) {
+          entries.push({ kind: "failure", label, diagnostic: problem });
           continue;
         }
         const registration = manifest[key];
@@ -106,8 +113,9 @@ export function discoverProject(directory?: string): ProjectDiscovery {
     const directKeys = Object.keys(collection).filter((key) => key !== "schematics");
     for (const key of [...new Set([...directKeys, ...Object.keys(inline)])].sort()) {
       const label = `${name}/${key}`;
-      if (name.includes(":") || key.includes(":")) {
-        entries.push({ kind: "failure", label, diagnostic: COLON_IN_NAME });
+      const problem = nameProblem(name, key);
+      if (problem !== undefined) {
+        entries.push({ kind: "failure", label, diagnostic: problem });
         continue;
       }
       if (Object.hasOwn(inline, key)) {

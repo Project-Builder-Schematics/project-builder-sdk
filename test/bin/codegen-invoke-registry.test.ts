@@ -214,3 +214,29 @@ it("fails a schematic whose collection or schematic name holds a colon, which a 
   expect(fs.readFileSync(f.registry, "utf8")).toBe(previous);
   expect(fs.existsSync(join(f.project, "widget", GENERATED_FILENAME))).toBe(false);
 }, 30_000);
+
+it("fails a schematic whose collection or schematic name is empty", () => {
+  const f = fixture();
+  fs.writeFileSync(join(f.project, "auth.json"), JSON.stringify({ schematics: { "": { factory: "./login/factory.ts#run" } } }));
+  fs.writeFileSync(f.config, JSON.stringify({ collections: { "": { c: { path: "./widget" } }, a: { path: "./auth.json" } } }));
+  expect(run(f.project)).toEqual({
+    code: 1,
+    stdout: "pbuilder-codegen: generated 0, failed 2, duplicates 0\n",
+    stderr: [
+      'pbuilder-codegen: "/c": a collection or schematic name cannot be empty',
+      'pbuilder-codegen: "a/": a collection or schematic name cannot be empty',
+      "",
+    ].join("\n"),
+  });
+  expect(fs.existsSync(f.registry)).toBe(false);
+}, 30_000);
+
+it("fails a second entry that registers the same directory under another role, naming both", () => {
+  const f = fixture();
+  fs.writeFileSync(f.config, JSON.stringify({ collections: { local: { widget: { path: "./widget" }, check: { path: "./widget", role: "evaluation" } } } }));
+  const result = run(f.project);
+  expect(result.code).toBe(1);
+  expect(result.stdout).toBe("pbuilder-codegen: generated 1, failed 1, duplicates 0\n");
+  expect(result.stderr).toBe('pbuilder-codegen: "local/widget": registers the directory of "local/check" with a different role, so one directory would get two Result types\n');
+  expect(fs.existsSync(f.registry)).toBe(false);
+}, 30_000);
