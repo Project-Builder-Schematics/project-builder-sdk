@@ -18,6 +18,10 @@ function readObject(path: string): { [key: string]: unknown } {
   return value;
 }
 
+// The engine reads a qualified name as exactly one "collection:schematic", so no such schematic
+// can be invoked.
+const COLON_IN_NAME = 'a qualified name holds exactly one ":", so a collection or schematic name cannot contain one';
+
 function isEvaluation(registration: unknown): boolean {
   return isPlainObject(registration) && registration.role === "evaluation";
 }
@@ -73,6 +77,10 @@ export function discoverProject(directory?: string): ProjectDiscovery {
       }
       for (const key of Object.keys(manifest).sort()) {
         const label = `${name}/${key}`;
+        if (name.includes(":") || key.includes(":")) {
+          entries.push({ kind: "failure", label, diagnostic: COLON_IN_NAME });
+          continue;
+        }
         const registration = manifest[key];
         const pointer = isPlainObject(registration) ? registration.factory : undefined;
         const split = typeof pointer === "string" ? pointer.lastIndexOf("#") : -1;
@@ -98,6 +106,10 @@ export function discoverProject(directory?: string): ProjectDiscovery {
     const directKeys = Object.keys(collection).filter((key) => key !== "schematics");
     for (const key of [...new Set([...directKeys, ...Object.keys(inline)])].sort()) {
       const label = `${name}/${key}`;
+      if (name.includes(":") || key.includes(":")) {
+        entries.push({ kind: "failure", label, diagnostic: COLON_IN_NAME });
+        continue;
+      }
       if (Object.hasOwn(inline, key)) {
         entries.push({ kind: "failure", label, diagnostic: Object.hasOwn(collection, key) ? "ambiguous direct and inline registration" : "inline inputs have no file target" });
         continue;

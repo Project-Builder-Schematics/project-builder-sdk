@@ -369,7 +369,9 @@ name an `invoke` uses, `"<collection>:<schematic>"`, with its `input` and `resul
 schematic that declares no Result has `result: undefined`. A schematic registered under two
 names gets both keys. The file is rewritten only when every entry succeeds, so a failed run
 keeps the previous registry, and it gets the same output-link and containment refusals as
-`schema.generated.ts`. Collections from other libraries are not typed yet.
+`schema.generated.ts`. Collections from other libraries are not typed yet. A collection or
+schematic name that contains `:` fails its entry: a qualified name holds exactly one `:`, so the
+engine cannot invoke it.
 
 New JSON reads reject static nonregular inputs. Linux/macOS retain descriptor-bound output
 leaf checks; other platforms retain the existing writer after project-mode leaf validation.

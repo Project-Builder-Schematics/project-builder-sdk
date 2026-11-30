@@ -195,3 +195,22 @@ it("escapes schematic directories in the import specifiers", () => {
   expect(registry).toContain('from "./ñandú/schema.generated.ts";');
   expect(typecheck(f.project, 'import type { InvokeRegistry } from "@pbuilder/sdk/commons";\nexport const a: InvokeRegistry["c:a"]["input"] = {};\n')).toEqual({ status: 0, out: [] });
 }, 60_000);
+
+it("fails a schematic whose collection or schematic name holds a colon, which a qualified name cannot", () => {
+  const f = fixture();
+  fs.writeFileSync(join(f.project, "auth.json"), JSON.stringify({ schematics: { "b:c": { factory: "./login/factory.ts#run" } } }));
+  fs.writeFileSync(f.config, JSON.stringify({ collections: { "a:b": { c: { path: "./widget" } }, a: { path: "./auth.json" } } }));
+  const previous = "// previous registry\n";
+  fs.writeFileSync(f.registry, previous);
+  expect(run(f.project)).toEqual({
+    code: 1,
+    stdout: "pbuilder-codegen: generated 0, failed 2, duplicates 0\n",
+    stderr: [
+      'pbuilder-codegen: "a/b:c": a qualified name holds exactly one ":", so a collection or schematic name cannot contain one',
+      'pbuilder-codegen: "a:b/c": a qualified name holds exactly one ":", so a collection or schematic name cannot contain one',
+      "",
+    ].join("\n"),
+  });
+  expect(fs.readFileSync(f.registry, "utf8")).toBe(previous);
+  expect(fs.existsSync(join(f.project, "widget", GENERATED_FILENAME))).toBe(false);
+}, 30_000);
