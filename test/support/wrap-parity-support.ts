@@ -6,6 +6,7 @@
 // interface — that interface is unexported and deliberately never imported here; this
 // file only matches its shape (four members, same signatures).
 import { defineFactory } from "../../src/bounded-contexts/authoring/application/usecases/run-factory/context.ts";
+import type { InvokeInputs } from "../../src/bounded-contexts/authoring/domain/ports/engine-client.ts";
 import type { Batch } from "../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
 import type { AuthoringError } from "../../src/bounded-contexts/authoring/domain/valueobjects/authoring-error.ts";
 import { ContractFake, type ContractFakeOptions } from "../../src/bounded-contexts/authoring/testing/contract-fake.ts";
@@ -61,7 +62,7 @@ export async function runViaManualWrap<O>(
     list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]> {
       return fake.list(pattern, ignore);
     },
-    invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown> {
+    invoke(name: string, inputs?: InvokeInputs): Promise<unknown> {
       return fake.invoke(name, inputs);
     },
     commit(): Promise<void> {

@@ -18,6 +18,7 @@
 // uses for its own spy-wrapping.
 
 import type { Batch, Directive } from "../domain/valueobjects/wire.ts";
+import type { InvokeInputs } from "../domain/ports/engine-client.ts";
 import { InvokeUnavailableError } from "../domain/valueobjects/invoke-error.ts";
 import { listMatching } from "./glob-pattern.ts";
 
@@ -28,7 +29,7 @@ interface RunVehicleClient {
   list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]>;
   commit(): Promise<void>;
   discard(): Promise<void>;
-  invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown>;
+  invoke(name: string, inputs?: InvokeInputs): Promise<unknown>;
 }
 
 function applyDirective(tree: Map<string, string>, directive: Directive): void {

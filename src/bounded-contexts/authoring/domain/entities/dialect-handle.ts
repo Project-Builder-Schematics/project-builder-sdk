@@ -137,6 +137,8 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   // A-7: the Session, and its content version of #path, that #live reflects, own writes included.
   #session: Session | undefined;
   #version: number | undefined;
+  // A-9: the Session epoch #live was last checked in; an invoke since then may have changed the file.
+  #epoch: number | undefined;
   // A-8: set once the handle re-parsed away from a tree, so a failing .modify() names the remedy.
   #retired = false;
 
@@ -228,7 +230,12 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   // run the op in the same synchronous turn as the last check, so no write can land in between.
   #isFresh(): boolean {
     const { session } = currentRun<HandleRun>();
-    return this.#live !== undefined && session === this.#session && session.versionOf(this.#path) === this.#version;
+    return (
+      this.#live !== undefined &&
+      session === this.#session &&
+      session.versionOf(this.#path) === this.#version &&
+      session.epoch === this.#epoch
+    );
   }
 
   // The read flushes pending edits first; a version that moves while the read is in flight means
@@ -236,8 +243,15 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   async #reparse(): Promise<void> {
     const { session } = currentRun<HandleRun>();
     const version = session.versionOf(this.#path);
+    const epoch = session.epoch;
+    // Only the epoch moved: an invoke ran, and the file is re-parsed only if the child changed it.
+    const recheck = this.#live !== undefined && session === this.#session && version === this.#version;
     const content = await session.read(this.#path);
     if (session.versionOf(this.#path) !== version) return;
+    if (recheck && content === this.#printContained()) {
+      this.#epoch = epoch;
+      return;
+    }
     if (content === undefined) {
       throw dialectError(`"${this.#path}" does not exist — create it first in this run`);
     }
@@ -259,6 +273,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
     this.#openDirective = undefined;
     this.#session = session;
     this.#version = version;
+    this.#epoch = epoch;
   }
 
   #printContained(ast: Ast = this.#live as Ast): string {

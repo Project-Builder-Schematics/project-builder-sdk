@@ -8,8 +8,12 @@ export const VERB_MATRIX_PACKAGE_DIR = new URL("./fixtures/verb-matrix/", import
 // Function exports that are not authoring verbs: they emit no directive.
 export const NOT_VERBS: Readonly<Record<string, string>> = {
   AuthoringError: "the error class",
+  ChildFailedError: "an error class invoke rejects with",
+  InvokeUnavailableError: "an error class invoke rejects with",
+  UndeclaredCollectionError: "an error class invoke rejects with",
   classifyContent: "a pure content classifier",
   glob: "a listing that opens handles and emits no directive",
+  invoke: "runs a child schematic, which emits its own directives",
 };
 
 export const VERB_MATRIX_SEED: Record<string, string> = Object.fromEntries(

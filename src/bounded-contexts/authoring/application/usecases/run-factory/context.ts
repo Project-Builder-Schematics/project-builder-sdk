@@ -31,6 +31,16 @@ import type { ResultSchema, Schema } from "../../../domain/valueobjects/schema-m
 export interface DialectRegistry {
   register(handle: { readonly settle: () => Promise<void> }): void;
   drain(): Promise<void>;
+  // A-9: awaits every registered handle like drain(), but keeps them registered for the run's end.
+  settle(): Promise<void>;
+}
+
+async function settleAll(handles: ReadonlyArray<{ readonly settle: () => Promise<void> }>): Promise<void> {
+  const results = await Promise.allSettled(handles.map((h) => h.settle()));
+  const firstRejection = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (firstRejection !== undefined) {
+    throw firstRejection.reason;
+  }
 }
 
 class DialectRegistryImpl implements DialectRegistry {
@@ -46,11 +56,11 @@ class DialectRegistryImpl implements DialectRegistry {
   async drain(): Promise<void> {
     const handles = this.#handles;
     this.#handles = [];
-    const results = await Promise.allSettled(handles.map((h) => h.settle()));
-    const firstRejection = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-    if (firstRejection !== undefined) {
-      throw firstRejection.reason;
-    }
+    await settleAll(handles);
+  }
+
+  async settle(): Promise<void> {
+    await settleAll(this.#handles);
   }
 }
 

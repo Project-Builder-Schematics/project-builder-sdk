@@ -6,7 +6,7 @@
 // Idempotent delete (FAKE-05): absent target → succeed (no error).
 
 import { posix as path } from "node:path";
-import type { EngineClient } from "../domain/ports/engine-client.ts";
+import type { EngineClient, InvokeInputs } from "../domain/ports/engine-client.ts";
 import type { Batch, Directive } from "../domain/valueobjects/wire.ts";
 import { InvokeUnavailableError } from "../domain/valueobjects/invoke-error.ts";
 import { exceedsEmitBatchBudget } from "../domain/valueobjects/wire.ts";
@@ -112,7 +112,7 @@ export class ContractFake implements EngineClient {
   }
 
   // A-9: a fake with no child schematics behaves as an engine that cannot launch one.
-  async invoke(_name: string, _inputs?: Readonly<Record<string, unknown>>): Promise<unknown> {
+  async invoke(_name: string, _inputs?: InvokeInputs): Promise<unknown> {
     throw new InvokeUnavailableError();
   }
 

@@ -7,6 +7,7 @@
 // structurally identical (same four members/signatures), so they are mutually assignable
 // under `strictFunctionTypes` without a cast.
 import type { Batch, Directive } from "../../domain/valueobjects/wire.ts";
+import type { InvokeInputs } from "../../domain/ports/engine-client.ts";
 import type { AuthoringError } from "../../domain/valueobjects/authoring-error.ts";
 import type { Role } from "../../domain/valueobjects/findings.ts";
 import { defineFactory } from "../../application/usecases/run-factory/context.ts";
@@ -19,7 +20,7 @@ interface RecordingClient {
   list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]>;
   commit(result?: unknown): Promise<void>;
   discard(): Promise<void>;
-  invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown>;
+  invoke(name: string, inputs?: InvokeInputs): Promise<unknown>;
 }
 
 /**
@@ -157,7 +158,7 @@ export async function runFactoryForTest<O, R = void>(
     discard() {
       return fake.discard();
     },
-    invoke(name: string, inputs?: Readonly<Record<string, unknown>>) {
+    invoke(name: string, inputs?: InvokeInputs) {
       return fake.invoke(name, inputs);
     },
   };

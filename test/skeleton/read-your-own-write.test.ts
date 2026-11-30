@@ -6,7 +6,7 @@
 import { describe, it, expect } from "bun:test";
 import { defineFactory } from "../../src/bounded-contexts/authoring/application/usecases/run-factory/context.ts";
 import { ContractFake } from "../support/contract-fake.ts";
-import type { EngineClient } from "../../src/bounded-contexts/authoring/domain/ports/engine-client.ts";
+import type { EngineClient, InvokeInputs } from "../../src/bounded-contexts/authoring/domain/ports/engine-client.ts";
 import type { Batch } from "../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
 import { create, find } from "../../src/commons/index.ts";
 
@@ -25,7 +25,7 @@ function observeCallOrder(inner: EngineClient): { client: EngineClient; order: s
     async list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]> {
       return inner.list(pattern, ignore);
     },
-    async invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown> {
+    async invoke(name: string, inputs?: InvokeInputs): Promise<unknown> {
       return inner.invoke(name, inputs);
     },
     async commit(): Promise<void> {

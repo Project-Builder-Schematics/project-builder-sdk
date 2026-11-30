@@ -25,7 +25,11 @@ export { classifyContent } from "../../../domain/services/classify-content.ts";
 export type { ContentState } from "../../../domain/services/classify-content.ts";
 
 // The verbs that need no adapting are the use case's own functions.
-export { find, glob, replaceContent, remove, rename, move, copy, pendingDirectives } from "../../../application/usecases/authoring-verbs/index.ts";
+export { find, glob, invoke, replaceContent, remove, rename, move, copy, pendingDirectives } from "../../../application/usecases/authoring-verbs/index.ts";
+
+// A-9: what a parent catches when invoke returns no Result.
+export { ChildFailedError, UndeclaredCollectionError, InvokeUnavailableError } from "../../../domain/valueobjects/invoke-error.ts";
+export type { ChildFailureReason } from "../../../domain/valueobjects/invoke-error.ts";
 
 /**
  * Options for the `create` author verb.

@@ -14,7 +14,7 @@
 // fail-closed propagation (SEC-08), injectable timeout (SEC-05), and the EmitRejection
 // precondition/degrade (SEC-04) all now hold.
 
-import type { EngineClient } from "../../bounded-contexts/authoring/domain/ports/engine-client.ts";
+import type { EngineClient, InvokeInputs } from "../../bounded-contexts/authoring/domain/ports/engine-client.ts";
 import type { Batch } from "../../bounded-contexts/authoring/domain/valueobjects/wire.ts";
 import { exceedsEmitBatchBudget } from "../../bounded-contexts/authoring/domain/valueobjects/wire.ts";
 import { EmitRejection, type EmitRejectionCode } from "../../bounded-contexts/authoring/domain/ports/emit-rejection.ts";
@@ -318,7 +318,7 @@ export class StdioEngineClient implements EngineClient {
     }
   }
 
-  async invoke(name: string, inputs: Readonly<Record<string, unknown>> = {}): Promise<unknown> {
+  async invoke(name: string, inputs: InvokeInputs = {}): Promise<unknown> {
     const response = await this.#call("invoke", { name, inputs }, false);
     if (response.error !== undefined) throw invokeError(response.error);
     const reply = response.result as Record<string, unknown> | undefined;

@@ -6,6 +6,24 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.22.0 (not yet released)
+
+### Invoking a child schematic
+
+- **Added**: `invoke(name, inputs?)` on commons (A-9) runs the child schematic `name`
+  (`collection:schematic`) through the new `invoke` reverse callback and resolves its Result, or
+  `undefined` when it returns none. Every edit the parent made, unawaited dialect edits included,
+  is sent first; afterwards a dialect handle reads its file again on its next op and keeps its
+  tree when the child left the file unchanged. The runner never times an invoke out.
+- **Added**: `ChildFailedError` (`child`, `reason`), `UndeclaredCollectionError` (`collection`)
+  and `InvokeUnavailableError` on commons, with the type `ChildFailureReason`: `exception`,
+  `invalid-input`, `invalid-result`, `runner-guard`, `instruction-rejected`,
+  `invoke-still-running`. An engine without `invoke` (`-32601`) or one that cannot launch a child
+  (`-32004`) rejects with `InvokeUnavailableError`.
+- **Breaking**: `EngineClient` has a required `invoke(name, inputs?)` member, so an
+  implementation of the port outside this package must add it. `ContractFake` rejects it with
+  `InvokeUnavailableError`.
+
 ## 0.21.0
 
 ### The Manifest schema

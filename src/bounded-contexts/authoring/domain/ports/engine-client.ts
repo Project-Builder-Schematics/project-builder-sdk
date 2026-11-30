@@ -5,6 +5,9 @@
 
 import type { Batch } from "../valueobjects/wire.ts";
 
+// A-9: a child's input values, passed on to the engine as given.
+export type InvokeInputs = { readonly [key: string]: unknown };
+
 export interface EngineClient {
   // ADR-0022 rejection convention: an implementation MUST reject with an `EmitRejection`
   // (domain/ports/emit-rejection.ts) carrying `{ code, failedIndex?, appliedCount }` — never a
@@ -26,5 +29,5 @@ export interface EngineClient {
   // A-9: runs the child schematic `name` (`collection:schematic`) and resolves its Result,
   // `undefined` when it returned none. A failure rejects with a ChildFailedError,
   // UndeclaredCollectionError or InvokeUnavailableError (valueobjects/invoke-error.ts).
-  invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown>;
+  invoke(name: string, inputs?: InvokeInputs): Promise<unknown>;
 }

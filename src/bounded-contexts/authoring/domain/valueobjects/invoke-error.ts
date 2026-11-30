@@ -1,7 +1,12 @@
 // A-9: what a parent receives instead of a Result when `invoke` does not return one. These are
 // author-facing data types: a parent catches them to recover from a child's failure.
 
-/** A-9: the closed set of reasons a child schematic fails. */
+/**
+ * A-9: the closed set of reasons a child schematic fails.
+ *
+ * @example
+ * const retryable: ChildFailureReason[] = ["exception"];
+ */
 export type ChildFailureReason =
   | "exception"
   | "invalid-input"
@@ -22,6 +27,13 @@ export const CHILD_FAILURE_REASONS: readonly ChildFailureReason[] = [
 /**
  * The child schematic failed: its edits are discarded and it returned no Result. Catching it
  * leaves the parent's Session usable.
+ *
+ * @example
+ * try {
+ *   await invoke("@company/ui:button", { name: "save" });
+ * } catch (error) {
+ *   if (!(error instanceof ChildFailedError) || error.reason !== "invalid-input") throw error;
+ * }
  */
 export class ChildFailedError extends Error {
   /** The child's qualified name, `collection:schematic`. */
@@ -36,7 +48,14 @@ export class ChildFailedError extends Error {
   }
 }
 
-/** CA-5: the invoked name's collection is not declared in the parent's resolution scope; nothing ran. */
+/**
+ * CA-5: the invoked name's collection is not declared in the parent's resolution scope; nothing ran.
+ *
+ * @example
+ * await invoke("forms:render").catch((error) => {
+ *   if (!(error instanceof UndeclaredCollectionError)) throw error;
+ * });
+ */
 export class UndeclaredCollectionError extends Error {
   readonly collection: string;
 
@@ -49,7 +68,15 @@ export class UndeclaredCollectionError extends Error {
   }
 }
 
-/** The engine running this factory cannot launch a child schematic; nothing ran. */
+/**
+ * The engine running this factory cannot launch a child schematic; nothing ran.
+ *
+ * @example
+ * const result = await invoke("lib:child").catch((error) => {
+ *   if (error instanceof InvokeUnavailableError) return undefined;
+ *   throw error;
+ * });
+ */
 export class InvokeUnavailableError extends Error {
   constructor() {
     super("this engine cannot invoke a child schematic; upgrade the Project Builder CLI");

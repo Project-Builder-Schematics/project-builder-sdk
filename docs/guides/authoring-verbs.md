@@ -425,6 +425,40 @@ See [the dialect guide](./authoring-a-dialect.md#many-files-glob).
 In an [evaluation schematic](../../README.md#evaluation-schematics) every `glob` result is
 narrowed to the scope the `include` and `exclude` inputs name. `find` is not.
 
+## Running a child schematic: `invoke(name, inputs)`
+
+A composite schematic hands part of its work to another schematic. `invoke` runs the child
+schematic `name`, written `collection:schematic`, with `inputs` as its input values, and resolves
+the child's Result, or `undefined` when the child returns none. The collection must be declared in
+the Manifest of the library the parent lives in.
+
+```ts
+import { ChildFailedError, invoke } from "@pbuilder/sdk/commons";
+
+const port = await invoke("@company/ports:allocate", { service: "api" });
+
+try {
+  await invoke("@company/ui:button", { name: "save" });
+} catch (error) {
+  if (!(error instanceof ChildFailedError) || error.reason !== "invalid-input") throw error;
+}
+```
+
+Before the child starts, every edit the parent made is sent, so the child sees them, including a
+dialect edit that was not awaited. After it returns, the child's edits are part of the run: a
+`find(...).read()` sees them, and a dialect handle opened before the call reads its file again on
+its next op. The handle keeps its tree, and any node kept from it, when the child left the file
+unchanged; when the child changed the file, the handle parses it again and a kept node must be
+looked up again inside `.modify()`. Nothing reaches the disk until the whole run commits.
+
+A child that fails rejects with a `ChildFailedError` naming the `child` and the `reason`, one of
+`exception`, `invalid-input`, `invalid-result`, `runner-guard`, `instruction-rejected` and
+`invoke-still-running`. Its edits are discarded. Unhandled, it fails the parent; caught, the parent
+carries on as if the child had not run. An undeclared collection rejects with an
+`UndeclaredCollectionError`, and an engine that cannot launch a child with an
+`InvokeUnavailableError`; either can be caught the same way. The runner sets no time limit on a
+child.
+
 ## Next steps
 
 - [Error contract](./authoring-errors.md) — what `AuthoringError` looks like and how to
