@@ -92,6 +92,20 @@ describe("an evaluation that composes a child evaluation", () => {
     }
   });
 
+  it("rejects a child's finding the parent changed in place", async () => {
+    const { error } = await runFactoryForTest(
+      async () => {
+        const child = (await invoke("app:port-check")) as Findings;
+        for (const each of child.items) each.severity = "warning";
+        return child;
+      },
+      undefined,
+      ARCHITECTURE
+    );
+    expect(error).toBeInstanceOf(AuthoringError);
+    expect((error as AuthoringError).message).toContain("source is set by the SDK");
+  });
+
   it("still rejects a finding whose author sets a source no child produced", async () => {
     const { error } = await runFactoryForTest(() => ({ items: [{ ...finding("layers", "error"), source: "app:port-check" }] }), undefined, ARCHITECTURE);
     expect(error).toBeInstanceOf(AuthoringError);

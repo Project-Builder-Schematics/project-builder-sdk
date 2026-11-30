@@ -46,11 +46,14 @@ function sameJson(a: unknown, b: unknown): boolean {
 
 /**
  * A-121: the sourced findings in what an invoked child returned — an evaluation child's Findings.
- * A parent may hand them on, and each keeps the `source` of the child that produced it.
+ * A parent may hand them on, and each keeps the `source` of the child that produced it. They are
+ * snapshots, so a finding the parent changes in place no longer matches. The SDK cannot see the
+ * child's role over the wire, so any child's sourced items count.
  */
 export function receivedFindings(result: unknown): Finding[] {
   if (!isPlainObject(result) || !Array.isArray(result.items)) return [];
-  return result.items.filter((item): item is Finding => isPlainObject(item) && typeof item.source === "string");
+  const sourced = result.items.filter((item): item is Finding => isPlainObject(item) && typeof item.source === "string");
+  return JSON.parse(JSON.stringify(sourced)) as Finding[];
 }
 
 /**
