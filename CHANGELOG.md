@@ -38,6 +38,21 @@ for them, not a summary claiming no migration is needed.
   such an instruction (E8), so the no-op their docs promise failed under `builder execute`
   while `runFactoryForTest` accepted it.
 
+### The test engine nets writes out (engine#227)
+
+- **Behaviour**: `runFactoryForTest` and `ContractFake` follow the engine's netting rules
+  (E-3, E-4, X2). A `create`, `copy`, `move` or `rename` onto a path the run created
+  replaces it, and two writes to one path keep the last. Onto a file that was in the
+  workspace, the same instruction without `force` is still a `collision`, even after a
+  modify or a forced overwrite of that file.
+- **Behaviour**: an instruction on an absent path, meaning one that never existed or that
+  the run deleted or moved away, is rejected with `not-found` (`path-not-found`). That
+  includes `remove`, which was idempotent in the harness; the engine already rejected it.
+  Migration: guard a `remove` of a file that may be absent with `find(path).read()`.
+- **Behaviour**: as in the engine, a copy whose source a move just landed on is a
+  `collision`, and so is a copy or move that would close a cycle of overwrites between
+  workspace files, such as a swap of two files through a third.
+
 ## 0.21.0
 
 ### The Manifest schema

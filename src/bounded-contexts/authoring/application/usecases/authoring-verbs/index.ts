@@ -165,7 +165,9 @@ export function replaceContent(path: string, content: string): WritableHandle {
 }
 
 /**
- * Schedules a file deletion. Idempotent — deleting an absent file is not an error.
+ * Schedules a file deletion. The file must be present when the deletion reaches the engine:
+ * deleting a file that does not exist, or that this run already deleted or moved away, is
+ * rejected with an `AuthoringError` whose reason is `path-not-found`.
  *
  * @example
  * remove("src/legacy.ts");

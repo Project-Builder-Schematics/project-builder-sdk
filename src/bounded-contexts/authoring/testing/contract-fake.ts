@@ -2,8 +2,9 @@
 // Tree-first read: staged content takes precedence over the seed.
 // served:"tree"|"disk" is fake-internal test state (lastServed), never in the EngineClient.read return.
 // Force semantics (FAKE-04): effective = envelope.force OR op.force.
-// create/rename/copy over an existing target → error unless effective.
-// Idempotent delete (FAKE-05): absent target → succeed (no error).
+// E-3/E-4/X2 (engine#227): create/rename/move/copy over a workspace file → collision unless
+// effective; over a path the Run created, the last claim wins. An Instruction on a path absent
+// from the tree as it is now (never staged, deleted, moved away) → not-found, delete included.
 
 import { posix as path } from "node:path";
 import type { EngineClient, InvokeInputs } from "../domain/ports/engine-client.ts";
@@ -22,9 +23,20 @@ import {
   EXCEEDS_SIZE_CAP,
   ROUND_TRIP_FIDELITY_CHECK,
   JSON_SERIALIZATION,
+  CLOSES_OVERWRITE_CYCLE,
+  MOVE_DESTINATION_SOURCE,
 } from "./rejection-messages.ts";
 
 export type ServedFrom = "tree" | "disk";
+
+// What the fake knows of a path the Run staged: whether its origin is the Run (E-4), and where the
+// commit would read its bytes from on the disk: `ref` for a by-reference copy of a workspace file,
+// `movedFrom` for a move of an untouched one.
+interface PathMeta {
+  readonly run: boolean;
+  readonly ref?: string;
+  readonly movedFrom?: string;
+}
 
 export interface ContractFakeOptions {
   seed: Record<string, string>;
@@ -41,10 +53,14 @@ export class ContractFake implements EngineClient {
   readonly #committed: Map<string, string> = new Map();
   // Tracks paths that have been explicitly deleted (so deleted seed paths stay absent).
   readonly #deleted: Set<string> = new Set();
+  // The files on the disk: the seed of a root fake, inherited by its forks.
+  #workspace: ReadonlySet<string>;
+  #meta: Map<string, PathMeta> = new Map();
   lastServed: ServedFrom | null = null;
 
   constructor({ seed }: ContractFakeOptions) {
     this.#seed = Object.assign(Object.create(null) as Record<string, string>, seed);
+    this.#workspace = new Set(Object.keys(seed));
   }
 
   async emit(batch: Batch): Promise<void> {
@@ -103,12 +119,14 @@ export class ContractFake implements EngineClient {
     }
     this.#tree.clear();
     this.#deleted.clear();
+    this.#meta.clear();
   }
 
   // ADR-01: drop the staging tree; the committed tree is untouched.
   async discard(): Promise<void> {
     this.#tree.clear();
     this.#deleted.clear();
+    this.#meta.clear();
   }
 
   // A-9: a fake with no child schematics behaves as an engine that cannot launch one.
@@ -121,16 +139,23 @@ export class ContractFake implements EngineClient {
   fork(): ContractFake {
     const view = Object.assign(Object.create(null) as Record<string, string>, this.#seed, Object.fromEntries(this.#tree));
     for (const p of this.#deleted) delete view[p];
-    return new ContractFake({ seed: view });
+    const child = new ContractFake({ seed: view });
+    child.#workspace = this.#workspace;
+    child.#meta = new Map(this.#meta);
+    return child;
   }
 
   absorb(child: ContractFake): void {
     for (const [p, content] of child.#tree) {
       this.#tree.set(p, content);
       this.#deleted.delete(p);
+      const meta = child.#meta.get(p);
+      if (meta === undefined) this.#meta.delete(p);
+      else this.#meta.set(p, meta);
     }
     for (const p of child.#deleted) {
       this.#tree.delete(p);
+      this.#meta.delete(p);
       this.#deleted.add(p);
     }
   }
@@ -189,13 +214,15 @@ export class ContractFake implements EngineClient {
     }
   }
 
+  // E-4: only a workspace file the Run did not create is protected by the default strategy;
+  // a path the Run created, copied or moved onto is a free destination, and the last claim wins.
   #rejectIfCollides(
     target: string,
     effective: boolean,
     label: string,
     pos: { failedIndex: number; appliedCount: number }
   ): void {
-    if (this.#exists(target) && !effective) {
+    if (this.#workspaceOwned(target) && !effective) {
       throw new EmitRejection(
         "collision",
         `${CONTRACT_FAKE_PREFIX} ${label} ${ALREADY_EXISTS} (${USE_FORCE_TO_OVERWRITE})`,
@@ -204,9 +231,96 @@ export class ContractFake implements EngineClient {
     }
   }
 
+  // E-4: present, and not created by the Run (a modify or a forced overwrite keeps that origin).
+  #workspaceOwned(p: string): boolean {
+    return this.#exists(p) && !(this.#meta.get(p)?.run ?? !this.#workspace.has(p));
+  }
+
+  // What lands at `p` is the Run's when nothing was there; over a present path it keeps the
+  // path's origin.
+  #landsAsRun(p: string): boolean {
+    return this.#exists(p) ? (this.#meta.get(p)?.run ?? !this.#workspace.has(p)) : true;
+  }
+
+  // The workspace file the commit would read a copy of `p` from: `p` itself while untouched, or
+  // the file a by-reference copy at `p` already points at. Staged content has none.
+  #referenceOf(p: string): string | undefined {
+    const meta = this.#meta.get(p);
+    if (meta !== undefined) return meta.ref ?? meta.movedFrom;
+    return this.#workspace.has(p) && !this.#tree.has(p) ? p : undefined;
+  }
+
+  // Frees `p` for a claim. A move whose source was `p` reads the old bytes before any write,
+  // so it turns into a by-reference copy of them.
+  #claim(p: string): void {
+    if (this.#exists(p)) return;
+    for (const [q, meta] of this.#meta) {
+      if (meta.movedFrom === p) this.#meta.set(q, { run: meta.run, ref: p });
+    }
+  }
+
+  #land(p: string, content: string, meta: Omit<PathMeta, "run">): void {
+    const run = this.#landsAsRun(p);
+    this.#claim(p);
+    this.#deleted.delete(p);
+    if (meta.ref === p) {
+      // A copy back onto the file it came from restores the untouched file.
+      this.#tree.delete(p);
+      if (run) this.#meta.set(p, { run });
+      else this.#meta.delete(p);
+      return;
+    }
+    this.#tree.set(p, content);
+    this.#meta.set(p, { run, ...meta });
+  }
+
+  #release(p: string): void {
+    this.#tree.delete(p);
+    this.#meta.delete(p);
+    this.#deleted.add(p);
+  }
+
+  // The commit writes copies one after the other, each reading its source from the disk then.
+  // A copy of `ref` landing on the workspace file `p` closes a cycle when `ref` is itself
+  // overwritten by a copy that reads, directly or down a chain, the file at `p`: no order of
+  // the writes reads every file's original bytes. `vacated` is a move's own source, freed by it.
+  #closesCycle(p: string, ref: string, vacated?: string): boolean {
+    for (let x = ref, hops = 0; hops <= this.#meta.size; hops++) {
+      const meta = this.#meta.get(x);
+      if (x === vacated || meta?.ref === undefined || !this.#workspace.has(x) || !this.#exists(x)) return false;
+      x = meta.ref;
+      if (x === p) return true;
+    }
+    return false;
+  }
+
+  #rejectCycle(p: string, ref: string | undefined, label: string, pos: { failedIndex: number; appliedCount: number }, vacated?: string): void {
+    if (ref !== undefined && this.#workspace.has(p) && this.#closesCycle(p, ref, vacated)) {
+      throw new EmitRejection("collision", `${CONTRACT_FAKE_PREFIX} ${label} ${CLOSES_OVERWRITE_CYCLE}`, pos);
+    }
+  }
+
+  // move and rename: the source's bytes land at `dst` and `src` is vacated. Onto a path that
+  // held a workspace file the commit cannot rename over it, so the move becomes a by-reference
+  // copy of the source and the cycle rule applies.
+  #move(src: string, dst: string, label: string, pos: { failedIndex: number; appliedCount: number }): void {
+    const content = this.#getContent(src);
+    const ref = this.#referenceOf(src);
+    const meta = this.#meta.get(src);
+    if (this.#workspace.has(dst)) {
+      this.#rejectCycle(dst, ref, label, pos, src);
+      this.#release(src);
+      this.#land(dst, content, ref === undefined ? {} : { ref });
+      return;
+    }
+    const movedFrom = meta === undefined ? ref : meta.movedFrom;
+    this.#release(src);
+    this.#land(dst, content, movedFrom !== undefined ? { movedFrom } : meta?.ref !== undefined ? { ref: meta.ref } : {});
+  }
+
   // `index` is this directive's position in the batch — every earlier directive already
   // applied (eager array-order apply), so a throw HERE means `appliedCount === index`
-  // (emit-rejection-metadata REQ-ERM-01).
+  // (emit-rejection-metadata REQ-ERM-01). A rejected directive changes nothing.
   #apply(directive: Directive, envelopeForce: boolean, index: number): void {
     const pos = { failedIndex: index, appliedCount: index };
 
@@ -215,56 +329,51 @@ export class ContractFake implements EngineClient {
       const effective = this.#effectiveForce(envelopeForce, opForce);
       this.#rejectIfCollides(pathTemplate, effective, `create collision — "${pathTemplate}"`, pos);
       // The fake stores the template as content; rendering is the engine's concern.
-      this.#deleted.delete(pathTemplate);
-      this.#tree.set(pathTemplate, template);
+      this.#land(pathTemplate, template, {});
       return;
     }
 
     if (directive.op === "modify") {
       const { path: p, content } = directive.modify;
-      // ADR-0017 rule 2: modify never materializes a new file — the target must already
-      // exist (staging counts: eager array-order apply means an earlier create/modify in
-      // the same batch is visible here).
+      // ADR-0017 rule 2: modify never materializes a new file — the target must exist on the
+      // tree as it is now (X2).
       this.#requireExists(p, "modify target", pos);
-      this.#deleted.delete(p);
-      this.#tree.set(p, content);
+      this.#land(p, content, {});
       return;
     }
 
     if (directive.op === "delete") {
       const { path: p } = directive.delete;
-      // Idempotent: absent target is not an error.
-      this.#tree.delete(p);
-      this.#deleted.add(p);
+      // X2: a path never staged, already deleted, or moved away is absent; deleting it is impossible.
+      this.#requireExists(p, "delete target", pos);
+      this.#release(p);
       return;
     }
 
     if (directive.op === "rename") {
       const { path: src, newName, force: opForce } = directive.rename;
-      // The real engine cannot rename a non-existent file (FAKE-06 fidelity).
       this.#requireExists(src, "rename source", pos);
       const dir = path.dirname(src);
       const dst = dir === "." ? newName : path.join(dir, newName);
       const effective = this.#effectiveForce(envelopeForce, opForce);
       this.#rejectIfCollides(dst, effective, `rename collision — destination "${dst}"`, pos);
-      const content = this.#getContent(src);
-      // Remove source, write destination.
-      this.#tree.delete(src);
-      this.#deleted.add(src);
-      this.#deleted.delete(dst);
-      this.#tree.set(dst, content);
+      this.#move(src, dst, `rename collision — destination "${dst}"`, pos);
       return;
     }
 
     if (directive.op === "copy") {
       const { from, to, force: opForce } = directive.copy;
-      // The real engine cannot copy a non-existent source (FAKE-06 fidelity).
       this.#requireExists(from, "copy source", pos);
+      // COPY-SRC-MOVE-DST: the commit renames after it copies, so a move destination's bytes
+      // are not on the disk when the copy reads them.
+      if (this.#meta.get(from)?.movedFrom !== undefined) {
+        throw new EmitRejection("collision", `${CONTRACT_FAKE_PREFIX} copy source "${from}" ${MOVE_DESTINATION_SOURCE}`, pos);
+      }
       const effective = this.#effectiveForce(envelopeForce, opForce);
       this.#rejectIfCollides(to, effective, `copy collision — destination "${to}"`, pos);
-      const content = this.#getContent(from);
-      this.#deleted.delete(to);
-      this.#tree.set(to, content);
+      const ref = this.#referenceOf(from);
+      this.#rejectCycle(to, ref, `copy collision — destination "${to}"`, pos);
+      this.#land(to, this.#getContent(from), ref === undefined ? {} : { ref });
       return;
     }
 
@@ -283,23 +392,15 @@ export class ContractFake implements EngineClient {
 
     if (directive.op === "move") {
       const { path: src, toDir, force: opForce } = directive.move;
-      // The real engine cannot move a non-existent source (FAKE-06 fidelity).
       this.#requireExists(src, "move source", pos);
       const base = path.basename(src);
       // Use path.join to normalize trailing-slash toDir (e.g. "lib/" → "lib/foo.ts").
       const dst = path.join(toDir, base);
+      // ADR-0017 self-move identity amendment: dst === src is a file-preserving success.
+      if (dst === src) return;
       const effective = this.#effectiveForce(envelopeForce, opForce);
-      // ADR-0017 self-move identity amendment: dst === src is not a collision — a
-      // self-move is a file-preserving success, no force required.
-      const isSelfMove = dst === src;
-      if (!isSelfMove) {
-        this.#rejectIfCollides(dst, effective, `move collision — destination "${dst}"`, pos);
-      }
-      const content = this.#getContent(src);
-      this.#tree.delete(src);
-      this.#deleted.add(src);
-      this.#deleted.delete(dst);
-      this.#tree.set(dst, content);
+      this.#rejectIfCollides(dst, effective, `move collision — destination "${dst}"`, pos);
+      this.#move(src, dst, `move collision — destination "${dst}"`, pos);
       return;
     }
 

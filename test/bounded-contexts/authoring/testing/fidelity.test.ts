@@ -3,7 +3,7 @@
  * Tests construct ContractFake directly (no Session/commons/context imports).
  * Exercises: FAKE-01 (eager array-order apply), FAKE-02 (Tree-first read + served tag),
  * FAKE-03 (flush-before-read round-trip), FAKE-04 (fail-closed + force, all 3 rows),
- * FAKE-05 (idempotent delete).
+ * FAKE-05 (a delete of an absent path is not-found).
  *
  * Must NOT import from src/commons or src/core/session.ts.
  * Must NOT assert engine internals (tombstones, opLog, commit pass, ConflictError taxonomy).
@@ -164,22 +164,13 @@ describe("FAKE-04 — fail-closed + force precedence", () => {
   });
 });
 
-// ─── FAKE-05: idempotent delete ───────────────────────────────────────────────
+// ─── FAKE-05: delete of an absent path is not-found (X2) ──────────────────────
 
-describe("FAKE-05 — idempotent delete", () => {
-  it("delete of an absent path succeeds (does not throw)", async () => {
+describe("FAKE-05 — a delete needs its path present on the tree as it is now", () => {
+  it("delete of a path that never existed rejects with not-found", async () => {
     const fake = new ContractFake({ seed: {} });
-    await expect(
-      fake.emit(batch(false, deleteOp("nonexistent.ts")))
-    ).resolves.toBeUndefined();
-  });
-
-  it("double-delete of the same absent path succeeds both times", async () => {
-    const fake = new ContractFake({ seed: {} });
-    await fake.emit(batch(false, deleteOp("ghost.ts")));
-    await expect(
-      fake.emit(batch(false, deleteOp("ghost.ts")))
-    ).resolves.toBeUndefined();
+    const caught = await fake.emit(batch(false, deleteOp("nonexistent.ts"))).catch((err: unknown) => err);
+    expect((caught as { code?: string }).code).toBe("not-found");
   });
 
   // ADR-01: not-found is undefined, not a throw — a deleted path reads as absent.
@@ -198,11 +189,10 @@ describe("FAKE-05 — idempotent delete", () => {
     expect(await fake.read("seeded.ts")).toBeUndefined();
   });
 
-  it("double-delete of an existing path: first succeeds, second also succeeds (idempotent)", async () => {
+  it("a second delete of the same path rejects with not-found", async () => {
     const fake = new ContractFake({ seed: { "target.ts": "x" } });
     await fake.emit(batch(false, deleteOp("target.ts")));
-    await expect(
-      fake.emit(batch(false, deleteOp("target.ts")))
-    ).resolves.toBeUndefined();
+    const caught = await fake.emit(batch(false, deleteOp("target.ts"))).catch((err: unknown) => err);
+    expect((caught as { code?: string }).code).toBe("not-found");
   });
 });

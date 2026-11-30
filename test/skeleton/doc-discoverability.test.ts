@@ -44,13 +44,15 @@ describe("REQ-AEC-04.3 — AuthoringError @example shows the consumption pattern
   });
 });
 
-describe("REQ-AEC-04.4 — the five rejecting verbs cross-reference AuthoringError", () => {
+describe("REQ-AEC-04.4 — the six rejecting verbs cross-reference AuthoringError", () => {
   const verbAnchors: Record<string, RegExp> = {
     create: /^export function create<S>\($/,
     replaceContent: /^export function replaceContent\(/,
     rename: /^export function rename\(/,
     move: /^export function move\(/,
     copy: /^export function copy\(/,
+    // X2: a remove of an absent path is rejected, so remove is a rejecting verb too.
+    remove: /^export function remove\(/,
   };
 
   for (const [verb, anchor] of Object.entries(verbAnchors)) {
@@ -59,9 +61,4 @@ describe("REQ-AEC-04.4 — the five rejecting verbs cross-reference AuthoringErr
       expect(doc).toContain("AuthoringError");
     });
   }
-
-  it("remove() is the declared non-site and is NOT required to cross-reference AuthoringError (REQ-16)", () => {
-    const doc = jsDocBefore(COMMONS_SOURCE, /^export function remove\(/);
-    expect(doc).toContain("Idempotent");
-  });
 });

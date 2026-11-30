@@ -123,8 +123,9 @@ replaceContent("src/config.json", '{ "version": "2.0.0" }');
 function remove(path: string): void;
 ```
 
-Schedules a file deletion. Idempotent: removing an absent file is not an error — in practice
-`remove` never rejects.
+Schedules a file deletion. The file must be present when the deletion reaches the engine:
+removing a file that does not exist, or that this run already removed or moved away, is rejected
+with `path-not-found`. Check with `find(path).read()` first when the file may be absent.
 
 ```ts
 import { remove } from "@pbuilder/sdk/commons";

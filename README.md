@@ -376,7 +376,7 @@ Everything a factory can do to the tree is one of seven mutation verbs, all impo
 |---|---|
 | [`create(path, opts)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#create) | A new file. `path` and `template` are template strings rendered against one `options` object; the `templateFile` overload renders a package-local file instead. |
 | [`replaceContent(path, content)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#replacecontent) | Wholesale replacement of an existing file's content. |
-| [`remove(path)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#remove) | A deletion. Idempotent on an absent path. |
+| [`remove(path)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#remove) | A deletion. An absent path is rejected with `path-not-found`. |
 | [`rename(path, newName)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#rename) | A basename-only rename in place. |
 | [`move(path, toDir)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#move) | A move to a different directory. |
 | [`copy(from, to)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#copy) | A tree-to-tree copy, chainable via the returned handle. |
@@ -648,12 +648,14 @@ harness doesn't fake it. `./testing` ships `0.x`, semver-exempt, until real use 
 the result shape. (It tests *your factory*; the separate `./conformance` surface
 conformance-tests a *dialect or op-pack* implementation — not the same audience.)
 
-One known gap: until [engine#227](https://github.com/Project-Builder-Schematics/project-builder-engine/issues/227)
-lands, `builder execute` rejects a second write to the same path in one run with
-`path-collision`. Two `replaceContent` calls on one file, a dialect edit followed by
-`replaceContent`, or two edits of one file through dialect handles with a read of another
-file between them all count. The harness doesn't model that rule: it keeps the last write,
-as the engine will once it nets such writes out. Until then, write each file once per run.
+The harness follows [engine#227](https://github.com/Project-Builder-Schematics/project-builder-engine/issues/227)'s
+netting: a later write to a path the run created or wrote replaces it, so two
+`replaceContent` calls on one file keep the last. A `create`, `copy` or `move` onto a file
+that was in the workspace still needs `force`, and an instruction on an absent path (one
+that never existed, or that the run deleted or moved away) is rejected with
+`path-not-found`. Until a `builder` release carries engine#227, `builder execute` still
+rejects a second write to the same path in one run with `path-collision`, so write each
+file once per run until then.
 
 ## Beyond the verbs: dialects
 

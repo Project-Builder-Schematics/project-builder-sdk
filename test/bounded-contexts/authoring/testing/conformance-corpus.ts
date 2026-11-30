@@ -44,7 +44,7 @@ export const CONFORMANCE_CORPUS: readonly ConformanceScenario[] = [
     id: "collide",
     run: collideFactory,
     pointer: pointerFor("collide"),
-    seed: {},
+    seed: { "out.txt": "workspace" },
     outcome: "rejected",
     rejection: { reason: "path-collision", via: { wireCode: "collision" } },
   },

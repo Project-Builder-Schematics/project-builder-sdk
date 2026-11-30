@@ -8,28 +8,11 @@
           "op": "create",
           "create": {
             "pathTemplate": "out.txt",
-            "template": "first",
-            "options": {}
-          }
-        },
-        {
-          "op": "create",
-          "create": {
-            "pathTemplate": "out.txt",
-            "template": "second",
+            "template": "created",
             "options": {}
           }
         }
       ]
     }
-  ],
-  "error": {
-    "name": "AuthoringError",
-    "verb": "create",
-    "path": "out.txt",
-    "reason": "path-collision",
-    "origin": "write-rejected",
-    "appliedCount": 1,
-    "message": "create failed at out.txt: path-collision"
-  }
+  ]
 }

@@ -8,4 +8,6 @@ export {
   EXCEEDS_SIZE_CAP,
   ROUND_TRIP_FIDELITY_CHECK,
   JSON_SERIALIZATION,
+  CLOSES_OVERWRITE_CYCLE,
+  MOVE_DESTINATION_SOURCE,
 } from "../../src/bounded-contexts/authoring/testing/rejection-messages.ts";
