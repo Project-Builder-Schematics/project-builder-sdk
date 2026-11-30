@@ -1,0 +1,6 @@
+{
+  "properties": {
+    "count": { "type": "number", "label": "Count", "required": true }
+  },
+  "result": { "type": "string" }
+}

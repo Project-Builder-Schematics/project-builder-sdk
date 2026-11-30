@@ -83,6 +83,7 @@ interface ResponseFrame { type: "response"; id: string; result?: unknown; error?
 | `ir.emit` | `{batch: Batch}` — `Batch.protocolVersion` is the IR/emit envelope schema version | `{appliedCount: number}` on full acceptance |
 | `ir.commit` | `{}`, or `{result: <JSON>}` when the factory declares a Result (A-14); scoped to the current single run | `{}` acknowledgment |
 | `ir.discard` | `{}` — same scoping as `ir.commit` | `{}` acknowledgment |
+| `invoke` | `{name: string, inputs: object}` — `name` is the child's `collection:schematic`; `inputs` is `{}` when the parent passes none | `{result: <JSON>}` for a Result, `{result: null}` for a declared null, `{}` for no Result: only the presence of the `result` key tells the last two apart |
 
 `ir.commit` carries the root factory's Result (A-14, E-39) in an optional `result` key. The key
 is present only when the factory's `schema.json` declares a Result, and then holds the Result the
@@ -93,7 +94,19 @@ on arrival. An invalid or oversized Result never reaches the wire: the factory f
 `AuthoringError` whose reason is `invalid-result` (exit 1), and the run discards. The field is
 additive, so `WIRE_PROTOCOL_VERSION` is unchanged.
 
-Every SUCCESS response, for any of the five methods, uses the field name `result` — never
+`invoke` (A-9, engine contract on sdk#94) runs a child schematic in a Frame forked from the parent's Staging Tree and replies when the child returns. The runner never times it out: it waits however long the child runs, and only the engine bounds a running child. Its rejections map as follows, never by message text:
+
+| `code` | `data` | The SDK rejects with |
+|---|---|---|
+| `-32003` `child failed` | `{child, cause, message}`, `cause` one of `exception`, `invalid-input`, `invalid-result`, `runner-guard`, `instruction-rejected`, `invoke-still-running` | `ChildFailedError` with `child` and `reason`; a `cause` outside the set degrades to `exception` |
+| `-32002` `undeclared collection` | `{collection}` | `UndeclaredCollectionError` with `collection` (CA-5) |
+| `-32005` `frame depth exceeded` | `{limit}`, always `32` (E-2) | `FrameDepthExceededError` with `limit`; a missing `limit` reads as `32` |
+| `-32004` `invoke not available`, or `-32601` from an engine without `invoke` | none | `InvokeUnavailableError` |
+| any other, such as `-32000` `invoke failed` | none | `IntentRejectedError` with the host's message |
+
+While a child runs, the engine refuses the parent's `ir.emit` with `emitRejectionCode` `child-running`. The SDK never sends one then, since every callback waits for the previous reply, and it would degrade to `unknown` like any code outside the allowlist.
+
+Every SUCCESS response, for any of the six methods, uses the field name `result` — never
 `error` for a success acknowledgment. Every REJECTION response uses the field name `error`.
 Request IDs are runner-issued, `s`-prefixed (`s0`, `s1`, `s2`, ...); exactly ONE request is in
 flight at a time (ADR-03, sequential single-in-flight) — there is no pending-ID map on the SDK

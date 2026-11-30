@@ -41,6 +41,7 @@ function makeNoopClient(): EngineClient {
     async emit() {},
     async read() { return ""; },
     async list() { return []; },
+    async invoke() { return undefined; },
     async commit() {},
     async discard() {},
   };

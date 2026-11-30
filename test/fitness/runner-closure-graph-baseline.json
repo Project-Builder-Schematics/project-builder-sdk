@@ -19,6 +19,7 @@
     "bounded-contexts/authoring/domain/services/schema/schema-validate.js",
     "bounded-contexts/authoring/domain/valueobjects/authoring-error.js",
     "bounded-contexts/authoring/domain/valueobjects/findings.js",
+    "bounded-contexts/authoring/domain/valueobjects/invoke-error.js",
     "bounded-contexts/authoring/domain/valueobjects/schema-model.js",
     "bounded-contexts/authoring/domain/valueobjects/wire.js",
     "bounded-contexts/authoring/infrastructure/out/fs/package-files.js",
@@ -47,6 +48,11 @@
       "from": "acl/irwire/stdio-engine-client.js",
       "to": "bounded-contexts/authoring/domain/ports/emit-rejection.js",
       "specifier": "../../bounded-contexts/authoring/domain/ports/emit-rejection.js"
+    },
+    {
+      "from": "acl/irwire/stdio-engine-client.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/invoke-error.js",
+      "specifier": "../../bounded-contexts/authoring/domain/valueobjects/invoke-error.js"
     },
     {
       "from": "acl/irwire/stdio-engine-client.js",

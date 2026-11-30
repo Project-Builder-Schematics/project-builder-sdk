@@ -281,7 +281,7 @@ export function runScaffold(args: ScaffoldArgs): void {
     const directiveSize = Buffer.byteLength(JSON.stringify(directive), "utf8");
     if (pendingCount > 0 && pendingSize + directiveSize + 1 > EMIT_BATCH_BUDGET_BYTES) {
       const flushPromise = session.flush();
-      ctx.dialects.register({ settle: () => flushPromise });
+      ctx.dialects.register({ settle: () => flushPromise, idle: () => flushPromise });
       pendingCount = 0;
       pendingSize = EMPTY_BATCH_SIZE;
     }

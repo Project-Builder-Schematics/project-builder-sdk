@@ -180,6 +180,8 @@
     "dist/bounded-contexts/authoring/domain/valueobjects/dialect-error.js",
     "dist/bounded-contexts/authoring/domain/valueobjects/findings.d.ts",
     "dist/bounded-contexts/authoring/domain/valueobjects/findings.js",
+    "dist/bounded-contexts/authoring/domain/valueobjects/invoke-error.d.ts",
+    "dist/bounded-contexts/authoring/domain/valueobjects/invoke-error.js",
     "dist/bounded-contexts/authoring/domain/valueobjects/json-value.d.ts",
     "dist/bounded-contexts/authoring/domain/valueobjects/json-value.js",
     "dist/bounded-contexts/authoring/domain/valueobjects/schema-model.d.ts",

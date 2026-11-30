@@ -32,7 +32,7 @@ const TIER_C_TIMEOUT = 300_000;
 
 const MANIFEST_RELATIVE_PATH = "dist/runner-manifest.json";
 const PACKAGE_NAME = "@pbuilder/sdk";
-const EXPECTED_RECORD_COUNT = 33;
+const EXPECTED_RECORD_COUNT = 34;
 
 // Port 1 is reserved and never listening; the fast-fail flags keep the failure inside seconds.
 const DEAD_REGISTRY = "http://127.0.0.1:1";

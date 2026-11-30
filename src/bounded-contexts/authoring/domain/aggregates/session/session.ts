@@ -8,7 +8,7 @@
 // here because the author API has no run-wide force concept yet. The fake's Row-3 test
 // (FAKE-04) is intentional engine-contract coverage, not dead-code coverage.
 
-import type { EngineClient } from "../../ports/engine-client.ts";
+import type { EngineClient, InvokeInputs } from "../../ports/engine-client.ts";
 import type { Batch, Directive } from "../../valueobjects/wire.ts";
 import { toAuthoringError } from "../../valueobjects/authoring-error.ts";
 
@@ -49,6 +49,8 @@ export class Session {
   // The batches being emitted, so a read or a later flush never overtakes them.
   #emitting: Promise<void> = Promise.resolve();
   #inFlight = 0;
+  // A-9: advances when an invoke returns; a handle parsed in an older epoch checks its file again.
+  #epoch = 0;
   readonly #inScope: ((path: string) => boolean) | undefined;
 
   /** `inScope`, when given, narrows every listing to the paths it keeps (A-123). */
@@ -100,6 +102,21 @@ export class Session {
 
   async discard(): Promise<void> {
     await this.#client.discard();
+  }
+
+  get epoch(): number {
+    return this.#epoch;
+  }
+
+  // A-9: quiescent before the child starts, so the child sees every edit buffered before it.
+  // The epoch advances whether the child succeeded or failed.
+  async invoke(name: string, inputs?: InvokeInputs): Promise<unknown> {
+    await this.flush();
+    try {
+      return await this.#client.invoke(name, inputs);
+    } finally {
+      this.#epoch++;
+    }
   }
 
   // Called by defineFactory after fn resolves (REQ-KIT-05). Also called by read() before

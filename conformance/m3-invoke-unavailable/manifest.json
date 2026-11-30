@@ -1,0 +1,22 @@
+{
+  "id": "m3-invoke-unavailable",
+  "wireSpecVersion": 1,
+  "class": "composition",
+  "factory": { "module": "factory.ts", "export": null },
+  "input": {},
+  "lowering": { "mode": "none" },
+  "cases": [
+    {
+      "name": "positive",
+      "seed": "seed",
+      "expected": "expected",
+      "outcome": { "exitCode": 0, "emitRejectionCode": null, "failedIndex": null, "writtenPaths": ["status.txt"] },
+      "transcript": {
+        "callbacks": ["invoke", "ir.emit", "ir.commit"],
+        "singleCommit": true,
+        "forbidDiscard": true,
+        "emitBeforeCommit": true
+      }
+    }
+  ]
+}

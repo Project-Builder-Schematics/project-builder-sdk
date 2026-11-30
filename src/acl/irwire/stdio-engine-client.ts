@@ -14,10 +14,17 @@
 // fail-closed propagation (SEC-08), injectable timeout (SEC-05), and the EmitRejection
 // precondition/degrade (SEC-04) all now hold.
 
-import type { EngineClient } from "../../bounded-contexts/authoring/domain/ports/engine-client.ts";
+import type { EngineClient, InvokeInputs } from "../../bounded-contexts/authoring/domain/ports/engine-client.ts";
 import type { Batch } from "../../bounded-contexts/authoring/domain/valueobjects/wire.ts";
 import { exceedsEmitBatchBudget } from "../../bounded-contexts/authoring/domain/valueobjects/wire.ts";
 import { EmitRejection, type EmitRejectionCode } from "../../bounded-contexts/authoring/domain/ports/emit-rejection.ts";
+import {
+  CHILD_FAILURE_REASONS,
+  ChildFailedError,
+  FrameDepthExceededError,
+  InvokeUnavailableError,
+  UndeclaredCollectionError,
+} from "../../bounded-contexts/authoring/domain/valueobjects/invoke-error.ts";
 import { type ReverseMethod, type ResponseFrame, type WireError } from "../../shared-kernel/wire-protocol.ts";
 import { encodeFrameBody, withPreserializedBody } from "../../shared-kernel/framing.ts";
 import { boundMessage } from "../../platform/error-text.ts";
@@ -66,6 +73,28 @@ function reconstructEmitRejection(error: WireError): EmitRejection {
     error.message,
     isDirectiveLevel ? { failedIndex: rawIndex as number, appliedCount: data?.appliedCount ?? 0 } : undefined
   );
+}
+
+// The invoke error codes of the engine contract (sdk#94). An older engine without invoke
+// answers -32601, which means the same as -32004. A cause outside the closed set degrades to
+// "exception", the engine's own catch-all; a reply without `child` names the child that was invoked.
+function invokeError(error: WireError, name: string): Error {
+  const data = (error.data ?? {}) as Record<string, unknown>;
+  switch (error.code) {
+    case -32003: {
+      const reason = CHILD_FAILURE_REASONS.find((known) => known === data.cause) ?? "exception";
+      return new ChildFailedError(typeof data.child === "string" ? data.child : name, reason, boundMessage(String(data.message ?? error.message)));
+    }
+    case -32002:
+      return new UndeclaredCollectionError(String(data.collection));
+    case -32005:
+      return new FrameDepthExceededError(typeof data.limit === "number" && Number.isInteger(data.limit) && data.limit > 0 ? data.limit : undefined);
+    case -32004:
+    case -32601:
+      return new InvokeUnavailableError();
+    default:
+      return new IntentRejectedError(error.message);
+  }
 }
 
 export interface FrameChannel {
@@ -148,11 +177,12 @@ export class StdioEngineClient implements EngineClient {
     return run;
   }
 
-  async #call(method: ReverseMethod, params: unknown): Promise<ResponseFrame> {
+  // `timed: false` only for invoke: a child runs as long as it runs, and the engine alone bounds it.
+  async #call(method: ReverseMethod, params: unknown, timed = true): Promise<ResponseFrame> {
     return this.#enqueue(() => {
       const id = `s${this.#nextRequestId++}` as const;
       this.#io.write({ type: "request", id, method, params });
-      return this.#awaitResponse(id);
+      return timed ? this.#awaitResponse(id) : this.#readUntilMatch(id, { abandoned: false });
     });
   }
 
@@ -289,6 +319,13 @@ export class StdioEngineClient implements EngineClient {
     if (response.error !== undefined) {
       throw new IntentRejectedError(response.error.message);
     }
+  }
+
+  async invoke(name: string, inputs: InvokeInputs = {}): Promise<unknown> {
+    const response = await this.#call("invoke", { name, inputs }, false);
+    if (response.error !== undefined) throw invokeError(response.error, name);
+    const reply = response.result as Record<string, unknown> | undefined;
+    return reply !== undefined && Object.hasOwn(reply, "result") ? reply.result : undefined;
   }
 
   async discard(): Promise<void> {

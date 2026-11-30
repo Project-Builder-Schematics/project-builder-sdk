@@ -1,0 +1,195 @@
+import { expect } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ChildFailedError, find, invoke } from "../../commons/index.ts";
+import * as ts from "../../dialects/typescript/index.ts";
+import type { ChildSchematic } from "../../testing/index.ts";
+import type { StepDefinition, World } from "../runner/steps.ts";
+import { endedRun, expectSuccess, factoryRun, ranRun } from "../shared/factory-run.ts";
+
+/**
+ * A-9: the child schematics a scenario defines, each named `app:<child>` (CATALOG: the collection
+ * `app`). A child's behaviours run in the order the steps are written; failing and returning
+ * early come after them.
+ */
+interface ChildSpec {
+  readonly behaviours: Array<() => Promise<unknown>>;
+  result?: () => Promise<unknown>;
+  fails?: true;
+  leavesInvokeRunning?: true;
+}
+
+/** What the parent received from the last invoke of a child. */
+interface Reply {
+  readonly result?: unknown;
+  readonly hasResult: boolean;
+  readonly error?: unknown;
+}
+
+const CHILDREN = "invokeChildren";
+const REPLIES = "invokeReplies";
+const RECOVERED = "invokeRecovered";
+const NEVER_RETURNS = "app:never-returns";
+
+// A child that returns a Result declares it, so the harness validates it as the engine would.
+let resultSchemaDir: string | undefined;
+function resultSchema(): string {
+  if (resultSchemaDir === undefined) {
+    const dir = mkdtempSync(join(tmpdir(), "pbuilder-acceptance-child-"));
+    writeFileSync(join(dir, "schema.json"), JSON.stringify({ properties: {}, result: { type: "string" } }));
+    process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+    resultSchemaDir = dir;
+  }
+  return resultSchemaDir;
+}
+
+const qualified = (child: string): string => `app:${child}`;
+
+function specs(world: World): Map<string, ChildSpec> {
+  return ((world[CHILDREN] as Map<string, ChildSpec> | undefined) ??= new Map());
+}
+
+// Steps that name the same child describe one child (CATALOG).
+function defineChild(world: World, name: string, edit: (spec: ChildSpec) => void): void {
+  const all = specs(world);
+  let spec = all.get(name);
+  if (spec === undefined) {
+    spec = { behaviours: [] };
+    all.set(name, spec);
+  }
+  edit(spec);
+  factoryRun(world).children = childSchematics(world);
+}
+
+function childSchematics(world: World): Record<string, ChildSchematic> {
+  const schematics: Record<string, ChildSchematic> = {};
+  for (const [name, spec] of specs(world)) {
+    schematics[qualified(name)] = {
+      factory: async () => {
+        for (const behaviour of spec.behaviours) await behaviour();
+        if (spec.leavesInvokeRunning) void invoke(NEVER_RETURNS).catch(() => undefined);
+        if (spec.fails) throw new Error(`the child schematic "${name}" failed`);
+        return spec.result === undefined ? undefined : spec.result();
+      },
+      ...(spec.result === undefined ? {} : { packageDir: resultSchema() }),
+    };
+  }
+  schematics[NEVER_RETURNS] = { factory: () => new Promise(() => {}) };
+  return schematics;
+}
+
+function replies(world: World): Map<string, Reply> {
+  return ((world[REPLIES] as Map<string, Reply> | undefined) ??= new Map());
+}
+
+async function reply(world: World, name: string): Promise<Reply> {
+  await ranRun(world);
+  const received = replies(world).get(name);
+  if (received === undefined) throw new Error(`the child schematic "${name}" was not invoked`);
+  return received;
+}
+
+/** The scenarios write A-9's causes in words; the SDK carries them as kebab-case reasons. */
+const REASON: Record<string, string> = {
+  exception: "exception",
+  "invalid input": "invalid-input",
+  "invalid Result": "invalid-result",
+  "runner guard": "runner-guard",
+  "Instruction rejected": "instruction-rejected",
+  "invoke still running": "invoke-still-running",
+};
+
+function expectChildFailed(error: unknown, name: string, cause?: string): void {
+  expect(error).toBeInstanceOf(ChildFailedError);
+  expect((error as ChildFailedError).child).toBe(qualified(name));
+  if (cause !== undefined) expect((error as ChildFailedError).reason).toBe(REASON[cause] as never);
+}
+
+function invokeAction(world: World, name: string, recover: boolean): void {
+  factoryRun(world).actions.push(async () => {
+    try {
+      const result = await invoke(qualified(name));
+      replies(world).set(name, { result, hasResult: result !== undefined });
+    } catch (error) {
+      replies(world).set(name, { hasResult: false, error });
+      if (!recover) throw error;
+      world[RECOVERED] = error;
+    }
+  });
+}
+
+export const INVOKE_STEPS: readonly StepDefinition[] = [
+  {
+    phrase: 'a child schematic "{child}" whose Result is the content of the file "{path}"',
+    run: (world, [name, path]) => defineChild(world, name as string, (spec) => void (spec.result = () => find(path as string).read())),
+  },
+  {
+    phrase: 'a child schematic "{child}" that adds the import "{name}" from "{module}" to the file "{path}"',
+    run: (world, [name, binding, module, path]) =>
+      defineChild(world, name as string, (spec) =>
+        void spec.behaviours.push(async () => {
+          await ts.find(path as string).addImport(binding as string, module as string);
+        })
+      ),
+  },
+  {
+    phrase: 'a child schematic "{child}" that fails when it runs',
+    run: (world, [name]) => defineChild(world, name as string, (spec) => void (spec.fails = true)),
+  },
+  {
+    phrase: 'a child schematic "{child}" that returns while an invoke it made is still running',
+    run: (world, [name]) => defineChild(world, name as string, (spec) => void (spec.leavesInvokeRunning = true)),
+  },
+  {
+    phrase: 'the author invokes the child schematic "{child}"',
+    run: (world, [name]) => invokeAction(world, name as string, false),
+  },
+  {
+    phrase: 'the author invokes the child schematic "{child}" and recovers from its failure',
+    run: (world, [name]) => invokeAction(world, name as string, true),
+  },
+  {
+    phrase: 'the Result of the child schematic "{child}" contains "{text}"',
+    run: async (world, [name, text]) => {
+      const received = await reply(world, name as string);
+      expectSuccess(world);
+      expect(received.result as string).toContain(text as string);
+    },
+  },
+  {
+    phrase: 'the child schematic "{child}" returned no Result',
+    run: async (world, [name]) => void expect((await reply(world, name as string)).hasResult).toBe(false),
+  },
+  {
+    phrase: "the factory completes without failure",
+    run: (world) => expectSuccess(world),
+  },
+  {
+    phrase: 'the recovered failure is a child-failed error naming the child "{child}" with the cause "{cause}"',
+    run: (world, [name, cause]) => expectChildFailed(world[RECOVERED], name as string, cause as string),
+  },
+  {
+    phrase: 'the factory fails with a child-failed error naming the child "{child}"',
+    run: (world, [name]) => {
+      factoryRun(world).failureExpected = true;
+      expectChildFailed(endedRun(world).error, name as string);
+    },
+  },
+  {
+    phrase: 'the reply of the child schematic "{child}" carries the typed error with the cause "{cause}" and no Result',
+    run: async (world, [name, cause]) => {
+      const received = await reply(world, name as string);
+      expectChildFailed(received.error, name as string, cause as string);
+      expect(received.hasResult).toBe(false);
+    },
+  },
+  {
+    phrase: 'the reply of the child schematic "{child}" carries the Result and no error',
+    run: async (world, [name]) => {
+      const received = await reply(world, name as string);
+      expect(received.error).toBeUndefined();
+      expect(received.hasResult).toBe(true);
+    },
+  },
+];

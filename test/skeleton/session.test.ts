@@ -27,6 +27,9 @@ function makeOrderedClient(responses: Record<string, string>): {
     async list() {
       return [];
     },
+    async invoke() {
+      return undefined;
+    },
     async commit(): Promise<void> {},
     async discard(): Promise<void> {},
   };
@@ -39,6 +42,7 @@ describe("Session — pendingDirectives (REQ-03)", () => {
       async emit() {},
       async read() { return ""; },
       async list() { return []; },
+      async invoke() { return undefined; },
       async commit() {},
       async discard() {},
     };
@@ -62,6 +66,7 @@ describe("Session — pendingDirectives (REQ-03)", () => {
       async emit() {},
       async read() { return ""; },
       async list() { return []; },
+      async invoke() { return undefined; },
       async commit() {},
       async discard() {},
     };
@@ -97,6 +102,7 @@ describe("Session", () => {
       async emit(batch) { capturedBatch = batch; },
       async read() { return ""; },
       async list() { return []; },
+      async invoke() { return undefined; },
       async commit() {},
       async discard() {},
     };

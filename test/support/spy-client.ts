@@ -33,6 +33,9 @@ export function makeSpyClient(seed: Record<string, string> = {}): { client: Engi
     async list(pattern, ignore) {
       return fake.list(pattern, ignore);
     },
+    async invoke(name, inputs) {
+      return fake.invoke(name, inputs);
+    },
     async commit() {
       return fake.commit();
     },

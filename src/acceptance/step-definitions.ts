@@ -10,6 +10,7 @@ import { HANDLE_STEPS } from "./authoring/handle-steps.ts";
 import { SESSION_STEPS } from "./authoring/session-steps.ts";
 import { ROOT_RESULT_STEPS } from "./execution/root-result-steps.ts";
 import { RUNNER_MANIFEST_STEPS } from "./runner-hosting/runner-manifest-steps.ts";
+import { INVOKE_STEPS } from "./authoring/invoke-steps.ts";
 import type { StepDefinition } from "./runner/steps.ts";
 import { FACTORY_RUN_STEPS } from "./shared/factory-run.ts";
 
@@ -28,4 +29,5 @@ export const STEP_DEFINITIONS: readonly StepDefinition[] = [
   ...CODEGEN_STEPS,
   ...EVALUATION_STEPS,
   ...RUNNER_MANIFEST_STEPS,
+  ...INVOKE_STEPS,
 ];

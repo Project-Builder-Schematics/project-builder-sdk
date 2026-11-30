@@ -14,6 +14,20 @@
 . AuthoringOrigin type: "write-rejected" | "authoring-rejected"
 . AuthoringReason type: "path-collision" | "path-not-found" | "unrepresentable-content" | "changes-too-large" | "outside-session" | "unknown" | "invalid-input" | "reserved-name" | "source-not-found" | "source-not-regular-file" | "source-unreadable" | "invalid-result"
 . AuthoringVerb type: "create" | "modify" | "remove" | "rename" | "move" | "copy" | "copyIn"
+. ChildFailedError class: typeof ChildFailedError
+  new (child: string, reason: ChildFailureReason, detail: string): ChildFailedError
+  .prototype: ChildFailedError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (child: string, reason: ChildFailureReason, detail: string): ChildFailedError
+ static  .prototype: ChildFailedError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
+. ChildFailureReason type: "invalid-input" | "invalid-result" | "exception" | "runner-guard" | "instruction-rejected" | "invoke-still-running"
 . classifyContent function: (content: string | undefined) => ContentState
 . ContentState type: "absent" | "empty" | "present"
 . copy function: (from: string, to: string, opts?: { force?: boolean; }) => WritableHandle
@@ -35,9 +49,36 @@
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+. FrameDepthExceededError class: typeof FrameDepthExceededError
+  new (limit?: number): FrameDepthExceededError
+  .prototype: FrameDepthExceededError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (limit?: number): FrameDepthExceededError
+ static  .prototype: FrameDepthExceededError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 . glob function: (pattern: string, options?: GlobOptions) => Promise<FoundHandle[]>
 . GlobOptions interface: GlobOptions
   .ignore?: readonly string[] | undefined
+. invoke function: (name: string, inputs?: { readonly [key: string]: JsonValue; }) => Promise<unknown>
+. InvokeUnavailableError class: typeof InvokeUnavailableError
+  new (): InvokeUnavailableError
+  .prototype: InvokeUnavailableError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (): InvokeUnavailableError
+ static  .prototype: InvokeUnavailableError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 . move function: (path: string, toDir: string, opts?: { force?: boolean; }) => WritableHandle
 . PendingDirective interface: PendingDirective
   .verb: AuthoringVerb
@@ -57,6 +98,19 @@
   .rename?: Record<string, string> | undefined
   .force?: boolean | undefined
   .binary?: string[] | undefined
+. UndeclaredCollectionError class: typeof UndeclaredCollectionError
+  new (collection: string): UndeclaredCollectionError
+  .prototype: UndeclaredCollectionError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (collection: string): UndeclaredCollectionError
+ static  .prototype: UndeclaredCollectionError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 . WritableHandle interface: WritableHandle
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
@@ -79,6 +133,20 @@
 ./commons AuthoringOrigin type: "write-rejected" | "authoring-rejected"
 ./commons AuthoringReason type: "path-collision" | "path-not-found" | "unrepresentable-content" | "changes-too-large" | "outside-session" | "unknown" | "invalid-input" | "reserved-name" | "source-not-found" | "source-not-regular-file" | "source-unreadable" | "invalid-result"
 ./commons AuthoringVerb type: "create" | "modify" | "remove" | "rename" | "move" | "copy" | "copyIn"
+./commons ChildFailedError class: typeof ChildFailedError
+  new (child: string, reason: ChildFailureReason, detail: string): ChildFailedError
+  .prototype: ChildFailedError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (child: string, reason: ChildFailureReason, detail: string): ChildFailedError
+ static  .prototype: ChildFailedError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
+./commons ChildFailureReason type: "invalid-input" | "invalid-result" | "exception" | "runner-guard" | "instruction-rejected" | "invoke-still-running"
 ./commons classifyContent function: (content: string | undefined) => ContentState
 ./commons ContentState type: "absent" | "empty" | "present"
 ./commons copy function: (from: string, to: string, opts?: { force?: boolean; }) => WritableHandle
@@ -100,9 +168,36 @@
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+./commons FrameDepthExceededError class: typeof FrameDepthExceededError
+  new (limit?: number): FrameDepthExceededError
+  .prototype: FrameDepthExceededError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (limit?: number): FrameDepthExceededError
+ static  .prototype: FrameDepthExceededError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 ./commons glob function: (pattern: string, options?: GlobOptions) => Promise<FoundHandle[]>
 ./commons GlobOptions interface: GlobOptions
   .ignore?: readonly string[] | undefined
+./commons invoke function: (name: string, inputs?: { readonly [key: string]: JsonValue; }) => Promise<unknown>
+./commons InvokeUnavailableError class: typeof InvokeUnavailableError
+  new (): InvokeUnavailableError
+  .prototype: InvokeUnavailableError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (): InvokeUnavailableError
+ static  .prototype: InvokeUnavailableError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 ./commons move function: (path: string, toDir: string, opts?: { force?: boolean; }) => WritableHandle
 ./commons PendingDirective interface: PendingDirective
   .verb: AuthoringVerb
@@ -122,6 +217,19 @@
   .rename?: Record<string, string> | undefined
   .force?: boolean | undefined
   .binary?: string[] | undefined
+./commons UndeclaredCollectionError class: typeof UndeclaredCollectionError
+  new (collection: string): UndeclaredCollectionError
+  .prototype: UndeclaredCollectionError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (collection: string): UndeclaredCollectionError
+ static  .prototype: UndeclaredCollectionError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 ./commons WritableHandle interface: WritableHandle
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
@@ -210,9 +318,12 @@
   .protocolVersion: 1
   .force: boolean
   .instructions: Directive[]
+./testing ChildSchematic interface: ChildSchematic
+  .factory: (input: never) => unknown
+  .packageDir?: string | URL | undefined
 ./testing Directive type: { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; force?: boolean; }; } | { op: "modify"; modify: { path: string; content: string; }; } | { op: "delete"; delete: { path: string; }; } | { op: "rename"; rename: { path: string; newName: string; force?: boolean; }; } | { op: "move"; move: { path: string; toDir: string; force?: boolean; }; } | { op: "copy"; copy: { from: string; to: string; force?: boolean; }; } | { op: "copyIn"; copyIn: { from: string; to: string; force?: boolean; }; }
   .op: "create" | "modify" | "rename" | "move" | "copy" | "copyIn" | "delete"
-./testing runFactoryForTest function: <O, R = void>(fn: (input: O) => R | Promise<R>, input: O, options?: { seed?: Record<string, string>; packageDir?: string | URL; declaredDialects?: readonly string[]; role?: Role; name?: string; }) => Promise<RunResult<R>>
+./testing runFactoryForTest function: <O, R = void>(fn: (input: O) => R | Promise<R>, input: O, options?: { seed?: Record<string, string>; packageDir?: string | URL; declaredDialects?: readonly string[]; role?: Role; name?: string; children?: Readonly<Record<string, ChildSchematic>>; }) => Promise<RunResult<R>>
 ./testing RunResult interface: RunResult<R>
   .tree: ReadonlyMap<string, string>
   .emitted: Batch[]
@@ -443,6 +554,17 @@ reachable Batch@wire type: { protocolVersion: 1; force: boolean; instructions: D
   .instructions: Directive[]
 reachable Bound@define-dialect type: F extends (ast: Ast, ...rest: infer R) => void ? (...rest: R) => void : never
   call (...rest: unknown[]): void
+reachable ChildFailedError@invoke-error class: ChildFailedError
+  .child: string
+  .reason: ChildFailureReason
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
+reachable ChildFailureReason@invoke-error type: "invalid-input" | "invalid-result" | "exception" | "runner-guard" | "instruction-rejected" | "invoke-still-running"
+reachable ChildSchematic@index interface: ChildSchematic
+  .factory: (input: never) => unknown
+  .packageDir?: string | URL | undefined
 reachable ClassPropertyOptions@class-property type: { scope?: "public" | "protected" | "private"; readonly?: boolean; }
   .scope?: "public" | "protected" | "private" | undefined
   .readonly?: boolean | undefined
@@ -541,6 +663,12 @@ reachable FoundHandle@handle-state interface: FoundHandle
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+reachable FrameDepthExceededError@invoke-error class: FrameDepthExceededError
+  .limit: number
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
 reachable FromOptions@ops interface: FromOptions
   .from?: string | undefined
 reachable GlobOptions@define-dialect interface: GlobOptions
@@ -577,6 +705,11 @@ reachable InputOptions@ops type: { type?: string; initial?: string; required?: b
   .imports?: readonly NamedImport[] | undefined
 reachable InsertOp@index type: (ast: SourceFile, element: ArrayElement, imports?: readonly NamedImport[]) => void
   call (ast: SourceFile, element: ArrayElement, imports?: readonly NamedImport[]): void
+reachable InvokeUnavailableError@invoke-error class: InvokeUnavailableError
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
 reachable JsonDocument@ast interface: JsonDocument
   .text: string
 reachable JsonOps@index type: { setValue: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: KeyPosition) => void; addKey: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: KeyPosition) => void; removeKey: (ast: JsonDocument, path: JsonPath) => void; renameKey: (ast: JsonDocument, path: JsonPath, newKey: string) => void; insertItem: (ast: JsonDocument, path: JsonPath, index: number, value: JsonValue) => void; appendItem: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: AppendOptions) => void; removeItem: (ast: JsonDocument, path: JsonPath, index: number) => void; removeValue: (ast: JsonDocument, path: JsonPath, value: JsonValue) => void; replaceItem: (ast: JsonDocument, path: JsonPath, index: number, value: JsonValue) => void; moveItem: (ast: JsonDocument, path: JsonPath, from: number, to: number) => void; merge: (ast: JsonDocument, path: JsonPath, value: { [key: string]: JsonValue; }) => void; updateValue: <T extends JsonValue>(ast: JsonDocument, path: JsonPath, fn: (current: JsonValue | undefined) => T) => void; moveValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void; copyValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void; sortKeys: (ast: JsonDocument, path: JsonPath, options?: SortOptions) => void; }
@@ -977,6 +1110,12 @@ reachable TypeScriptOps@index type: { addImport: (ast: SourceFile, name: string,
   .addArrayElement: (ast: SourceFile, locator: ArrayLocator, element: ArrayElement) => void
   .addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: ClassPropertyOptions) => void
   .sortImports: (ast: SourceFile) => void
+reachable UndeclaredCollectionError@invoke-error class: UndeclaredCollectionError
+  .collection: string
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
 reachable UnionToIntersection@define-dialect type: (U extends unknown ? (k: U) => void : never) extends (k: infer I) => void ? I : never
 reachable UsingOptions@ops interface: UsingOptions
   .static?: boolean | undefined

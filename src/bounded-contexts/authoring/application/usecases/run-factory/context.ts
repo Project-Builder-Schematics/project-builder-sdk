@@ -28,15 +28,32 @@ import type { ResultSchema, Schema } from "../../../domain/valueobjects/schema-m
 // unawaited THROWING chain rejects the run contained instead of leaking an
 // `unhandledRejection`. Kept generic over "anything with a settle()" — this module has no
 // knowledge of dialect-handle.ts internals; the handle reaches the run through run-context.ts.
+// `idle` waits for the handle's queued ops without fixing its open directive's content, so an op
+// that lands after it still reaches the next flush.
+interface RegisteredHandle {
+  readonly settle: () => Promise<void>;
+  readonly idle: () => Promise<void>;
+}
+
 export interface DialectRegistry {
-  register(handle: { readonly settle: () => Promise<void> }): void;
+  register(handle: RegisteredHandle): void;
   drain(): Promise<void>;
+  // A-9: awaits every registered handle's idle(), and keeps them registered for the run's end.
+  settle(): Promise<void>;
+}
+
+async function settleAll(handles: ReadonlyArray<RegisteredHandle>, step: (h: RegisteredHandle) => Promise<void>): Promise<void> {
+  const results = await Promise.allSettled(handles.map(step));
+  const firstRejection = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (firstRejection !== undefined) {
+    throw firstRejection.reason;
+  }
 }
 
 class DialectRegistryImpl implements DialectRegistry {
-  #handles: Array<{ readonly settle: () => Promise<void> }> = [];
+  #handles: RegisteredHandle[] = [];
 
-  register(handle: { readonly settle: () => Promise<void> }): void {
+  register(handle: RegisteredHandle): void {
     this.#handles.push(handle);
   }
 
@@ -46,11 +63,11 @@ class DialectRegistryImpl implements DialectRegistry {
   async drain(): Promise<void> {
     const handles = this.#handles;
     this.#handles = [];
-    const results = await Promise.allSettled(handles.map((h) => h.settle()));
-    const firstRejection = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-    if (firstRejection !== undefined) {
-      throw firstRejection.reason;
-    }
+    await settleAll(handles, (h) => h.settle());
+  }
+
+  async settle(): Promise<void> {
+    await settleAll(this.#handles, (h) => h.idle());
   }
 }
 

@@ -9,7 +9,9 @@ export { AuthoringError };
 export type { AuthoringVerb, AuthoringReason, AuthoringOrigin };
 export { classifyContent } from "../../../domain/services/classify-content.ts";
 export type { ContentState } from "../../../domain/services/classify-content.ts";
-export { find, glob, replaceContent, remove, rename, move, copy, pendingDirectives } from "../../../application/usecases/authoring-verbs/index.ts";
+export { find, glob, invoke, replaceContent, remove, rename, move, copy, pendingDirectives } from "../../../application/usecases/authoring-verbs/index.ts";
+export { ChildFailedError, UndeclaredCollectionError, InvokeUnavailableError, FrameDepthExceededError } from "../../../domain/valueobjects/invoke-error.ts";
+export type { ChildFailureReason } from "../../../domain/valueobjects/invoke-error.ts";
 /**
  * Options for the `create` author verb.
  *

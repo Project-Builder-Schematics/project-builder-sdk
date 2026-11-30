@@ -6,8 +6,9 @@
 // Idempotent delete (FAKE-05): absent target → succeed (no error).
 
 import { posix as path } from "node:path";
-import type { EngineClient } from "../domain/ports/engine-client.ts";
+import type { EngineClient, InvokeInputs } from "../domain/ports/engine-client.ts";
 import type { Batch, Directive } from "../domain/valueobjects/wire.ts";
+import { InvokeUnavailableError } from "../domain/valueobjects/invoke-error.ts";
 import { exceedsEmitBatchBudget } from "../domain/valueobjects/wire.ts";
 import { EMIT_BATCH_BUDGET_BYTES, EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES } from "../../../shared-kernel/batch-cap.ts";
 import { EmitRejection } from "../domain/ports/emit-rejection.ts";
@@ -108,6 +109,30 @@ export class ContractFake implements EngineClient {
   async discard(): Promise<void> {
     this.#tree.clear();
     this.#deleted.clear();
+  }
+
+  // A-9: a fake with no child schematics behaves as an engine that cannot launch one.
+  async invoke(_name: string, _inputs?: InvokeInputs): Promise<unknown> {
+    throw new InvokeUnavailableError();
+  }
+
+  // A-9, for a host of child schematics: a child runs on a fork of what this fake serves now,
+  // and a child that succeeds is absorbed, its staged writes and deletions becoming this fake's.
+  fork(): ContractFake {
+    const view = Object.assign(Object.create(null) as Record<string, string>, this.#seed, Object.fromEntries(this.#tree));
+    for (const p of this.#deleted) delete view[p];
+    return new ContractFake({ seed: view });
+  }
+
+  absorb(child: ContractFake): void {
+    for (const [p, content] of child.#tree) {
+      this.#tree.set(p, content);
+      this.#deleted.delete(p);
+    }
+    for (const p of child.#deleted) {
+      this.#tree.delete(p);
+      this.#deleted.add(p);
+    }
   }
 
   // Test-only assertion accessors (NOT on the EngineClient port).

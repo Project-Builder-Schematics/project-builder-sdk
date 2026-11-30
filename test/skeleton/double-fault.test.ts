@@ -11,7 +11,7 @@ import { describe, it, expect } from "bun:test";
 import { defineFactory } from "../../src/bounded-contexts/authoring/application/usecases/run-factory/context.ts";
 import { ContractFake } from "../support/contract-fake.ts";
 import { create } from "../../src/commons/index.ts";
-import type { EngineClient } from "../../src/bounded-contexts/authoring/domain/ports/engine-client.ts";
+import type { EngineClient, InvokeInputs } from "../../src/bounded-contexts/authoring/domain/ports/engine-client.ts";
 import type { Batch } from "../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
 
 // REQ-10 needs a discard-rejecting double, not a full fake reimplementation — delegates
@@ -35,6 +35,12 @@ class DiscardRejectingClient implements EngineClient {
 
   list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]> {
     return this.#inner.list(pattern, ignore);
+  }
+
+  invoke(name: string, inputs?: InvokeInputs): Promise<unknown> {
+
+    return this.#inner.invoke(name, inputs);
+
   }
 
   commit(): Promise<void> {
