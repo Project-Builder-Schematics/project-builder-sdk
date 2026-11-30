@@ -71,7 +71,9 @@ export type { Batch, Directive };
 
 /**
  * A child schematic a factory under test may invoke (A-9): its bare factory and, to validate its
- * inputs and declare a Result, the directory of its `schema.json`.
+ * inputs and declare a Result, the directory of its `schema.json`. With the role `evaluation` the
+ * child returns its Findings, each sourced with the child's qualified name, and runs in a
+ * read-only Frame: its edits never reach the parent (A-120, A-121, E-24).
  *
  * @example
  * const children: Record<string, ChildSchematic> = {
@@ -81,6 +83,7 @@ export type { Batch, Directive };
 export interface ChildSchematic {
   factory: (input: never) => unknown;
   packageDir?: string | URL;
+  role?: Role;
 }
 
 function failureReason(err: unknown): ChildFailureReason {
@@ -136,14 +139,15 @@ async function runChild(
   );
   let result: unknown;
   try {
-    result = await run(inputs ?? {}, { client });
+    result = await run(inputs ?? {}, { client, role: child.role, name });
   } catch (err) {
     throw new ChildFailedError(name, failureReason(err), err instanceof Error ? err.message : String(err));
   }
   if (running > 0) {
     throw new ChildFailedError(name, "invoke-still-running", "the child returned while an invoke it sent was still running");
   }
-  parent.absorb(fork);
+  // E-24: an evaluation child's Frame is read-only, so its fork is dropped even when it succeeds.
+  if (child.role !== "evaluation") parent.absorb(fork);
   return result;
 }
 

@@ -293,6 +293,13 @@ before the Result leaves the schematic (A-124). A finding without `path` is alwa
 is not narrowed, so a check can read the files it compares against (A-125). Every verb a
 generator has is offered as well; the engine discards an evaluation Frame's edits (A-126).
 
+Any factory may `invoke` an evaluation schematic, for example a generator checking what it
+generated. The child's `Findings` come back as its Result, each finding sourced with the
+child's qualified name, and a finding with the severity `error` is not a child failure: the
+parent decides what to do with it. An evaluation that composes others may hand a child's
+findings on in its own `items`, as received or as an exact copy; each keeps the child's
+`source`, and a changed one fails the run like any finding that sets `source` (A-120, A-121).
+
 ## Project-wide type generation
 
 ```sh
