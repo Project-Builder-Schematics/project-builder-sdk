@@ -34,6 +34,8 @@ const CRASH_POINTER = `file://${new URL("../../../fixtures/frame-runner/crash/",
 const SECRET_ERROR_POINTER = `file://${new URL("../../../fixtures/frame-runner/secret-error/", import.meta.url).pathname}factory.ts`;
 const CANARY_PATH_LEAK_POINTER = `file://${new URL("../../../fixtures/frame-runner/canary-path-leak/", import.meta.url).pathname}factory.ts`;
 const UNC_PATH_LEAK_POINTER = `file://${new URL("../../../fixtures/frame-runner/unc-path-leak/", import.meta.url).pathname}factory.ts`;
+// A failing factory is named by its folder relative to the project root the runner starts in.
+const failed = (fixture: string) => `pbuilder-runner: factory at test/fixtures/frame-runner/${fixture} failed: `;
 
 const spawnFrameHost = frameHostFactory();
 
@@ -331,7 +333,7 @@ describe("REQ-WPS-07.4/.5/.6 (e2e, canary-seeded) — the disclosure rule holds 
     const run = await serveSpawnedRunner(host, fake);
 
     expect(run.exitCode).toEqual(4);
-    expect(run.stderr).toContain(`pbuilder-runner: ENOENT: no such file, open '${OUTSIDE_PROJECT_TOKEN}'\n`);
+    expect(run.stderr).toContain(`${failed("canary-path-leak")}ENOENT: no such file, open '${OUTSIDE_PROJECT_TOKEN}'\n`);
     expect(run.stderr).not.toContain(canary);
   });
 
@@ -353,7 +355,7 @@ describe("REQ-WPS-07.4/.5/.6 (e2e, canary-seeded) — the disclosure rule holds 
     const run = await serveSpawnedRunner(host, fake);
 
     expect(run.exitCode).toEqual(4);
-    expect(run.stderr).toContain(`pbuilder-runner: ENOENT: no such file, open '${OUTSIDE_PROJECT_TOKEN}'\n`);
+    expect(run.stderr).toContain(`${failed("canary-path-leak")}ENOENT: no such file, open '${OUTSIDE_PROJECT_TOKEN}'\n`);
     expect(run.stderr).not.toContain(canary);
   });
 
@@ -377,7 +379,7 @@ describe("REQ-WPS-07.4/.5/.6 (e2e, canary-seeded) — the disclosure rule holds 
     // re-relativized fragments (the exact bug this fix closes) — the ORIGINAL ABSOLUTE path
     // is what must never survive, and the composed note must match the single coherent
     // ../-relative form byte-for-byte, not a garbled "Support../<canary>" split.
-    expect(run.stderr).toContain(`pbuilder-runner: ENOENT: no such file, open '${expectedRelative}'\n`);
+    expect(run.stderr).toContain(`${failed("canary-path-leak")}ENOENT: no such file, open '${expectedRelative}'\n`);
     expect(run.stderr).not.toContain(absolutePath);
   });
 
@@ -388,7 +390,7 @@ describe("REQ-WPS-07.4/.5/.6 (e2e, canary-seeded) — the disclosure rule holds 
     const run = await serveSpawnedRunner(host, fake);
 
     expect(run.exitCode).toEqual(4);
-    expect(run.stderr).toContain(`pbuilder-runner: EACCES: permission denied, open '${OUTSIDE_PROJECT_TOKEN}'\n`);
+    expect(run.stderr).toContain(`${failed("unc-path-leak")}EACCES: permission denied, open '${OUTSIDE_PROJECT_TOKEN}'\n`);
     expect(run.stderr).not.toContain(canary);
   });
 
@@ -399,7 +401,7 @@ describe("REQ-WPS-07.4/.5/.6 (e2e, canary-seeded) — the disclosure rule holds 
     const run = await serveSpawnedRunner(host, fake);
 
     expect(run.exitCode).toEqual(4);
-    expect(run.stderr).toContain(`pbuilder-runner: EACCES: permission denied, open '${OUTSIDE_PROJECT_TOKEN}'\n`);
+    expect(run.stderr).toContain(`${failed("unc-path-leak")}EACCES: permission denied, open '${OUTSIDE_PROJECT_TOKEN}'\n`);
     expect(run.stderr).not.toContain(canary);
   });
 
@@ -410,7 +412,7 @@ describe("REQ-WPS-07.4/.5/.6 (e2e, canary-seeded) — the disclosure rule holds 
     const run = await serveSpawnedRunner(host, fake);
 
     expect(run.exitCode).toEqual(4);
-    expect(run.stderr).toContain(`pbuilder-runner: Cannot resolve module<project-root>/${canary}/secret.json\n`);
+    expect(run.stderr).toContain(`${failed("canary-path-leak")}Cannot resolve module<project-root>/${canary}/secret.json\n`);
     expect(run.stderr).not.toContain(projectGluedMessage(canary, PROJECT_ROOT.replace(/\/$/, "")));
   });
 
@@ -423,7 +425,7 @@ describe("REQ-WPS-07.4/.5/.6 (e2e, canary-seeded) — the disclosure rule holds 
     // .toContain, not .toEqual: a real spawned run also prints defineFactory's own
     // "no schema.json found" warning straight to the child's stderr (console.warn,
     // bypassing the runner's `io` abstraction — unrelated noise, not this slice's concern).
-    expect(run.stderr).toContain("pbuilder-runner: configuration rejected: DB_PASSWORD=hunter2 failed validation\n");
+    expect(run.stderr).toContain(`${failed("secret-error")}configuration rejected: DB_PASSWORD=hunter2 failed validation\n`);
   });
 
   it("disclosure decision, pinned live: a POSIX path outside this real (deeply-nested worktree) project root renders the FULL ../-relative chain — depth and tail both survive, exactly as REQ-WPS-07's own ../-relative mandate specifies, not a weaker 'no leading slash' check that would let the depth/tail leak silently", async () => {
@@ -444,7 +446,7 @@ describe("REQ-WPS-07.4/.5/.6 (e2e, canary-seeded) — the disclosure rule holds 
     // contained string is the FULL composed note, so this is still an exact-form proof: the
     // depth (../ count) and the tail (secret-dir/app.module.ts, canary included) both
     // survive verbatim, and the ORIGINAL ABSOLUTE canary path never appears anywhere.
-    expect(run.stderr).toContain(`pbuilder-runner: ENOENT: no such file, open '${expectedRelative}'\n`);
+    expect(run.stderr).toContain(`${failed("canary-path-leak")}ENOENT: no such file, open '${expectedRelative}'\n`);
     expect(expectedRelative.split("/").filter((seg) => seg === "..").length).toBeGreaterThan(1);
     expect(expectedRelative).toContain(`${canary}-secret-dir/app.module.ts`);
     expect(run.stderr).not.toContain(absolutePath);

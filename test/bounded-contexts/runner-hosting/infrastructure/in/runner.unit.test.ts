@@ -26,6 +26,8 @@ const CURATED_TRANSPORT_POINTER = `file://${new URL("../../../../fixtures/frame-
 const CURATED_INTENT_POINTER = `file://${new URL("../../../../fixtures/frame-runner/curated-intent/", import.meta.url).pathname}factory.ts`;
 const LONG_PLAIN_ERROR_POINTER = `file://${new URL("../../../../fixtures/frame-runner/long-plain-error/", import.meta.url).pathname}factory.ts`;
 const SECRET_ERROR_POINTER = `file://${new URL("../../../../fixtures/frame-runner/secret-error/", import.meta.url).pathname}factory.ts`;
+// A failing factory is named by its folder relative to the project root, the working directory here.
+const failed = (fixture: string) => `pbuilder-runner: factory at test/fixtures/frame-runner/${fixture} failed: `;
 
 // Stub io whose `writeFrame` always throws `guard`: every gate under test must reject
 // before the runner ever writes a frame.
@@ -346,7 +348,7 @@ describe("REQ-RUN-09 — terminal catch routes every thrown-value shape to its c
 
     expect(exitCode).toEqual(4);
     expect(host.stderrText()).toEqual(
-      "pbuilder-runner: Could not locate the imports array closing in src/app.module.ts\n"
+      `${failed("plain-error")}Could not locate the imports array closing in src/app.module.ts\n`
     );
   });
 
@@ -357,7 +359,7 @@ describe("REQ-RUN-09 — terminal catch routes every thrown-value shape to its c
     const exitCode = await runRunner(["--factory", THROW_NON_ERROR_POINTER, "--input", "{}"], host.io);
 
     expect(exitCode).toEqual(4);
-    expect(host.stderrText()).toEqual("pbuilder-runner: run failed\n");
+    expect(host.stderrText()).toEqual(`${failed("throw-non-error")}run failed\n`);
   });
 
   it("Scenario REQ-RUN-09.3: an AuthoringError note stays byte-identical to err.message, unscrubbed", async () => {
@@ -366,7 +368,7 @@ describe("REQ-RUN-09 — terminal catch routes every thrown-value shape to its c
 
     const exitCode = await runRunner(["--factory", CURATED_AUTHORING_POINTER, "--input", "{}"], host.io);
 
-    expect(host.stderrText()).toEqual("pbuilder-runner: curated-authoring fixture: known AuthoringError message\n");
+    expect(host.stderrText()).toEqual(`${failed("curated-authoring")}curated-authoring fixture: known AuthoringError message\n`);
     expect(exitCode).toEqual(1);
   });
 
@@ -376,7 +378,7 @@ describe("REQ-RUN-09 — terminal catch routes every thrown-value shape to its c
 
     const exitCode = await runRunner(["--factory", CURATED_TRANSPORT_POINTER, "--input", "{}"], host.io);
 
-    expect(host.stderrText()).toEqual("pbuilder-runner: curated-transport fixture: known TransportFault message\n");
+    expect(host.stderrText()).toEqual(`${failed("curated-transport")}curated-transport fixture: known TransportFault message\n`);
     expect(exitCode).toEqual(3);
   });
 
@@ -386,7 +388,7 @@ describe("REQ-RUN-09 — terminal catch routes every thrown-value shape to its c
 
     const exitCode = await runRunner(["--factory", CURATED_INTENT_POINTER, "--input", "{}"], host.io);
 
-    expect(host.stderrText()).toEqual("pbuilder-runner: curated-intent fixture: known IntentRejectedError message\n");
+    expect(host.stderrText()).toEqual(`${failed("curated-intent")}curated-intent fixture: known IntentRejectedError message\n`);
     expect(exitCode).toEqual(2);
   });
 
@@ -409,7 +411,7 @@ describe("REQ-RUN-09 — terminal catch routes every thrown-value shape to its c
 
     expect(exitCode).toEqual(4);
     expect(host.stderrText()).toEqual(
-      "pbuilder-runner: configuration rejected: DB_PASSWORD=hunter2 failed validation\n"
+      `${failed("secret-error")}configuration rejected: DB_PASSWORD=hunter2 failed validation\n`
     );
   });
 });

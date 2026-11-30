@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, spyOn } from "bun:test";
 import { chmodSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { defineFactory, currentContext } from "../../src/bounded-contexts/authoring/application/usecases/run-factory/context.ts";
 import { ContractFake } from "../support/contract-fake.ts";
 import { copyIn } from "../../src/commons/index.ts";
@@ -20,6 +20,7 @@ import { nodePackageFiles } from "../../src/bounded-contexts/authoring/infrastru
 const PROJECT_ROOT = new URL("../../", import.meta.url).pathname;
 const PORT_SCHEMA = { properties: { port: { type: "number", label: "Port", required: true } } };
 
+// Scratch packages live outside the working directory, so the messages name no folder.
 const scratchDir = scratchDirFactory("rbv-");
 
 async function runAgainst(packageDir: string, input: unknown): Promise<unknown> {
@@ -143,11 +144,11 @@ describe("REQ-RBV-03 — no-schema opt-out signal", () => {
 
       const dir2 = scratchDir();
       const run2 = defineFactory<void>(() => {}, { packageDir: dir2, packageFiles: nodePackageFiles });
-      await run2(undefined, { client: fake }); // 2nd, DIFFERENT factory — proves per-factory
+      await run2(undefined, { client: fake, name: "app:second" }); // 2nd, DIFFERENT factory — proves per-factory
 
       expect(warnSpy).toHaveBeenCalledTimes(3);
-      const expectedLine1 = `[pbuilder] factory at ${relative(process.cwd(), dir)}: no schema.json found — running WITHOUT schema-derived input validation`;
-      const expectedLine2 = `[pbuilder] factory at ${relative(process.cwd(), dir2)}: no schema.json found — running WITHOUT schema-derived input validation`;
+      const expectedLine1 = `[pbuilder] factory: no schema.json found — running WITHOUT schema-derived input validation`;
+      const expectedLine2 = `[pbuilder] factory app:second: no schema.json found — running WITHOUT schema-derived input validation`;
       expect(warnSpy.mock.calls[0]?.[0]).toEqual(expectedLine1);
       expect(warnSpy.mock.calls[1]?.[0]).toEqual(expectedLine1); // identical on the 2nd run
       expect(warnSpy.mock.calls[2]?.[0]).toEqual(expectedLine2);
@@ -228,7 +229,7 @@ describe("REQ-RBV-05 — fail-closed on malformed/unreadable/empty schema", () =
 
     expect(err).toBeInstanceOf(Error);
     expect((err as Error).message).toEqual(
-      `[pbuilder] factory at ${relative(process.cwd(), dir)}: schema.json could not be read: invalid JSON (position unknown)`
+      `[pbuilder] factory: schema.json could not be read: invalid JSON (position unknown)`
     );
     expect((err as Error).message).not.toContain("Maximum call stack");
     expect((err as Error).message).not.toContain("RangeError");
@@ -243,9 +244,8 @@ describe("REQ-RBV-05 — fail-closed on malformed/unreadable/empty schema", () =
       const err = await runAgainst(dir, {});
 
       expect(err).toBeUndefined();
-      const relDir = relative(process.cwd(), dir);
       expect(warnSpy).toHaveBeenCalledWith(
-        `[pbuilder] factory at ${relDir}: schema.json declares zero properties — no input validation performed`
+        `[pbuilder] factory: schema.json declares zero properties — no input validation performed`
       );
     } finally {
       warnSpy.mockRestore();
@@ -265,7 +265,7 @@ describe("run-boundary read failures — full messages", () => {
     const err = await runAgainst(dir, { port: 8080 });
 
     expect((err as Error).message).toEqual(
-      `[pbuilder] factory at ${relative(process.cwd(), dir)}: schema.json could not be read: permission denied (position unknown)`
+      `[pbuilder] factory: schema.json could not be read: permission denied (position unknown)`
     );
   });
 
@@ -276,7 +276,7 @@ describe("run-boundary read failures — full messages", () => {
     const err = await runAgainst(dir, { port: 8080 });
 
     expect((err as Error).message).toEqual(
-      `[pbuilder] factory at ${relative(process.cwd(), dir)}: schema.json could not be read: is a directory, not a file (position unknown)`
+      `[pbuilder] factory: schema.json could not be read: is a directory, not a file (position unknown)`
     );
   });
 
@@ -290,7 +290,7 @@ describe("run-boundary read failures — full messages", () => {
       const err = await runAgainst(dir, {});
 
       expect((err as Error).message).toEqual(
-        `[pbuilder] factory at ${relative(process.cwd(), dir)}: could not scan for reserved lifecycle names: permission denied`
+        `[pbuilder] factory: could not scan for reserved lifecycle names: permission denied`
       );
       expect(err).not.toBeInstanceOf(AuthoringError);
     } finally {

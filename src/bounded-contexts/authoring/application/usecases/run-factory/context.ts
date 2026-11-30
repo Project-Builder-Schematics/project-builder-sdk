@@ -140,12 +140,19 @@ function resolvePackageDir(packageDir: string | URL): string {
   return typeof packageDir === "string" ? packageDir : fileURLToPath(packageDir);
 }
 
-// The package folder a run reads, with the port that reads it. Every runtime warning and
-// error names the folder relative to the project root, never absolute.
-type PackageRun = { files: PackageFiles; dir: string };
+// The package folder a run reads, with the port that reads it, and the qualified name of the
+// schematic when the runner received one.
+type PackageRun = { files: PackageFiles; dir: string; name?: string };
 
-function relativeDir({ files, dir }: PackageRun): string {
-  return files.relativeToCwd(dir);
+/**
+ * How runtime warnings and errors name a factory without leaking a path: by its folder relative
+ * to the project root when the package lies inside it, else by its qualified name, else by no
+ * name at all.
+ */
+export function describeFactory({ files, dir, name }: PackageRun): string {
+  const relative = files.relativeToCwd(dir);
+  if (relative !== undefined) return `factory at ${relative}`;
+  return name === undefined ? "factory" : `factory ${name}`;
 }
 
 // RBV-05.1 runtime literal (slices load-bearing literals, design §4.4): ONE literal covers
@@ -159,15 +166,15 @@ function malformedSchemaMessage(
   line: number | undefined,
   column: number | undefined
 ): string {
-  return `[pbuilder] factory at ${relativeDir(pkg)}: schema.json could not be read: ${problem} ${formatLocator(line, column)}`;
+  return `[pbuilder] ${describeFactory(pkg)}: schema.json could not be read: ${problem} ${formatLocator(line, column)}`;
 }
 
 function noSchemaWarning(pkg: PackageRun): string {
-  return `[pbuilder] factory at ${relativeDir(pkg)}: no schema.json found — running WITHOUT schema-derived input validation`;
+  return `[pbuilder] ${describeFactory(pkg)}: no schema.json found — running WITHOUT schema-derived input validation`;
 }
 
 function emptySchemaWarning(pkg: PackageRun): string {
-  return `[pbuilder] factory at ${relativeDir(pkg)}: schema.json declares zero properties — no input validation performed`;
+  return `[pbuilder] ${describeFactory(pkg)}: schema.json declares zero properties — no input validation performed`;
 }
 
 // Pre-`als.run` schema-conformance check (ADR-0029, REQ-RBV-01/03/05): validates BEFORE
@@ -230,7 +237,7 @@ function checkReservedNames(pkg: PackageRun): void {
   } catch (err) {
     if (!(err instanceof PackageReadFailure)) throw err;
     throw new Error(
-      `[pbuilder] factory at ${relativeDir(pkg)}: could not scan for reserved lifecycle names: ${err.problem}`
+      `[pbuilder] ${describeFactory(pkg)}: could not scan for reserved lifecycle names: ${err.problem}`
     );
   }
   if (reserved !== undefined) {
@@ -349,7 +356,7 @@ export function defineFactory<O, R = void>(
       inScope = scope.inScope;
     }
     if (options?.packageDir !== undefined) {
-      const pkg: PackageRun = { files: options.packageFiles, dir: resolvePackageDir(options.packageDir) };
+      const pkg: PackageRun = { files: options.packageFiles, dir: resolvePackageDir(options.packageDir), name };
       // REQ-RBV-06: exactly TWO reads, in this order — reserved-name check, then schema
       // validation. No third (containment-ceiling) read exists (ADR-0077 §C).
       checkReservedNames(pkg);

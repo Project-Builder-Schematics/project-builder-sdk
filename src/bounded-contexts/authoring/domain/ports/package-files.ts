@@ -36,10 +36,11 @@ export interface PackageFiles {
    */
   findReservedSibling(packageDir: string): string | undefined;
   /**
-   * `path` relative to the project root, for messages that must not leak an absolute path. The
-   * runner's adapter takes the root it was given; the default adapter uses the working directory.
+   * `path` relative to the project root, for messages that must not leak an absolute path, or
+   * `undefined` when `path` lies outside it. The runner's adapter takes the root it was given;
+   * the default adapter uses the working directory.
    */
-  relativeToCwd(path: string): string;
+  relativeToCwd(path: string): string | undefined;
   /** What `relPath` under `packageDir` holds; never throws. */
   statSource(packageDir: string, relPath: string): PackageSource;
   /** The bytes of `relPath` under `packageDir`; any failure throws PackageReadFailure. */

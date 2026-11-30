@@ -194,8 +194,9 @@ them.
 `--role evaluation` without `--name` fails as bad argv (exit 1) before the handshake. The runner
 hands both to the run: with the role `evaluation` the factory returns its Findings and each
 finding's `source` is set to `--name` (A-120, A-121). Without `--role`, or with any other role,
-the factory runs as a generator. The SDK decides nothing about whether a Frame is read-only
-(E-24). The bridge carries the same values as
+the factory runs as a generator; `--name` alone is accepted and only names the factory in the
+runner's messages (see "Naming the Factory in Messages"). The SDK decides nothing about whether a
+Frame is read-only (E-24). The bridge carries the same values as
 `BridgeParams.role` and `BridgeParams.name` and converts them to the same flags.
 
 ## Project Root (`--project-root`)
@@ -210,6 +211,20 @@ value fails as bad argv (exit 1) before the handshake.
 Without the flag the runner takes its working directory as the project root, which is right for
 an engine that starts it in the workspace. That fallback goes once the engine's SDK floor passes
 the flag. The runner never reads the project root for anything but message text.
+
+## Naming the Factory in Messages
+
+A factory that fails ends the run with one stderr note, and the runtime warnings about its
+package (no `schema.json`, an empty or unreadable one) name the same factory. Neither ever names
+it by a `../` chain or an absolute path:
+
+| Where the factory's folder is | Failure note | Warning prefix |
+|---|---|---|
+| inside the project root | `pbuilder-runner: factory at <folder> failed: <message>` | `[pbuilder] factory at <folder>:` |
+| outside it, with `--name` | `pbuilder-runner: factory <collection:schematic> failed: <message>` | `[pbuilder] factory <collection:schematic>:` |
+| outside it, without `--name` | `pbuilder-runner: factory failed: <message>` | `[pbuilder] factory:` |
+
+`<folder>` is relative to the project root. The whole note is bounded as every runner note is.
 
 ## Exit-Code Taxonomy (EXC-01)
 
