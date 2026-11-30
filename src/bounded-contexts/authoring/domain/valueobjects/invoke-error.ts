@@ -69,6 +69,26 @@ export class UndeclaredCollectionError extends Error {
 }
 
 /**
+ * CA-5: the invoked name's collection is declared, but has no schematic of that name; nothing ran.
+ *
+ * @example
+ * await invoke("@company/ui:buton").catch((error) => {
+ *   if (!(error instanceof UnknownSchematicError)) throw error;
+ * });
+ */
+export class UnknownSchematicError extends Error {
+  readonly collection: string;
+  readonly schematic: string;
+
+  constructor(collection: string, schematic: string) {
+    super(`the collection "${collection}" has no schematic "${schematic}"; check the name, or invoke a schematic the collection declares`);
+    this.name = "UnknownSchematicError";
+    this.collection = collection;
+    this.schematic = schematic;
+  }
+}
+
+/**
  * The engine running this factory cannot launch a child schematic; nothing ran.
  *
  * @example

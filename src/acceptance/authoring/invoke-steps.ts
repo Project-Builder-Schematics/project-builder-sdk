@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ChildFailedError, find, invoke } from "../../commons/index.ts";
+import { ChildFailedError, UnknownSchematicError, find, invoke } from "../../commons/index.ts";
 import * as ts from "../../dialects/typescript/index.ts";
 import type { ChildSchematic } from "../../testing/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
@@ -34,6 +34,7 @@ const CHILDREN = "invokeChildren";
 const REPLIES = "invokeReplies";
 const RECOVERED = "invokeRecovered";
 const NEVER_RETURNS = "app:never-returns";
+const DECLARED = "invokeDeclaredCollections";
 
 // A child that returns a Result declares it, so the harness validates it as the engine would.
 let resultSchemaDir: string | undefined;
@@ -81,7 +82,13 @@ function childSchematics(world: World): Record<string, ChildSchematic> {
     };
   }
   schematics[NEVER_RETURNS] = { factory: () => new Promise(() => {}) };
+  // The harness knows a collection through its schematics: one never invoked declares it.
+  for (const collection of declared(world)) schematics[`${collection}:declared-collection`] ??= { factory: () => undefined };
   return schematics;
+}
+
+function declared(world: World): Set<string> {
+  return ((world[DECLARED] as Set<string> | undefined) ??= new Set());
 }
 
 function replies(world: World): Map<string, Reply> {
@@ -125,6 +132,33 @@ function invokeAction(world: World, name: string, recover: boolean): void {
 }
 
 export const INVOKE_STEPS: readonly StepDefinition[] = [
+  {
+    phrase: 'a Manifest with the local collection "{collection}"',
+    run: (world, [collection]) => {
+      declared(world).add(collection as string);
+      factoryRun(world).children = childSchematics(world);
+    },
+  },
+  {
+    phrase: 'the author invokes the name "{name}" and recovers from its failure',
+    run: (world, [name]) =>
+      void factoryRun(world).actions.push(async () => {
+        try {
+          await invoke(name as string);
+        } catch (error) {
+          world[RECOVERED] = error;
+        }
+      }),
+  },
+  {
+    phrase: 'the recovered failure is an unknown-schematic error naming the collection "{collection}" and the schematic "{schematic}"',
+    run: async (world, [collection, schematic]) => {
+      await ranRun(world);
+      expect(world[RECOVERED]).toBeInstanceOf(UnknownSchematicError);
+      expect((world[RECOVERED] as UnknownSchematicError).collection).toBe(collection as string);
+      expect((world[RECOVERED] as UnknownSchematicError).schematic).toBe(schematic as string);
+    },
+  },
   {
     phrase: 'a child schematic "{child}" that declares the role "{role}" and reports the finding "{rule}" with the severity "{severity}" for the path "{path}"',
     run: (world, [name, role, rule, severity, path]) =>

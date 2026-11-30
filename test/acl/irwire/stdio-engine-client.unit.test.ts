@@ -29,6 +29,7 @@ import {
   FrameDepthExceededError,
   InvokeUnavailableError,
   UndeclaredCollectionError,
+  UnknownSchematicError,
 } from "../../../src/bounded-contexts/authoring/domain/valueobjects/invoke-error.ts";
 
 // Scripted in-memory double: replies to the LAST written request via a per-method responder
@@ -923,6 +924,20 @@ describe("invoke — running a child schematic (A-9, engine contract on sdk#94)"
     expect(caught).toBeInstanceOf(UndeclaredCollectionError);
     expect((caught as UndeclaredCollectionError).collection).toBe("forms");
     expect((caught as Error).message).toContain('"forms"');
+  });
+
+  it("-32006 rejects as UnknownSchematicError naming the collection and the schematic", async () => {
+    const caught = await new StdioEngineClient(failing({ code: -32006, message: "unknown schematic", data: { collection: "forms", schematic: "render" } }))
+      .invoke("forms:render")
+      .catch((err: unknown) => err);
+    expect(caught).toBeInstanceOf(UnknownSchematicError);
+    expect((caught as UnknownSchematicError).collection).toBe("forms");
+    expect((caught as UnknownSchematicError).schematic).toBe("render");
+    expect((caught as Error).message).toContain('"render"');
+
+    const bare = await new StdioEngineClient(failing({ code: -32006, message: "unknown schematic" })).invoke("@company/ui:button").catch((err: unknown) => err);
+    expect((bare as UnknownSchematicError).collection).toBe("@company/ui");
+    expect((bare as UnknownSchematicError).schematic).toBe("button");
   });
 
   it("-32004, and an older engine's -32601, reject as InvokeUnavailableError", async () => {

@@ -111,6 +111,19 @@
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
+. UnknownSchematicError class: typeof UnknownSchematicError
+  new (collection: string, schematic: string): UnknownSchematicError
+  .prototype: UnknownSchematicError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (collection: string, schematic: string): UnknownSchematicError
+ static  .prototype: UnknownSchematicError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 . WritableHandle interface: WritableHandle
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
@@ -226,6 +239,19 @@
   .stackTraceLimit: number
  static  new (collection: string): UndeclaredCollectionError
  static  .prototype: UndeclaredCollectionError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
+./commons UnknownSchematicError class: typeof UnknownSchematicError
+  new (collection: string, schematic: string): UnknownSchematicError
+  .prototype: UnknownSchematicError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (collection: string, schematic: string): UnknownSchematicError
+ static  .prototype: UnknownSchematicError
  static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
@@ -1119,6 +1145,13 @@ reachable UndeclaredCollectionError@invoke-error class: UndeclaredCollectionErro
   .stack?: string | undefined
   .cause?: unknown
 reachable UnionToIntersection@define-dialect type: (U extends unknown ? (k: U) => void : never) extends (k: infer I) => void ? I : never
+reachable UnknownSchematicError@invoke-error class: UnknownSchematicError
+  .collection: string
+  .schematic: string
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
 reachable UsingOptions@ops interface: UsingOptions
   .static?: boolean | undefined
   .global?: boolean | undefined
