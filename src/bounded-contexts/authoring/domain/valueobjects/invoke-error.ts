@@ -83,3 +83,25 @@ export class InvokeUnavailableError extends Error {
     this.name = "InvokeUnavailableError";
   }
 }
+
+/** E-2: the most Frames a Run's stack holds, the root Frame included. It has no setting. */
+export const FRAME_DEPTH_LIMIT = 32;
+
+/**
+ * E-2: the invoke would put more than `limit` Frames on the Run's stack; nothing ran. It is the
+ * invoking factory's own error, not its child's: uncaught, it fails that factory's Frame.
+ *
+ * @example
+ * await invoke("lib:tree-node").catch((error) => {
+ *   if (!(error instanceof FrameDepthExceededError)) throw error;
+ * });
+ */
+export class FrameDepthExceededError extends Error {
+  readonly limit: number;
+
+  constructor(limit: number = FRAME_DEPTH_LIMIT) {
+    super(`the invoke would exceed the limit of ${limit} nested schematics on this run's stack; nothing ran`);
+    this.name = "FrameDepthExceededError";
+    this.limit = limit;
+  }
+}

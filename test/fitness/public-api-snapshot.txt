@@ -49,6 +49,19 @@
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+. FrameDepthExceededError class: typeof FrameDepthExceededError
+  new (limit?: number): FrameDepthExceededError
+  .prototype: FrameDepthExceededError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (limit?: number): FrameDepthExceededError
+ static  .prototype: FrameDepthExceededError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 . glob function: (pattern: string, options?: GlobOptions) => Promise<FoundHandle[]>
 . GlobOptions interface: GlobOptions
   .ignore?: readonly string[] | undefined
@@ -155,6 +168,19 @@
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+./commons FrameDepthExceededError class: typeof FrameDepthExceededError
+  new (limit?: number): FrameDepthExceededError
+  .prototype: FrameDepthExceededError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (limit?: number): FrameDepthExceededError
+ static  .prototype: FrameDepthExceededError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 ./commons glob function: (pattern: string, options?: GlobOptions) => Promise<FoundHandle[]>
 ./commons GlobOptions interface: GlobOptions
   .ignore?: readonly string[] | undefined
@@ -637,6 +663,12 @@ reachable FoundHandle@handle-state interface: FoundHandle
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+reachable FrameDepthExceededError@invoke-error class: FrameDepthExceededError
+  .limit: number
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
 reachable FromOptions@ops interface: FromOptions
   .from?: string | undefined
 reachable GlobOptions@define-dialect interface: GlobOptions

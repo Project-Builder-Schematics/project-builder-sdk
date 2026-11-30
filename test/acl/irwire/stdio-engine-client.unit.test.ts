@@ -26,6 +26,7 @@ import {
 } from "../../../src/acl/irwire/stdio-engine-client.ts";
 import {
   ChildFailedError,
+  FrameDepthExceededError,
   InvokeUnavailableError,
   UndeclaredCollectionError,
 } from "../../../src/bounded-contexts/authoring/domain/valueobjects/invoke-error.ts";
@@ -932,6 +933,18 @@ describe("invoke — running a child schematic (A-9, engine contract on sdk#94)"
       const caught = await new StdioEngineClient(failing(error)).invoke("lib:c").catch((err: unknown) => err);
       expect(caught).toBeInstanceOf(InvokeUnavailableError);
     }
+  });
+
+  it("-32005 rejects as FrameDepthExceededError carrying the limit, 32 when data omits it", async () => {
+    const caught = await new StdioEngineClient(failing({ code: -32005, message: "frame depth exceeded", data: { limit: 32 } }))
+      .invoke("lib:c")
+      .catch((err: unknown) => err);
+    expect(caught).toBeInstanceOf(FrameDepthExceededError);
+    expect((caught as FrameDepthExceededError).limit).toBe(32);
+    expect((caught as Error).message).toContain("32");
+
+    const bare = await new StdioEngineClient(failing({ code: -32005, message: "frame depth exceeded" })).invoke("lib:c").catch((err: unknown) => err);
+    expect((bare as FrameDepthExceededError).limit).toBe(32);
   });
 
   it("any other host error rejects as IntentRejectedError with the host's message", async () => {

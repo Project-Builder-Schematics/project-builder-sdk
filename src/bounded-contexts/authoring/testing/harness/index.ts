@@ -11,6 +11,8 @@ import type { InvokeInputs } from "../../domain/ports/engine-client.ts";
 import { AuthoringError } from "../../domain/valueobjects/authoring-error.ts";
 import {
   ChildFailedError,
+  FRAME_DEPTH_LIMIT,
+  FrameDepthExceededError,
   UndeclaredCollectionError,
   type ChildFailureReason,
 } from "../../domain/valueobjects/invoke-error.ts";
@@ -88,13 +90,16 @@ function failureReason(err: unknown): ChildFailureReason {
 }
 
 // Runs the child `name` on a fork of `parent`, as the engine forks a child Frame from the parent's
-// Staging Tree: a child that succeeds is absorbed, one that fails is dropped.
+// Staging Tree: a child that succeeds is absorbed, one that fails is dropped. `depth` is the
+// invoking Frame's place on the stack, the root at 1; past the limit nothing is resolved or forked.
 async function runChild(
   parent: ContractFake,
   name: string,
   inputs: InvokeInputs | undefined,
-  children: Readonly<Record<string, ChildSchematic>>
+  children: Readonly<Record<string, ChildSchematic>>,
+  depth: number
 ): Promise<unknown> {
+  if (depth >= FRAME_DEPTH_LIMIT) throw new FrameDepthExceededError();
   const child = children[name];
   if (child === undefined) {
     const collection = name.slice(0, name.lastIndexOf(":"));
@@ -111,7 +116,7 @@ async function runChild(
     discard: () => fork.discard(),
     invoke(childName, childInputs) {
       running++;
-      return runChild(fork, childName, childInputs, children).finally(() => running--);
+      return runChild(fork, childName, childInputs, children, depth + 1).finally(() => running--);
     },
   };
   const run = defineFactory(
@@ -235,7 +240,7 @@ export async function runFactoryForTest<O, R = void>(
     },
     invoke(name: string, inputs?: InvokeInputs) {
       const children = options?.children;
-      return children === undefined ? fake.invoke(name, inputs) : runChild(fake, name, inputs, children);
+      return children === undefined ? fake.invoke(name, inputs) : runChild(fake, name, inputs, children, 1);
     },
   };
 

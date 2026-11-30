@@ -10,6 +10,7 @@ export const NOT_VERBS: Readonly<Record<string, string>> = {
   AuthoringError: "the error class",
   ChildFailedError: "an error class invoke rejects with",
   InvokeUnavailableError: "an error class invoke rejects with",
+  FrameDepthExceededError: "an error class invoke rejects with",
   UndeclaredCollectionError: "an error class invoke rejects with",
   classifyContent: "a pure content classifier",
   glob: "a listing that opens handles and emits no directive",

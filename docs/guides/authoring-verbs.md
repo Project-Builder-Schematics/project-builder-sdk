@@ -459,6 +459,11 @@ carries on as if the child had not run. An undeclared collection rejects with an
 `InvokeUnavailableError`; either can be caught the same way. The runner sets no time limit on a
 child.
 
+A run holds at most 32 schematics on its stack at once, the root at depth 1 and each child one
+deeper; the limit is fixed. An `invoke` past it starts nothing and rejects with a
+`FrameDepthExceededError` naming the `limit`. It is the invoking factory's own error, not a failed
+child: catch it to stop a recursion, or leave it and it fails that factory.
+
 To test a composite schematic, give `runFactoryForTest` the children it invokes. Each runs on a
 fork of the run's tree, validated against its own `schema.json` when you pass its `packageDir`:
 

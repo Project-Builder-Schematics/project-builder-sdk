@@ -21,6 +21,7 @@ import { EmitRejection, type EmitRejectionCode } from "../../bounded-contexts/au
 import {
   CHILD_FAILURE_REASONS,
   ChildFailedError,
+  FrameDepthExceededError,
   InvokeUnavailableError,
   UndeclaredCollectionError,
 } from "../../bounded-contexts/authoring/domain/valueobjects/invoke-error.ts";
@@ -86,6 +87,8 @@ function invokeError(error: WireError): Error {
     }
     case -32002:
       return new UndeclaredCollectionError(String(data.collection));
+    case -32005:
+      return new FrameDepthExceededError(typeof data.limit === "number" && Number.isInteger(data.limit) && data.limit > 0 ? data.limit : undefined);
     case -32004:
     case -32601:
       return new InvokeUnavailableError();

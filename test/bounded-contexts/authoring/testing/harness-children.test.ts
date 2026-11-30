@@ -7,6 +7,7 @@ import { describe, expect, it } from "bun:test";
 import { runFactoryForTest } from "../../../../src/testing/index.ts";
 import {
   ChildFailedError,
+  FrameDepthExceededError,
   InvokeUnavailableError,
   UndeclaredCollectionError,
   create,
@@ -156,5 +157,40 @@ describe("runFactoryForTest hosts child schematics (A-9)", () => {
     expect(undeclared).toBeInstanceOf(UndeclaredCollectionError);
     expect((undeclared as UndeclaredCollectionError).collection).toBe("forms");
     expect(unavailable).toBeInstanceOf(InvokeUnavailableError);
+  });
+
+  it("caps a Run at 32 Frames: the invoke past the limit is the parent's own error, which it can catch", async () => {
+    let frames = 0;
+    let refused: unknown;
+    const deep = {
+      factory: async () => {
+        frames++;
+        try {
+          await invoke("lib:deep");
+        } catch (err) {
+          if (!(err instanceof FrameDepthExceededError)) throw err;
+          refused = err;
+        }
+      },
+    };
+
+    const { error } = await runFactoryForTest(async () => void (await invoke("lib:deep")), undefined, { children: { "lib:deep": deep } });
+
+    expect(error).toBeUndefined();
+    expect(frames).toBe(31);
+    expect(refused).toBeInstanceOf(FrameDepthExceededError);
+    expect((refused as FrameDepthExceededError).limit).toBe(32);
+  });
+
+  it("an uncaught frame-depth error fails that Frame, which its parent receives as a failed child", async () => {
+    let frames = 0;
+    const deep = { factory: async () => void (frames++, await invoke("lib:deep")) };
+
+    const { error } = await runFactoryForTest(async () => void (await invoke("lib:deep")), undefined, { children: { "lib:deep": deep } });
+
+    expect(frames).toBe(31);
+    expect(error).toBeInstanceOf(ChildFailedError);
+    expect((error as ChildFailedError).reason).toBe("exception");
+    expect((error as Error).message).toContain("32");
   });
 });

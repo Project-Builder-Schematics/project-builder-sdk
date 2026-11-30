@@ -20,6 +20,10 @@ for them, not a summary claiming no migration is needed.
   `invalid-input`, `invalid-result`, `runner-guard`, `instruction-rejected`,
   `invoke-still-running`. An engine without `invoke` (`-32601`) or one that cannot launch a child
   (`-32004`) rejects with `InvokeUnavailableError`.
+- **Added**: a run holds at most 32 schematics on its stack, the root at depth 1. An `invoke` past
+  the limit starts nothing and rejects with `FrameDepthExceededError` (`limit`), exported from
+  commons; the engine answers it with `-32005`. It is the invoking factory's own error, so it can
+  be caught, and `runFactoryForTest` enforces the same limit.
 - **Added**: `runFactoryForTest`'s `children` option hosts the child schematics a factory
   invokes, each on a fork of the run's tree with its own `schema.json`; a failed child's edits
   are dropped and the parent receives a `ChildFailedError` with the reason. The type
