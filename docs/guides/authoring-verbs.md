@@ -140,7 +140,8 @@ function rename(path: string, newName: string, opts?: { force?: boolean }): Writ
 
 Schedules a basename-only rename, returning a handle for the new path (the directory is
 unchanged — only the last path segment is replaced). Renaming onto an existing path is
-rejected unless `{ force: true }` is passed — `reason: "path-collision"`.
+rejected unless `{ force: true }` is passed — `reason: "path-collision"`. A rename to the
+file's own name is a no-op: nothing is sent to the engine.
 
 ```ts
 import { rename } from "@pbuilder/sdk/commons";
@@ -156,7 +157,8 @@ function move(path: string, toDir: string, opts?: { force?: boolean }): Writable
 
 Schedules a move to a different directory, returning a handle for the new location. Moving
 onto an existing destination is rejected unless `{ force: true }` (`reason:
-"path-collision"`); a move whose destination equals its source is a no-op, never a collision.
+"path-collision"`); a move whose destination equals its source is a no-op, never a collision:
+nothing is sent to the engine.
 
 ```ts
 import { move } from "@pbuilder/sdk/commons";
