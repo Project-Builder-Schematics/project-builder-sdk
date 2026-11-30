@@ -32,6 +32,18 @@ for them, not a summary claiming no migration is needed.
   implementation of the port outside this package must add it. `ContractFake` rejects it with
   `InvokeUnavailableError`.
 
+### The runner's project root
+
+- **Added**: the runner takes an optional `--project-root <absolute path>`, the workspace root it
+  writes message paths against: the `<dir>` token of runtime warnings and errors, the
+  `--input-file` error, the single-instance probe's message and the scrubbed path of a factory
+  error. An empty or relative value fails before the handshake with
+  `pbuilder-runner: --project-root must be an absolute path`. Without the flag the runner keeps
+  using its working directory, so engines that start it in the workspace see no change.
+- **Migration (engine)**: an engine that starts the runner outside the workspace (R-1,
+  engine#219) passes `--project-root <workspace>` as two argv elements, and only to SDK 0.22.0
+  or later: older runners refuse any unknown flag.
+
 ### A move onto its own path
 
 - **Fixed**: `move` and `rename` onto the file's own path send nothing. The engine refuses

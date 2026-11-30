@@ -141,7 +141,7 @@ function resolvePackageDir(packageDir: string | URL): string {
 }
 
 // The package folder a run reads, with the port that reads it. Every runtime warning and
-// error names the folder relative to the working directory, never absolute.
+// error names the folder relative to the project root, never absolute.
 type PackageRun = { files: PackageFiles; dir: string };
 
 function relativeDir({ files, dir }: PackageRun): string {

@@ -13,7 +13,7 @@
 // SEC-07 (single-instance probe, before import), and EXC-01/02 (exit-code taxonomy via
 // exit-codes.ts). RUN-05/RUN-08/SEC-02 are S-000/S-003 territory, unchanged here.
 
-import { dirname } from "node:path";
+import { dirname, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync, statSync } from "node:fs";
 import { defineFactory } from "../../../authoring/application/usecases/run-factory/context.ts";
@@ -31,7 +31,7 @@ import { boundMessage, composeWithToken, scrubAbsolutePaths, toProjectRelativePa
 import { parseFactoryPointer, validateFactoryUrl, resolveFactoryExport } from "./factory-pointer.ts";
 import { probeDeclaredDialects, probeSingleInstance, type DeclaredDialect } from "./single-instance-probe.ts";
 import { classifyExitCode } from "./exit-codes.ts";
-import { nodePackageFiles } from "../../../authoring/infrastructure/out/fs/package-files.ts";
+import { nodePackageFilesUnder } from "../../../authoring/infrastructure/out/fs/package-files.ts";
 
 export interface RunnerIo {
   /** Raw inbound byte stream (stdin on the spawned path; injectable for in-process tests). */
@@ -65,6 +65,7 @@ interface ParsedArgv {
   dialects: DeclaredDialect[];
   role?: string;
   name?: string;
+  projectRoot: string;
 }
 
 const DIALECTS_SHAPE =
@@ -114,7 +115,8 @@ function parseDialects(value: string): DeclaredDialect[] | undefined {
 // REQ-RUN-01: `--factory <url>#<export>` required; exactly one of `--input <json>` XOR
 // `--input-file <path>`; `--dialects <json>` optional, absent meaning none declared; `--role`
 // and `--name` optional, the root's role and qualified name the engine passes unread (CA-19);
-// any unrecognized flag fails closed.
+// `--project-root` optional, the absolute path every message names paths relative to; any
+// unrecognized flag fails closed.
 function parseArgv(argv: string[]): ParsedArgv | { error: string } {
   let factory: string | undefined;
   let inputJson: string | undefined;
@@ -122,6 +124,7 @@ function parseArgv(argv: string[]): ParsedArgv | { error: string } {
   let dialects: DeclaredDialect[] = [];
   let role: string | undefined;
   let name: string | undefined;
+  let projectRoot: string | undefined;
 
   for (let i = 0; i < argv.length; i += 2) {
     const flag = argv[i];
@@ -138,6 +141,10 @@ function parseArgv(argv: string[]): ParsedArgv | { error: string } {
       dialects = declared;
     } else if (flag === "--role") role = value;
     else if (flag === "--name") name = value;
+    else if (flag === "--project-root") {
+      if (!isAbsolute(value)) return { error: "pbuilder-runner: --project-root must be an absolute path" };
+      projectRoot = value;
+    }
     else return { error: composeWithToken("pbuilder-runner: unrecognized flag ", flag) };
   }
 
@@ -156,6 +163,9 @@ function parseArgv(argv: string[]): ParsedArgv | { error: string } {
     dialects,
     role,
     name,
+    // Engines older than --project-root start the runner in the workspace, so there the
+    // working directory is the project root. Drop this once the engine's SDK floor passes it.
+    projectRoot: projectRoot ?? process.cwd(),
     input: inputJson !== undefined ? { kind: "inline", json: inputJson } : { kind: "file", path: inputFile as string },
   };
 }
@@ -165,7 +175,7 @@ type ResolvedInput = { ok: true; value: unknown } | { ok: false; message: string
 // REQ-RUN-04: size-cap check BEFORE reading contents; fail-closed on any JSON parse error,
 // reporting ONLY the parse failure's line/column (never raw file content — mirrors
 // the codegen adapter's `formatParseError`).
-function resolveInput(input: ParsedInput): ResolvedInput {
+function resolveInput(input: ParsedInput, projectRoot: string): ResolvedInput {
   if (input.kind === "inline") {
     try {
       return { ok: true, value: JSON.parse(input.json) };
@@ -178,7 +188,7 @@ function resolveInput(input: ParsedInput): ResolvedInput {
   // error message, which embeds the absolute path (`ENOENT: ..., stat '/abs/path'`).
   const unreadable = (): ResolvedInput => ({
     ok: false,
-    message: `pbuilder-runner: --input-file could not be read — ${toProjectRelativePath(input.path)} is not a readable file`,
+    message: `pbuilder-runner: --input-file could not be read — ${toProjectRelativePath(input.path, projectRoot)} is not a readable file`,
   });
 
   let size: number;
@@ -278,7 +288,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
     return 1;
   }
 
-  const resolvedInput = resolveInput(parsed.input);
+  const resolvedInput = resolveInput(parsed.input, parsed.projectRoot);
   if (!resolvedInput.ok) {
     note(io, resolvedInput.message);
     return 1;
@@ -354,7 +364,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
   }
 
   // REQ-SEC-07: handshake-time, resolution-only, BEFORE the factory import proceeds.
-  const probe = probeSingleInstance(moduleUrl);
+  const probe = probeSingleInstance(moduleUrl, undefined, parsed.projectRoot);
   if (!probe.ok) {
     note(io, `pbuilder-runner: ${probe.message}`);
     return 1;
@@ -414,7 +424,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
   const packageDir = dirname(fileURLToPath(new URL(moduleUrl)));
   const run = defineFactory(exportResolution.fn, {
     packageDir,
-    packageFiles: nodePackageFiles,
+    packageFiles: nodePackageFilesUnder(parsed.projectRoot),
     declaredDialects: parsed.dialects.map(({ name }) => name),
   });
 
@@ -448,7 +458,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
       (authoringOrigin(err) !== undefined || err instanceof TransportFault || err instanceof IntentRejectedError)
         ? err.message
         : err instanceof Error
-          ? scrubAbsolutePaths(err.message)
+          ? scrubAbsolutePaths(err.message, parsed.projectRoot)
           : "run failed";
     note(io, `pbuilder-runner: ${label}`);
     return classifyExitCode(err);

@@ -35,7 +35,10 @@ export interface PackageFiles {
    * ADR-0028), or `undefined` for a clean package or a folder that does not exist.
    */
   findReservedSibling(packageDir: string): string | undefined;
-  /** `path` relative to the working directory, for messages that must not leak an absolute path. */
+  /**
+   * `path` relative to the project root, for messages that must not leak an absolute path. The
+   * runner's adapter takes the root it was given; the default adapter uses the working directory.
+   */
   relativeToCwd(path: string): string;
   /** What `relPath` under `packageDir` holds; never throws. */
   statSource(packageDir: string, relPath: string): PackageSource;
