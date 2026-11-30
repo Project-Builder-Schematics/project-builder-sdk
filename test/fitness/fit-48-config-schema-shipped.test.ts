@@ -62,12 +62,12 @@ describe("FIT-48 — project-builder.json schema is published", () => {
       expect(published.properties.range.type).toBe("string");
     });
 
-    it("externals and the legacy dependencies hold declarations keyed by package name, with alias and exclude", () => {
+    it("externals and the legacy dependencies hold declarations keyed by package name, with an alias and no exclude", () => {
       for (const key of ["externals", "dependencies"]) {
         const entry = resolve(schema.properties[key].additionalProperties);
         expect(entry.allOf[0]).toEqual({ $ref: "#/$defs/publishedDeclaration" });
         expect(entry.properties.alias.type).toBe("string");
-        expect(entry.properties.exclude).toMatchObject({ type: "array", items: { type: "string" } });
+        expect(entry.properties.exclude).toBeUndefined();
       }
       expect(schema.properties.dependencies.deprecated).toBe(true);
     });
