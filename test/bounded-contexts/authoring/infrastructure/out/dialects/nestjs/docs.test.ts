@@ -30,6 +30,6 @@ describe("docs/guides/nestjs-dialect.md — author guide", () => {
 
   it("the README has a section linking the guide", () => {
     const section = extractSection(readme, "### `@pbuilder/sdk/nestjs`");
-    expect(section).toContain("./docs/guides/nestjs-dialect.md");
+    expect(section).toContain("https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/nestjs-dialect.md");
   });
 });
