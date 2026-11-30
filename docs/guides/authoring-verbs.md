@@ -458,7 +458,8 @@ A child that fails rejects with a `ChildFailedError` naming the `child` and the 
 `exception`, `invalid-input`, `invalid-result`, `runner-guard`, `instruction-rejected` and
 `invoke-still-running`. Its edits are discarded. Unhandled, it fails the parent; caught, the parent
 carries on as if the child had not run. An undeclared collection rejects with an
-`UndeclaredCollectionError`, and an engine that cannot launch a child with an
+`UndeclaredCollectionError`, a declared collection without that schematic with an
+`UnknownSchematicError` naming both, and an engine that cannot launch a child with an
 `InvokeUnavailableError`; either can be caught the same way. The runner sets no time limit on a
 child.
 

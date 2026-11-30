@@ -24,6 +24,7 @@ import {
   FrameDepthExceededError,
   InvokeUnavailableError,
   UndeclaredCollectionError,
+  UnknownSchematicError,
 } from "../../bounded-contexts/authoring/domain/valueobjects/invoke-error.ts";
 import { type ReverseMethod, type ResponseFrame, type WireError } from "../../shared-kernel/wire-protocol.ts";
 import { encodeFrameBody, withPreserializedBody } from "../../shared-kernel/framing.ts";
@@ -87,6 +88,14 @@ function invokeError(error: WireError, name: string): Error {
     }
     case -32002:
       return new UndeclaredCollectionError(String(data.collection));
+    case -32006: {
+      // A reply without its data names the parts of the qualified name that was invoked.
+      const split = name.lastIndexOf(":");
+      return new UnknownSchematicError(
+        typeof data.collection === "string" ? data.collection : name.slice(0, split),
+        typeof data.schematic === "string" ? data.schematic : name.slice(split + 1)
+      );
+    }
     case -32005:
       return new FrameDepthExceededError(typeof data.limit === "number" && Number.isInteger(data.limit) && data.limit > 0 ? data.limit : undefined);
     case -32004:

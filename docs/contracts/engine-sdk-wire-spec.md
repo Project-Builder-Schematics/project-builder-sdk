@@ -100,6 +100,7 @@ additive, so `WIRE_PROTOCOL_VERSION` is unchanged.
 |---|---|---|
 | `-32003` `child failed` | `{child, cause, message}`, `cause` one of `exception`, `invalid-input`, `invalid-result`, `runner-guard`, `instruction-rejected`, `invoke-still-running` | `ChildFailedError` with `child` and `reason`; a `cause` outside the set degrades to `exception` |
 | `-32002` `undeclared collection` | `{collection}` | `UndeclaredCollectionError` with `collection` (CA-5) |
+| `-32006` `unknown schematic` | `{collection, schematic}` | `UnknownSchematicError` with `collection` and `schematic`: the collection is declared but has no such schematic (CA-5); missing data reads from the invoked name |
 | `-32005` `frame depth exceeded` | `{limit}`, always `32` (E-2) | `FrameDepthExceededError` with `limit`; a missing `limit` reads as `32` |
 | `-32004` `invoke not available`, or `-32601` from an engine without `invoke` | none | `InvokeUnavailableError` |
 | any other, such as `-32000` `invoke failed` | none | `IntentRejectedError` with the host's message |

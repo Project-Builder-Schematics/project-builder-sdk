@@ -10,6 +10,7 @@ import {
   FrameDepthExceededError,
   InvokeUnavailableError,
   UndeclaredCollectionError,
+  UnknownSchematicError,
   create,
   find,
   invoke,
@@ -157,6 +158,24 @@ describe("runFactoryForTest hosts child schematics (A-9)", () => {
     expect(undeclared).toBeInstanceOf(UndeclaredCollectionError);
     expect((undeclared as UndeclaredCollectionError).collection).toBe("forms");
     expect(unavailable).toBeInstanceOf(InvokeUnavailableError);
+  });
+
+  it("an unknown schematic of a known collection rejects as UnknownSchematicError, which the parent can recover from", async () => {
+    let caught: unknown;
+    const { error, tree } = await runFactoryForTest(
+      async () => {
+        caught = await failure(() => invoke("lib:missing"));
+        replaceContent("a.txt", "recovered");
+      },
+      undefined,
+      { seed: { "a.txt": "seed" }, children: { "lib:echo": echo } }
+    );
+
+    expect(caught).toBeInstanceOf(UnknownSchematicError);
+    expect((caught as UnknownSchematicError).collection).toBe("lib");
+    expect((caught as UnknownSchematicError).schematic).toBe("missing");
+    expect(error).toBeUndefined();
+    expect(tree.get("a.txt")).toBe("recovered");
   });
 
   it("concurrent invokes run one after the other, as over the engine's single-in-flight wire", async () => {

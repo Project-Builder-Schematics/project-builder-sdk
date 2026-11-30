@@ -12,6 +12,7 @@ export const NOT_VERBS: Readonly<Record<string, string>> = {
   InvokeUnavailableError: "an error class invoke rejects with",
   FrameDepthExceededError: "an error class invoke rejects with",
   UndeclaredCollectionError: "an error class invoke rejects with",
+  UnknownSchematicError: "an error class invoke rejects with",
   classifyContent: "a pure content classifier",
   glob: "a listing that opens handles and emits no directive",
   invoke: "runs a child schematic, which emits its own directives",

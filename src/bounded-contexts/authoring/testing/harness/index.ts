@@ -14,6 +14,7 @@ import {
   FRAME_DEPTH_LIMIT,
   FrameDepthExceededError,
   UndeclaredCollectionError,
+  UnknownSchematicError,
   type ChildFailureReason,
 } from "../../domain/valueobjects/invoke-error.ts";
 import type { Role } from "../../domain/valueobjects/findings.ts";
@@ -118,7 +119,7 @@ async function runChild(
   if (child === undefined) {
     const collection = name.slice(0, name.lastIndexOf(":"));
     if (!Object.keys(children).some((known) => known.startsWith(`${collection}:`))) throw new UndeclaredCollectionError(collection);
-    throw new Error(`runFactoryForTest: no child schematic "${name}" in options.children`);
+    throw new UnknownSchematicError(collection, name.slice(collection.length + 1));
   }
   const fork = parent.fork();
   let running = 0;
