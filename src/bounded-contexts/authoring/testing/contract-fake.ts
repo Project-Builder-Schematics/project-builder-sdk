@@ -30,8 +30,9 @@ import {
 export type ServedFrom = "tree" | "disk";
 
 // What the fake knows of a path the Run staged: whether its origin is the Run (E-4), and where the
-// commit would read its bytes from on the disk: `ref` for a by-reference copy of a workspace file,
-// `movedFrom` for a move of an untouched one.
+// commit would read its bytes from on the disk: `ref` for a by-reference copy of a workspace file
+// (the path itself when a copy back restored it untouched), `movedFrom` for a move of an
+// untouched one.
 interface PathMeta {
   readonly run: boolean;
   readonly ref?: string;
@@ -263,13 +264,8 @@ export class ContractFake implements EngineClient {
     const run = this.#landsAsRun(p);
     this.#claim(p);
     this.#deleted.delete(p);
-    if (meta.ref === p) {
-      // A copy back onto the file it came from restores the untouched file.
-      this.#tree.delete(p);
-      if (run) this.#meta.set(p, { run });
-      else this.#meta.delete(p);
-      return;
-    }
+    // A copy back onto the file it came from (`ref === p`) restores the untouched file: its
+    // original bytes are staged, since a fork's seed may no longer hold them.
     this.#tree.set(p, content);
     this.#meta.set(p, { run, ...meta });
   }
@@ -287,7 +283,7 @@ export class ContractFake implements EngineClient {
   #closesCycle(p: string, ref: string, vacated?: string): boolean {
     for (let x = ref, hops = 0; hops <= this.#meta.size; hops++) {
       const meta = this.#meta.get(x);
-      if (x === vacated || meta?.ref === undefined || !this.#workspace.has(x) || !this.#exists(x)) return false;
+      if (x === vacated || meta?.ref === undefined || meta.ref === x || !this.#workspace.has(x) || !this.#exists(x)) return false;
       x = meta.ref;
       if (x === p) return true;
     }

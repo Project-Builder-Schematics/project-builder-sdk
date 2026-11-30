@@ -155,3 +155,25 @@ describe("E-4 — a swap cycle between two workspace files is refused on the Ins
     expect(await fake.read("b.ts")).toBe("A");
   });
 });
+
+describe("a child's claim on a path its parent vacated survives absorb", () => {
+  it("a child renaming back the file its parent renamed away restores it in the parent", async () => {
+    const parent = await staged({ "a.ts": "A" }, renameOp("a.ts", "tmp.ts"));
+    const child = parent.fork();
+    await child.emit(batch(false, renameOp("tmp.ts", "a.ts")));
+    parent.absorb(child);
+
+    expect(await parent.read("a.ts")).toBe("A");
+    expect(await parent.read("tmp.ts")).toBeUndefined();
+  });
+
+  it("a child copying back the file its parent deleted restores it in the parent", async () => {
+    const parent = await staged({ "a.ts": "A" }, copyOp("a.ts", "b.ts"), deleteOp("a.ts"));
+    const child = parent.fork();
+    await child.emit(batch(false, copyOp("b.ts", "a.ts")));
+    parent.absorb(child);
+
+    expect(await parent.read("a.ts")).toBe("A");
+    expect(await parent.read("b.ts")).toBe("A");
+  });
+});
