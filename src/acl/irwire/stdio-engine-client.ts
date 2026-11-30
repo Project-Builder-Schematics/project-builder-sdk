@@ -77,13 +77,13 @@ function reconstructEmitRejection(error: WireError): EmitRejection {
 
 // The invoke error codes of the engine contract (sdk#94). An older engine without invoke
 // answers -32601, which means the same as -32004. A cause outside the closed set degrades to
-// "exception", the engine's own catch-all.
-function invokeError(error: WireError): Error {
+// "exception", the engine's own catch-all; a reply without `child` names the child that was invoked.
+function invokeError(error: WireError, name: string): Error {
   const data = (error.data ?? {}) as Record<string, unknown>;
   switch (error.code) {
     case -32003: {
       const reason = CHILD_FAILURE_REASONS.find((known) => known === data.cause) ?? "exception";
-      return new ChildFailedError(String(data.child), reason, String(data.message ?? error.message));
+      return new ChildFailedError(typeof data.child === "string" ? data.child : name, reason, boundMessage(String(data.message ?? error.message)));
     }
     case -32002:
       return new UndeclaredCollectionError(String(data.collection));
@@ -323,7 +323,7 @@ export class StdioEngineClient implements EngineClient {
 
   async invoke(name: string, inputs: InvokeInputs = {}): Promise<unknown> {
     const response = await this.#call("invoke", { name, inputs }, false);
-    if (response.error !== undefined) throw invokeError(response.error);
+    if (response.error !== undefined) throw invokeError(response.error, name);
     const reply = response.result as Record<string, unknown> | undefined;
     return reply !== undefined && Object.hasOwn(reply, "result") ? reply.result : undefined;
   }

@@ -118,8 +118,9 @@ export async function glob(pattern: string, options?: GlobOptions): Promise<Foun
  * Result, `undefined` when it returns none. Every edit made before the call is visible to the
  * child, and the child's edits are visible after it. A failed child rejects with a
  * `ChildFailedError` and leaves its edits out; an undeclared collection rejects with an
- * `UndeclaredCollectionError`, and an engine that cannot launch a child with an
- * `InvokeUnavailableError`. Catching either keeps the run going.
+ * `UndeclaredCollectionError`, an engine that cannot launch a child with an
+ * `InvokeUnavailableError`, and an invoke past the run's 32 nested schematics with a
+ * `FrameDepthExceededError`. Catching any of them keeps the run going.
  *
  * @example
  * const port = await invoke("@company/ports:allocate", { service: "api" });

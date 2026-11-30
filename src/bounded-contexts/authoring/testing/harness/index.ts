@@ -89,6 +89,16 @@ function failureReason(err: unknown): ChildFailureReason {
   return err.origin === "write-rejected" ? "instruction-rejected" : "exception";
 }
 
+// The engine's wire carries one call at a time, so concurrent invokes from one factory run in turn.
+function oneAtATime<T>(run: (name: string, inputs?: InvokeInputs) => Promise<T>): (name: string, inputs?: InvokeInputs) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (name, inputs) => {
+    const next = tail.then(() => run(name, inputs));
+    tail = next.catch(() => undefined);
+    return next;
+  };
+}
+
 // Runs the child `name` on a fork of `parent`, as the engine forks a child Frame from the parent's
 // Staging Tree: a child that succeeds is absorbed, one that fails is dropped. `depth` is the
 // invoking Frame's place on the stack, the root at 1; past the limit nothing is resolved or forked.
@@ -100,6 +110,7 @@ async function runChild(
   depth: number
 ): Promise<unknown> {
   if (depth >= FRAME_DEPTH_LIMIT) throw new FrameDepthExceededError();
+  if (!/^[^:]+:[^:]+$/.test(name)) throw new Error(`runFactoryForTest: "${name}" is not a qualified name collection:schematic`);
   const child = children[name];
   if (child === undefined) {
     const collection = name.slice(0, name.lastIndexOf(":"));
@@ -114,10 +125,10 @@ async function runChild(
     list: (pattern, ignore) => fork.list(pattern, ignore),
     commit: async () => {},
     discard: () => fork.discard(),
-    invoke(childName, childInputs) {
+    invoke: oneAtATime((childName, childInputs) => {
       running++;
       return runChild(fork, childName, childInputs, children, depth + 1).finally(() => running--);
-    },
+    }),
   };
   const run = defineFactory(
     child.factory as (input: unknown) => unknown,
@@ -238,10 +249,10 @@ export async function runFactoryForTest<O, R = void>(
     discard() {
       return fake.discard();
     },
-    invoke(name: string, inputs?: InvokeInputs) {
+    invoke: oneAtATime((name, inputs) => {
       const children = options?.children;
       return children === undefined ? fake.invoke(name, inputs) : runChild(fake, name, inputs, children, 1);
-    },
+    }),
   };
 
   const run = defineFactory<O, R>(

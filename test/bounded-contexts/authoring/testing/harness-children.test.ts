@@ -159,6 +159,33 @@ describe("runFactoryForTest hosts child schematics (A-9)", () => {
     expect(unavailable).toBeInstanceOf(InvokeUnavailableError);
   });
 
+  it("concurrent invokes run one after the other, as over the engine's single-in-flight wire", async () => {
+    let seenByB: string | undefined;
+    const { error, tree } = await runFactoryForTest(
+      async () => void (await Promise.all([invoke("lib:a"), invoke("lib:b")])),
+      undefined,
+      {
+        seed: { "a.txt": "seed" },
+        children: {
+          "lib:a": { factory: async () => void replaceContent("a.txt", "from a") },
+          "lib:b": { factory: async () => void (seenByB = await find("a.txt").read()) },
+        },
+      }
+    );
+
+    expect(error).toBeUndefined();
+    expect(seenByB).toBe("from a");
+    expect(tree.get("a.txt")).toBe("from a");
+  });
+
+  it("a name that is not collection:schematic is rejected as such, not as an undeclared collection", async () => {
+    let caught: unknown;
+    await runFactoryForTest(async () => void (caught = await failure(() => invoke("nocolon"))), undefined, { children: { "lib:echo": echo } });
+
+    expect(caught).not.toBeInstanceOf(UndeclaredCollectionError);
+    expect((caught as Error).message).toContain('"nocolon"');
+  });
+
   it("caps a Run at 32 Frames: the invoke past the limit is the parent's own error, which it can catch", async () => {
     let frames = 0;
     let refused: unknown;

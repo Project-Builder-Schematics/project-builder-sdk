@@ -947,6 +947,13 @@ describe("invoke — running a child schematic (A-9, engine contract on sdk#94)"
     expect((bare as FrameDepthExceededError).limit).toBe(32);
   });
 
+  it("a -32003 without data.child names the child that was invoked", async () => {
+    const caught = await new StdioEngineClient(failing({ code: -32003, message: "child failed" })).invoke("lib:c").catch((err: unknown) => err);
+    expect(caught).toBeInstanceOf(ChildFailedError);
+    expect((caught as ChildFailedError).child).toBe("lib:c");
+    expect((caught as ChildFailedError).reason).toBe("exception");
+  });
+
   it("any other host error rejects as IntentRejectedError with the host's message", async () => {
     const caught = await new StdioEngineClient(failing({ code: -32000, message: "invoke failed" })).invoke("lib:c").catch((err: unknown) => err);
 

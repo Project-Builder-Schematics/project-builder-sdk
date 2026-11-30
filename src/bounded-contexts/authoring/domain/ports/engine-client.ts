@@ -28,6 +28,7 @@ export interface EngineClient {
   discard(): Promise<void>;
   // A-9: runs the child schematic `name` (`collection:schematic`) and resolves its Result,
   // `undefined` when it returned none. A failure rejects with a ChildFailedError,
-  // UndeclaredCollectionError or InvokeUnavailableError (valueobjects/invoke-error.ts).
+  // UndeclaredCollectionError, InvokeUnavailableError or FrameDepthExceededError
+  // (valueobjects/invoke-error.ts).
   invoke(name: string, inputs?: InvokeInputs): Promise<unknown>;
 }
