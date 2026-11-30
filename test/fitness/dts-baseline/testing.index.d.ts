@@ -1,5 +1,6 @@
 import type { Batch, Directive } from "../../domain/valueobjects/wire.ts";
-import type { AuthoringError } from "../../domain/valueobjects/authoring-error.ts";
+import { AuthoringError } from "../../domain/valueobjects/authoring-error.ts";
+import type { Role } from "../../domain/valueobjects/findings.ts";
 /**
  * The outcome of running a factory via `runFactoryForTest`.
  *
@@ -38,6 +39,19 @@ export interface RunResult<R = unknown> {
 }
 export type { Batch, Directive };
 /**
+ * A child schematic a factory under test may invoke (A-9): its bare factory and, to validate its
+ * inputs and declare a Result, the directory of its `schema.json`.
+ *
+ * @example
+ * const children: Record<string, ChildSchematic> = {
+ *   "@company/ui:button": { factory: (input: { name: string }) => `<Button>${input.name}</Button>`, packageDir: import.meta.dir },
+ * };
+ */
+export interface ChildSchematic {
+    factory: (input: never) => unknown;
+    packageDir?: string | URL;
+}
+/**
  * Runs a bare author factory in-memory against a normative fake engine and returns what
  * actually happened — closing the gap where a write-only factory (one that buffers
  * directives but is never observed to commit them) has no author-facing test to catch it.
@@ -65,6 +79,16 @@ export type { Batch, Directive };
  * `packageDir` at all.
  * @param options.declaredDialects - the names of the author-defined dialects the schematic's
  * library declares in its Manifest; a handle of any other named dialect fails the run (A-16).
+ * @param options.role - the role the schematic declares in its Collection definition entry. With
+ * `evaluation`, `fn` returns its Findings and `result.result` holds them as they leave the
+ * schematic: each with its `source`, and only those inside the scope `include` and `exclude` name.
+ * @param options.name - the qualified name `collection:schematic` of the schematic, which an
+ * evaluation's findings carry as their `source`; required with the role `evaluation`.
+ * @param options.children - the child schematics the factory may `invoke`, by qualified name
+ * (A-9). Each runs on a fork of the run's tree: its edits join the run when it succeeds and are
+ * dropped when it fails, and the parent receives its Result or a `ChildFailedError`. A collection
+ * no child belongs to is undeclared. Without this option every `invoke` rejects with
+ * `InvokeUnavailableError`.
  *
  * @example
  * import { runFactoryForTest } from "@pbuilder/sdk/testing";
@@ -95,4 +119,7 @@ export declare function runFactoryForTest<O, R = void>(fn: (input: O) => R | Pro
     seed?: Record<string, string>;
     packageDir?: string | URL;
     declaredDialects?: readonly string[];
+    role?: Role;
+    name?: string;
+    children?: Readonly<Record<string, ChildSchematic>>;
 }): Promise<RunResult<R>>;

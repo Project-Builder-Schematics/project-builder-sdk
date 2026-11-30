@@ -20,6 +20,10 @@ for them, not a summary claiming no migration is needed.
   `invalid-input`, `invalid-result`, `runner-guard`, `instruction-rejected`,
   `invoke-still-running`. An engine without `invoke` (`-32601`) or one that cannot launch a child
   (`-32004`) rejects with `InvokeUnavailableError`.
+- **Added**: `runFactoryForTest`'s `children` option hosts the child schematics a factory
+  invokes, each on a fork of the run's tree with its own `schema.json`; a failed child's edits
+  are dropped and the parent receives a `ChildFailedError` with the reason. The type
+  `ChildSchematic` is exported from `./testing`.
 - **Breaking**: `EngineClient` has a required `invoke(name, inputs?)` member, so an
   implementation of the port outside this package must add it. `ContractFake` rejects it with
   `InvokeUnavailableError`.

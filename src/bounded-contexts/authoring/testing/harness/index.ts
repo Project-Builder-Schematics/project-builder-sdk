@@ -8,7 +8,12 @@
 // under `strictFunctionTypes` without a cast.
 import type { Batch, Directive } from "../../domain/valueobjects/wire.ts";
 import type { InvokeInputs } from "../../domain/ports/engine-client.ts";
-import type { AuthoringError } from "../../domain/valueobjects/authoring-error.ts";
+import { AuthoringError } from "../../domain/valueobjects/authoring-error.ts";
+import {
+  ChildFailedError,
+  UndeclaredCollectionError,
+  type ChildFailureReason,
+} from "../../domain/valueobjects/invoke-error.ts";
 import type { Role } from "../../domain/valueobjects/findings.ts";
 import { defineFactory } from "../../application/usecases/run-factory/context.ts";
 import { ContractFake } from "../contract-fake.ts";
@@ -63,6 +68,70 @@ export interface RunResult<R = unknown> {
 export type { Batch, Directive };
 
 /**
+ * A child schematic a factory under test may invoke (A-9): its bare factory and, to validate its
+ * inputs and declare a Result, the directory of its `schema.json`.
+ *
+ * @example
+ * const children: Record<string, ChildSchematic> = {
+ *   "@company/ui:button": { factory: (input: { name: string }) => `<Button>${input.name}</Button>`, packageDir: import.meta.dir },
+ * };
+ */
+export interface ChildSchematic {
+  factory: (input: never) => unknown;
+  packageDir?: string | URL;
+}
+
+function failureReason(err: unknown): ChildFailureReason {
+  if (!(err instanceof AuthoringError)) return "exception";
+  if (err.reason === "invalid-input" || err.reason === "invalid-result") return err.reason;
+  return err.origin === "write-rejected" ? "instruction-rejected" : "exception";
+}
+
+// Runs the child `name` on a fork of `parent`, as the engine forks a child Frame from the parent's
+// Staging Tree: a child that succeeds is absorbed, one that fails is dropped.
+async function runChild(
+  parent: ContractFake,
+  name: string,
+  inputs: InvokeInputs | undefined,
+  children: Readonly<Record<string, ChildSchematic>>
+): Promise<unknown> {
+  const child = children[name];
+  if (child === undefined) {
+    const collection = name.slice(0, name.lastIndexOf(":"));
+    if (!Object.keys(children).some((known) => known.startsWith(`${collection}:`))) throw new UndeclaredCollectionError(collection);
+    throw new Error(`runFactoryForTest: no child schematic "${name}" in options.children`);
+  }
+  const fork = parent.fork();
+  let running = 0;
+  const client: RecordingClient = {
+    emit: (batch) => fork.emit(batch),
+    read: (path) => fork.read(path),
+    list: (pattern, ignore) => fork.list(pattern, ignore),
+    commit: async () => {},
+    discard: () => fork.discard(),
+    invoke(childName, childInputs) {
+      running++;
+      return runChild(fork, childName, childInputs, children).finally(() => running--);
+    },
+  };
+  const run = defineFactory(
+    child.factory as (input: unknown) => unknown,
+    child.packageDir !== undefined ? { packageDir: child.packageDir, packageFiles: nodePackageFiles } : undefined
+  );
+  let result: unknown;
+  try {
+    result = await run(inputs ?? {}, { client });
+  } catch (err) {
+    throw new ChildFailedError(name, failureReason(err), err instanceof Error ? err.message : String(err));
+  }
+  if (running > 0) {
+    throw new ChildFailedError(name, "invoke-still-running", "the child returned while an invoke it sent was still running");
+  }
+  parent.absorb(fork);
+  return result;
+}
+
+/**
  * Runs a bare author factory in-memory against a normative fake engine and returns what
  * actually happened — closing the gap where a write-only factory (one that buffers
  * directives but is never observed to commit them) has no author-facing test to catch it.
@@ -95,6 +164,11 @@ export type { Batch, Directive };
  * schematic: each with its `source`, and only those inside the scope `include` and `exclude` name.
  * @param options.name - the qualified name `collection:schematic` of the schematic, which an
  * evaluation's findings carry as their `source`; required with the role `evaluation`.
+ * @param options.children - the child schematics the factory may `invoke`, by qualified name
+ * (A-9). Each runs on a fork of the run's tree: its edits join the run when it succeeds and are
+ * dropped when it fails, and the parent receives its Result or a `ChildFailedError`. A collection
+ * no child belongs to is undeclared. Without this option every `invoke` rejects with
+ * `InvokeUnavailableError`.
  *
  * @example
  * import { runFactoryForTest } from "@pbuilder/sdk/testing";
@@ -130,6 +204,7 @@ export async function runFactoryForTest<O, R = void>(
     declaredDialects?: readonly string[];
     role?: Role;
     name?: string;
+    children?: Readonly<Record<string, ChildSchematic>>;
   }
 ): Promise<RunResult<R>> {
   if (options?.role === "evaluation" && options.name === undefined) {
@@ -159,7 +234,8 @@ export async function runFactoryForTest<O, R = void>(
       return fake.discard();
     },
     invoke(name: string, inputs?: InvokeInputs) {
-      return fake.invoke(name, inputs);
+      const children = options?.children;
+      return children === undefined ? fake.invoke(name, inputs) : runChild(fake, name, inputs, children);
     },
   };
 

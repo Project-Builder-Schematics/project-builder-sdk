@@ -116,6 +116,25 @@ export class ContractFake implements EngineClient {
     throw new InvokeUnavailableError();
   }
 
+  // A-9, for a host of child schematics: a child runs on a fork of what this fake serves now,
+  // and a child that succeeds is absorbed, its staged writes and deletions becoming this fake's.
+  fork(): ContractFake {
+    const view = Object.assign(Object.create(null) as Record<string, string>, this.#seed, Object.fromEntries(this.#tree));
+    for (const p of this.#deleted) delete view[p];
+    return new ContractFake({ seed: view });
+  }
+
+  absorb(child: ContractFake): void {
+    for (const [p, content] of child.#tree) {
+      this.#tree.set(p, content);
+      this.#deleted.delete(p);
+    }
+    for (const p of child.#deleted) {
+      this.#tree.delete(p);
+      this.#deleted.add(p);
+    }
+  }
+
   // Test-only assertion accessors (NOT on the EngineClient port).
   committedTree(): ReadonlyMap<string, string> {
     return new Map(this.#committed);

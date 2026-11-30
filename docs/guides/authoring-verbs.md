@@ -459,6 +459,19 @@ carries on as if the child had not run. An undeclared collection rejects with an
 `InvokeUnavailableError`; either can be caught the same way. The runner sets no time limit on a
 child.
 
+To test a composite schematic, give `runFactoryForTest` the children it invokes. Each runs on a
+fork of the run's tree, validated against its own `schema.json` when you pass its `packageDir`:
+
+```ts
+import { runFactoryForTest } from "@pbuilder/sdk/testing";
+
+const result = await runFactoryForTest(factory, { service: "api" }, {
+  children: { "@company/ports:allocate": { factory: () => 8080, packageDir: "./ports/allocate" } },
+});
+```
+
+Without `children`, every `invoke` rejects with `InvokeUnavailableError`.
+
 ## Next steps
 
 - [Error contract](./authoring-errors.md) — what `AuthoringError` looks like and how to
