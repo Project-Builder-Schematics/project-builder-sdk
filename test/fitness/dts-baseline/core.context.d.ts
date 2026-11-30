@@ -2,11 +2,14 @@ import type { EngineClient } from "../../../domain/ports/engine-client.ts";
 import { type PackageFiles } from "../../../domain/ports/package-files.ts";
 import { DirectiveFactory } from "../../../domain/services/directive-factory.ts";
 import { Session } from "../../../domain/aggregates/session/session.ts";
+interface RegisteredHandle {
+    readonly settle: () => Promise<void>;
+    readonly idle: () => Promise<void>;
+}
 export interface DialectRegistry {
-    register(handle: {
-        readonly settle: () => Promise<void>;
-    }): void;
+    register(handle: RegisteredHandle): void;
     drain(): Promise<void>;
+    settle(): Promise<void>;
 }
 export interface SessionContext {
     session: Session;
@@ -27,6 +30,14 @@ export declare function requirePackageAnchors(missingAnchorMessage: string): {
     packageDir: string;
     files: PackageFiles;
 };
+/** What a run of a wrapped factory receives besides its input. */
+export interface RunDeps {
+    client: EngineClient;
+    /** The role of the schematic (CA-14), as the runner received it; only `evaluation` changes the run. */
+    role?: string;
+    /** The qualified name `collection:schematic` of the schematic, as the runner received it. */
+    name?: string;
+}
 /**
  * Builds a SessionContext and runs the factory inside it, flushing buffered
  * directives at run end (REQ-KIT-05) — a write-only factory still emits.
@@ -89,14 +100,6 @@ export declare function requirePackageAnchors(missingAnchorMessage: string): {
  * is narrowed to the scope and so is every finding with a path (A-120 to A-124). Any other role,
  * or none, runs as a generator.
  */
-/** What a run of a wrapped factory receives besides its input. */
-export interface RunDeps {
-    client: EngineClient;
-    /** The role of the schematic (CA-14), as the runner received it; only `evaluation` changes the run. */
-    role?: string;
-    /** The qualified name `collection:schematic` of the schematic, as the runner received it. */
-    name?: string;
-}
 export declare function defineFactory<O, R = void>(fn: (o: O) => R | Promise<R>, options?: ({
     packageDir: string | URL;
     packageFiles: PackageFiles;
@@ -106,3 +109,4 @@ export declare function defineFactory<O, R = void>(fn: (o: O) => R | Promise<R>,
 }) & {
     declaredDialects?: readonly string[];
 }): (o: O, deps: RunDeps) => Promise<R>;
+export {};

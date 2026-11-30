@@ -18,7 +18,7 @@ import type { Directive } from "../valueobjects/wire.ts";
 type HandleRun = {
   session: Session;
   factory: DirectiveFactory;
-  dialects: { register(handle: { readonly settle: () => Promise<void> }): void };
+  dialects: { register(handle: { readonly settle: () => Promise<void>; readonly idle: () => Promise<void> }): void };
   sessionFailure?: { reason: unknown };
   declaredDialects?: ReadonlySet<string>;
 };
@@ -222,7 +222,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   #registerOnce(): void {
     if (this.#registered) return;
     this.#registered = true;
-    currentRun<HandleRun>().dialects.register({ settle: () => this.settle() });
+    currentRun<HandleRun>().dialects.register({ settle: () => this.settle(), idle: () => this.#tail });
   }
 
   // A-7: #live is a cache of the path's content, fresh while no other writer moved the path's

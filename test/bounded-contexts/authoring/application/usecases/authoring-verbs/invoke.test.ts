@@ -201,4 +201,16 @@ describe("invoke (A-9)", () => {
     expect((error as ChildFailedError).child).toBe("lib:broken");
     expect(host.committedTree().size).toBe(0);
   });
+
+  it("an op issued while invoke settles the handles is not lost", async () => {
+    const host = new ChildHost({ "lib:quiet": async () => undefined }, { "a.ts": "export const a = 1;" });
+    const { error } = await runParent(host, async () => {
+      const a = ts.find("a.ts");
+      await a.addImport("x", "./x");
+      await Promise.all([invoke("lib:quiet"), a.addImport("y", "./y")]);
+    });
+    expect(error).toBeUndefined();
+    expect(host.committedTree().get("a.ts")).toContain("./x");
+    expect(host.committedTree().get("a.ts")).toContain("./y");
+  });
 });
