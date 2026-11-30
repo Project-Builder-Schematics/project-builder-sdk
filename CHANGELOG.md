@@ -8,6 +8,16 @@ for them, not a summary claiming no migration is needed.
 
 ## 0.21.0 (not yet released)
 
+### The Manifest schema
+
+- **Added**: `schemas/project-builder.schema.json` describes the sections CLI v0.19 reads and
+  writes: `externals`, a declaration `{registry, range, alias?, exclude?}` keyed by package name;
+  `dialects`, a published dialect `{registry, range}` or a local dialect `{path, conformance?}`,
+  never both (CA-13, CA-18); and `glob.exclude`, an array of non-empty patterns (CA-17).
+- **Fixed**: `dependencies` is described as the deprecated alias of `externals`, with the same
+  declaration shape; it was described as package names mapped to range strings, which the CLI
+  refuses.
+
 ### Documentation
 
 - **Fixed**: the README links its guides by absolute URL, since the npm package ships only `dist`

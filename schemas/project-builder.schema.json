@@ -24,10 +24,57 @@
         ]
       }
     },
+    "externals": {
+      "type": "object",
+      "description": "External collections the workspace depends on, keyed by package name.",
+      "additionalProperties": { "$ref": "#/$defs/externalDeclaration" }
+    },
     "dependencies": {
       "type": "object",
-      "description": "Package names mapped to semver ranges.",
-      "additionalProperties": { "type": "string" }
+      "deprecated": true,
+      "description": "Deprecated alias of externals; the CLI reads it as externals with a warning, and refuses a Manifest that holds both.",
+      "additionalProperties": { "$ref": "#/$defs/externalDeclaration" }
+    },
+    "dialects": {
+      "type": "object",
+      "description": "Author-defined dialects, keyed by name: a published dialect's package name, or a local dialect's name.",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "allOf": [{ "$ref": "#/$defs/publishedDeclaration" }],
+            "not": { "anyOf": [{ "required": ["path"] }, { "required": ["conformance"] }] },
+            "description": "A published dialect, installed from its registry."
+          },
+          {
+            "type": "object",
+            "required": ["path"],
+            "not": { "anyOf": [{ "required": ["registry"] }, { "required": ["range"] }] },
+            "description": "A local dialect, read where it lies in the workspace.",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Workspace-relative path to the dialect's base file, inside a folder of the workspace."
+              },
+              "conformance": {
+                "type": "string",
+                "description": "Workspace-relative path to the file exporting the dialect's conformance fixture data, inside the folder of its base file."
+              }
+            }
+          }
+        ]
+      }
+    },
+    "glob": {
+      "type": "object",
+      "description": "Settings for finding many files.",
+      "properties": {
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Patterns every listing of a Run leaves out.",
+          "examples": [[".git/**", "node_modules/**"]]
+        }
+      }
     },
     "settings": {
       "type": "object",
@@ -74,6 +121,37 @@
     }
   },
   "$defs": {
+    "publishedDeclaration": {
+      "type": "object",
+      "required": ["registry", "range"],
+      "properties": {
+        "registry": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The ecosystem id the package comes from; its URL and credentials come from the ecosystem's own configuration.",
+          "examples": ["npm"]
+        },
+        "range": {
+          "type": "string",
+          "description": "The semver range the package may resolve to.",
+          "examples": ["^1.2.0"]
+        }
+      }
+    },
+    "externalDeclaration": {
+      "allOf": [{ "$ref": "#/$defs/publishedDeclaration" }],
+      "properties": {
+        "alias": {
+          "type": "string",
+          "description": "Another name the workspace addresses the library by; it shares one namespace with every other name in the Manifest (CA-6)."
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The declaration's exclusions (CA-2)."
+        }
+      }
+    },
     "collectionPointer": {
       "type": "object",
       "required": ["path"],
