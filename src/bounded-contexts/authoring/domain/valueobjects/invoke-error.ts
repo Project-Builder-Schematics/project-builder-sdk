@@ -1,0 +1,58 @@
+// A-9: what a parent receives instead of a Result when `invoke` does not return one. These are
+// author-facing data types: a parent catches them to recover from a child's failure.
+
+/** A-9: the closed set of reasons a child schematic fails. */
+export type ChildFailureReason =
+  | "exception"
+  | "invalid-input"
+  | "invalid-result"
+  | "runner-guard"
+  | "instruction-rejected"
+  | "invoke-still-running";
+
+export const CHILD_FAILURE_REASONS: readonly ChildFailureReason[] = [
+  "exception",
+  "invalid-input",
+  "invalid-result",
+  "runner-guard",
+  "instruction-rejected",
+  "invoke-still-running",
+];
+
+/**
+ * The child schematic failed: its edits are discarded and it returned no Result. Catching it
+ * leaves the parent's Session usable.
+ */
+export class ChildFailedError extends Error {
+  /** The child's qualified name, `collection:schematic`. */
+  readonly child: string;
+  readonly reason: ChildFailureReason;
+
+  constructor(child: string, reason: ChildFailureReason, detail: string) {
+    super(`the child schematic "${child}" failed (${reason}): ${detail}`);
+    this.name = "ChildFailedError";
+    this.child = child;
+    this.reason = reason;
+  }
+}
+
+/** CA-5: the invoked name's collection is not declared in the parent's resolution scope; nothing ran. */
+export class UndeclaredCollectionError extends Error {
+  readonly collection: string;
+
+  constructor(collection: string) {
+    super(
+      `the collection "${collection}" is not declared in the Manifest of this schematic's library; declare it, or invoke a collection the library declares`
+    );
+    this.name = "UndeclaredCollectionError";
+    this.collection = collection;
+  }
+}
+
+/** The engine running this factory cannot launch a child schematic; nothing ran. */
+export class InvokeUnavailableError extends Error {
+  constructor() {
+    super("this engine cannot invoke a child schematic; upgrade the Project Builder CLI");
+    this.name = "InvokeUnavailableError";
+  }
+}

@@ -18,6 +18,9 @@ function noopClient(): EngineClient {
     async list() {
       return [];
     },
+    async invoke() {
+      return undefined;
+    },
     async commit() {},
     async discard() {},
   };

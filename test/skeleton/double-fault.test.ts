@@ -37,6 +37,12 @@ class DiscardRejectingClient implements EngineClient {
     return this.#inner.list(pattern, ignore);
   }
 
+  invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown> {
+
+    return this.#inner.invoke(name, inputs);
+
+  }
+
   commit(): Promise<void> {
     return this.#inner.commit();
   }

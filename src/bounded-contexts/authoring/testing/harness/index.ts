@@ -19,6 +19,7 @@ interface RecordingClient {
   list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]>;
   commit(result?: unknown): Promise<void>;
   discard(): Promise<void>;
+  invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown>;
 }
 
 /**
@@ -155,6 +156,9 @@ export async function runFactoryForTest<O, R = void>(
     },
     discard() {
       return fake.discard();
+    },
+    invoke(name: string, inputs?: Readonly<Record<string, unknown>>) {
+      return fake.invoke(name, inputs);
     },
   };
 

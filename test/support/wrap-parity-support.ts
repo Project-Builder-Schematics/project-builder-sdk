@@ -61,6 +61,9 @@ export async function runViaManualWrap<O>(
     list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]> {
       return fake.list(pattern, ignore);
     },
+    invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown> {
+      return fake.invoke(name, inputs);
+    },
     commit(): Promise<void> {
       return fake.commit();
     },

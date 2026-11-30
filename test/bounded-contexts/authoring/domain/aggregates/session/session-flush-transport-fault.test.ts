@@ -16,6 +16,7 @@ function rejectingClient(rejection: unknown): EngineClient {
     emit: () => Promise.reject(rejection),
     read: () => Promise.resolve(undefined),
     list: () => Promise.resolve([]),
+    invoke: () => Promise.resolve(undefined),
     commit: () => Promise.resolve(),
     discard: () => Promise.resolve(),
   };

@@ -18,7 +18,7 @@ Objective: a composite schematic's factory invokes a child schematic through the
 ## Tasks
 
 - T1 S10 — rules pin v0.26.27, keep rules:implemented green — inline — done (rules:implemented 555/555)
-- T2 S3,S4,S5,S6 — wire: `invoke` in StdioEngineClient and the closed method set, no timeout, error taxonomy, `child-running` emit code; wire spec doc — inline — pending
+- T2 S3,S4,S5,S6 — wire: `invoke` in StdioEngineClient and the closed method set, no timeout, error taxonomy, `child-running` emit code; wire spec doc — inline — done (stdio client 52/52, RED first: the error module did not exist)
 - T3 S1,S2,S3,S7 — authoring: `invoke(name, inputs?)` verb, EngineClient port member, Session flush + epoch re-read, typed errors; docs — inline — pending
 - T4 S2,S8 — testing: `runFactoryForTest` hosts child schematics (fork, fast-forward, discard, causes) — inline — pending
 - T5 S8 — acceptance steps for invoke.feature's @sdk scenarios — inline — pending
@@ -33,3 +33,4 @@ Objective: a composite schematic's factory invokes a child schematic through the
 - Forecast: about 1000-1400 authored changed lines; over 400, so a chain strategy is asked at publish time.
 - Route: all tasks inline; no writer trigger (one sequential feature, each task depends on the previous).
 - L4 (orchestrator-2): "ship (a) now. It closes #220's criterion ("invoke is part of the wire contract and covered by the conformance harness"), because it pins the request shape and an error mapping end to end through the real engine." Case (b), a real child round trip, waits for engine #225 or a conformance-seam resolver (engine D4). Orchestrator-2 teaches the engine harness about invoke when it bumps the submodule, and wants the corpus commit once merged.
+- L5 (T2): the typed errors live in domain/valueobjects/invoke-error.ts; the child-failure field is `reason`, not `cause`, so it does not shadow `Error.cause` and matches `AuthoringError.reason`. `child-running` is not added to the SDK's emit allowlist: the serial chain never emits while an invoke is pending, and an unknown code already degrades to `unknown` (pinned by a test). Fakes without children (ContractFake, the run vehicle) reject invoke with InvokeUnavailableError until T4. run-context.test.ts times out at bun's 5 s default locally and passes with a longer timeout.

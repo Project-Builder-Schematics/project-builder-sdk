@@ -8,6 +8,7 @@
 import { posix as path } from "node:path";
 import type { EngineClient } from "../domain/ports/engine-client.ts";
 import type { Batch, Directive } from "../domain/valueobjects/wire.ts";
+import { InvokeUnavailableError } from "../domain/valueobjects/invoke-error.ts";
 import { exceedsEmitBatchBudget } from "../domain/valueobjects/wire.ts";
 import { EMIT_BATCH_BUDGET_BYTES, EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES } from "../../../shared-kernel/batch-cap.ts";
 import { EmitRejection } from "../domain/ports/emit-rejection.ts";
@@ -108,6 +109,11 @@ export class ContractFake implements EngineClient {
   async discard(): Promise<void> {
     this.#tree.clear();
     this.#deleted.clear();
+  }
+
+  // A-9: a fake with no child schematics behaves as an engine that cannot launch one.
+  async invoke(_name: string, _inputs?: Readonly<Record<string, unknown>>): Promise<unknown> {
+    throw new InvokeUnavailableError();
   }
 
   // Test-only assertion accessors (NOT on the EngineClient port).

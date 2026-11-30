@@ -18,6 +18,7 @@
 // uses for its own spy-wrapping.
 
 import type { Batch, Directive } from "../domain/valueobjects/wire.ts";
+import { InvokeUnavailableError } from "../domain/valueobjects/invoke-error.ts";
 import { listMatching } from "./glob-pattern.ts";
 
 /** Local structural mirror of the transport port — never names the port type (see header). */
@@ -27,6 +28,7 @@ interface RunVehicleClient {
   list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]>;
   commit(): Promise<void>;
   discard(): Promise<void>;
+  invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown>;
 }
 
 function applyDirective(tree: Map<string, string>, directive: Directive): void {
@@ -116,6 +118,10 @@ export function createRunVehicle(seed: Record<string, string>): { client: RunVeh
     },
     async discard(): Promise<void> {
       tree.clear();
+    },
+    // A dialect exercise runs one factory and hosts no child schematic.
+    async invoke(): Promise<unknown> {
+      throw new InvokeUnavailableError();
     },
   };
 

@@ -24,6 +24,11 @@ import {
   TransportFault,
   type FrameChannel,
 } from "../../../src/acl/irwire/stdio-engine-client.ts";
+import {
+  ChildFailedError,
+  InvokeUnavailableError,
+  UndeclaredCollectionError,
+} from "../../../src/bounded-contexts/authoring/domain/valueobjects/invoke-error.ts";
 
 // Scripted in-memory double: replies to the LAST written request via a per-method responder
 // table. Single-in-flight only (ADR-03) — matches the client's own sequential contract.
@@ -856,5 +861,106 @@ describe("tree.list — the listing behind glob (engine ADR-0070)", () => {
 
     expect(caught).toBeInstanceOf(IntentRejectedError);
     expect((caught as IntentRejectedError).message).toBe("path escapes workspace");
+  });
+});
+
+describe("invoke — running a child schematic (A-9, engine contract on sdk#94)", () => {
+  const replying = (reply: Record<string, unknown>) =>
+    new ScriptedChannel((req) => ({ type: "response", id: req.id, ...reply }));
+  const failing = (error: Record<string, unknown>) => replying({ error });
+
+  it("sends {name, inputs}, with {} when the parent passes no inputs", async () => {
+    const channel = replying({ result: {} });
+    const client = new StdioEngineClient(channel);
+
+    await client.invoke("lib:child");
+    await client.invoke("lib:child", { mode: "fast" });
+
+    const [bare, given] = channel.written as any[];
+    expect(bare.method).toBe("invoke");
+    expect(bare.params).toEqual({ name: "lib:child", inputs: {} });
+    expect(given.params).toEqual({ name: "lib:child", inputs: { mode: "fast" } });
+  });
+
+  it("resolves the child's Result, null for a declared null, undefined when the reply has no result key", async () => {
+    const answers = [{ result: { count: 2 } }, { result: null }, {}];
+    const channel = new ScriptedChannel((req) => ({ type: "response", id: req.id, result: answers.shift() }));
+    const client = new StdioEngineClient(channel);
+
+    expect(await client.invoke("lib:a")).toEqual({ count: 2 });
+    expect(await client.invoke("lib:b")).toBeNull();
+    expect(await client.invoke("lib:c")).toBeUndefined();
+  });
+
+  it("-32003 rejects as ChildFailedError naming the child, the reason and the child's message", async () => {
+    const client = new StdioEngineClient(
+      failing({ code: -32003, message: "child failed", data: { child: "lib:broken", cause: "invalid-input", message: "count must be a number" } })
+    );
+
+    const caught = await client.invoke("lib:broken").catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(ChildFailedError);
+    expect((caught as ChildFailedError).child).toBe("lib:broken");
+    expect((caught as ChildFailedError).reason).toBe("invalid-input");
+    expect((caught as ChildFailedError).message).toContain("count must be a number");
+  });
+
+  it("every cause of the closed set round-trips; one outside it degrades to exception", async () => {
+    const causes: string[] = ["exception", "invalid-input", "invalid-result", "runner-guard", "instruction-rejected", "invoke-still-running"];
+    for (const cause of [...causes, "meteor-strike"]) {
+      const client = new StdioEngineClient(failing({ code: -32003, message: "child failed", data: { child: "lib:c", cause, message: "m" } }));
+      const caught = (await client.invoke("lib:c").catch((err: unknown) => err)) as ChildFailedError;
+      expect(caught.reason as string).toBe(causes.includes(cause) ? cause : "exception");
+    }
+  });
+
+  it("-32002 rejects as UndeclaredCollectionError naming the collection", async () => {
+    const client = new StdioEngineClient(failing({ code: -32002, message: "undeclared collection", data: { collection: "forms" } }));
+
+    const caught = await client.invoke("forms:render").catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(UndeclaredCollectionError);
+    expect((caught as UndeclaredCollectionError).collection).toBe("forms");
+    expect((caught as Error).message).toContain('"forms"');
+  });
+
+  it("-32004, and an older engine's -32601, reject as InvokeUnavailableError", async () => {
+    for (const error of [
+      { code: -32004, message: "invoke not available" },
+      { code: -32601, message: "method not allowed: invoke" },
+    ]) {
+      const caught = await new StdioEngineClient(failing(error)).invoke("lib:c").catch((err: unknown) => err);
+      expect(caught).toBeInstanceOf(InvokeUnavailableError);
+    }
+  });
+
+  it("any other host error rejects as IntentRejectedError with the host's message", async () => {
+    const caught = await new StdioEngineClient(failing({ code: -32000, message: "invoke failed" })).invoke("lib:c").catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(IntentRejectedError);
+    expect((caught as Error).message).toBe("invoke failed");
+  });
+
+  it("never times out: it waits for the reply however long the child runs", async () => {
+    const channel = new QueueChannel();
+    const client = new StdioEngineClient(channel, { timeoutMs: 10 });
+
+    const pending = client.invoke("lib:slow");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const id = (channel.written[0] as { id: string }).id;
+    channel.pushValue({ type: "response", id, result: { result: "done" } });
+
+    expect(await pending).toBe("done");
+  });
+
+  it("an ir.emit refused with child-running degrades to the unknown rejection", async () => {
+    const client = new StdioEngineClient(
+      failing({ code: -32001, message: "child running", data: { emitRejectionCode: "child-running", appliedCount: 0 } })
+    );
+
+    const caught = await client.emit({ protocolVersion: 1, force: false, instructions: [] }).catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(EmitRejection);
+    expect((caught as EmitRejection).code).toBe("unknown");
   });
 });

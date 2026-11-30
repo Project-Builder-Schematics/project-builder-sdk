@@ -16,6 +16,9 @@ function client(overrides: Partial<EngineClient> = {}): EngineClient {
     async list() {
       return [];
     },
+    async invoke() {
+      return undefined;
+    },
     async commit() {},
     async discard() {},
     ...overrides,

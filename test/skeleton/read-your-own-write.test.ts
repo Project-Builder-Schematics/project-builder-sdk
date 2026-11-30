@@ -25,6 +25,9 @@ function observeCallOrder(inner: EngineClient): { client: EngineClient; order: s
     async list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]> {
       return inner.list(pattern, ignore);
     },
+    async invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown> {
+      return inner.invoke(name, inputs);
+    },
     async commit(): Promise<void> {
       return inner.commit();
     },

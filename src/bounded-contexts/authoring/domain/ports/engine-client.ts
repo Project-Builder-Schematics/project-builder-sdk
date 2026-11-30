@@ -23,4 +23,8 @@ export interface EngineClient {
   // then nothing about a Result reaches the engine.
   commit(result?: unknown): Promise<void>;
   discard(): Promise<void>;
+  // A-9: runs the child schematic `name` (`collection:schematic`) and resolves its Result,
+  // `undefined` when it returned none. A failure rejects with a ChildFailedError,
+  // UndeclaredCollectionError or InvokeUnavailableError (valueobjects/invoke-error.ts).
+  invoke(name: string, inputs?: Readonly<Record<string, unknown>>): Promise<unknown>;
 }
