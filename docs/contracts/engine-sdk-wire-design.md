@@ -117,7 +117,9 @@ A new SDK bin, built to `dist/bin/`, shebang. Deliberately thin:
    (fallback: `--input-file <path>` for payloads near ARG_MAX).
    Optional `--dialects '<json>'` carries the Frame's declared dialects (see the spec's
    "Declared Dialects"). Optional `--role <role>` and `--name <collection:schematic>` carry the
-   root's role and qualified name (see the spec's "Root Role and Name").
+   root's role and qualified name (see the spec's "Root Role and Name"). Optional
+   `--project-root <abs path>` anchors the paths in the runner's messages (see the spec's
+   "Project Root").
 2. Dynamic-import the factory module; resolve the export via the `#fragment` (default export
    when absent). The export is the author's BARE input-receiving function — verify it is a
    function; fail at load time with an actionable message otherwise.

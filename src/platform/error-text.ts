@@ -38,10 +38,10 @@ export function formatRelativeCandidate(candidate: string): string {
   return isAbsolute(candidate) ? OUTSIDE_PROJECT_TOKEN : candidate;
 }
 
-// REQ-WPS-07.2: expresses `subjectPath` relative to `projectRoot` (default: cwd) as a
+// REQ-WPS-07.2: expresses `subjectPath` relative to `projectRoot` as a
 // `../`-relative path, or the `<outside-project>` placeholder when no relative form can be
 // constructed — NEVER the absolute path.
-export function toProjectRelativePath(subjectPath: string, projectRoot: string = process.cwd()): string {
+export function toProjectRelativePath(subjectPath: string, projectRoot: string): string {
   return formatRelativeCandidate(relative(projectRoot, subjectPath));
 }
 
@@ -67,7 +67,7 @@ const SDK_ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 // under its realpath (a symlinked checkout reports either). Home and temp directories are not
 // anchored: reading them needs node:os or process.env, neither admitted in the runner closure
 // (scripts/capability-admission.ts).
-export function hostAnchors(projectRoot: string = process.cwd()): ScrubAnchor[] {
+export function hostAnchors(projectRoot: string): ScrubAnchor[] {
   const anchors: ScrubAnchor[] = [];
   const known: [string, string][] = [
     ["<project-root>", projectRoot],
@@ -136,7 +136,7 @@ const SHAPES =
 // letter after the authority slash ("file:///C:/...") is handed to the Windows group.
 const FILE_URL = /^([A-Za-z0-9+.-]*file:\/\/)(?:\/(?=[A-Za-z]:[\\/]))?/i;
 
-function scrubShapes(text: string, projectRoot: string | undefined): string {
+function scrubShapes(text: string, projectRoot: string): string {
   return text.replace(SHAPES, (match, anchored?: string, url?: string, windows?: string) => {
     if (anchored !== undefined) return match;
     if (url !== undefined) {
@@ -155,7 +155,7 @@ function scrubShapes(text: string, projectRoot: string | undefined): string {
 // content is untouched (REQ-WPS-07.5).
 export function scrubAbsolutePaths(
   message: string,
-  projectRoot?: string,
+  projectRoot: string,
   anchors: readonly ScrubAnchor[] = hostAnchors(projectRoot)
 ): string {
   return scrubShapes(anchorKnownPrefixes(message, anchors), projectRoot);

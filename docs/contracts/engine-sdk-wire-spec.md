@@ -197,6 +197,19 @@ the factory runs as a generator. The SDK decides nothing about whether a Frame i
 (E-24). The bridge carries the same values as
 `BridgeParams.role` and `BridgeParams.name` and converts them to the same flags.
 
+## Project Root (`--project-root`)
+
+`--project-root <path>` is optional and takes an absolute path, the workspace the Run reads and
+writes. Every path the runner names in a message is relative to it: the `<dir>` of a runtime
+warning or error, the `--input-file` error, the single-instance probe's split message and the
+paths scrubbed from a factory's error. A runner started in an empty temporary directory (engine
+rule R-1) therefore writes the same text as one started in the workspace. An empty or relative
+value fails as bad argv (exit 1) before the handshake.
+
+Without the flag the runner takes its working directory as the project root, which is right for
+an engine that starts it in the workspace. That fallback goes once the engine's SDK floor passes
+the flag. The runner never reads the project root for anything but message text.
+
 ## Exit-Code Taxonomy (EXC-01)
 
 | Code | Meaning |
