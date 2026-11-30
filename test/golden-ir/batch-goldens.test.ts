@@ -80,6 +80,7 @@ function recorded(result: RunResult): unknown {
 async function frameRunnerScenarios(): Promise<Scenario[]> {
   const inputs: Record<string, Array<{ suffix: string; input: unknown; seed?: Record<string, string>; packageDir?: string }>> = {
     happy: [{ suffix: "", input: {}, seed: { "seed.txt": "feh-01" } }],
+    collide: [{ suffix: "", input: {}, seed: { "out.txt": "workspace" } }],
     schema: [{ suffix: "", input: { name: "pir" }, seed: { "seed.txt": "s" }, packageDir: join(FRAME_RUNNER, "schema") }],
     result: ["string", "number"].map((kind) => ({ suffix: `-${kind}`, input: { kind }, packageDir: join(FRAME_RUNNER, "result") })),
     "unc-path-leak": ["unc", "wsl"].map((style) => ({ suffix: `-${style}`, input: { canary: "pir", style } })),

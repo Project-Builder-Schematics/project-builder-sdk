@@ -11,3 +11,5 @@ export const NOT_FOUND = "not found";
 export const EXCEEDS_SIZE_CAP = "exceeds size cap";
 export const ROUND_TRIP_FIDELITY_CHECK = "round-trip fidelity check";
 export const JSON_SERIALIZATION = "JSON serialization";
+export const CLOSES_OVERWRITE_CYCLE = "would close a cycle of overwrites between workspace files";
+export const MOVE_DESTINATION_SOURCE = "is a move destination, whose bytes reach the disk only at the commit";

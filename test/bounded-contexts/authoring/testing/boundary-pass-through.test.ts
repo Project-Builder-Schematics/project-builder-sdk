@@ -163,7 +163,8 @@ describe("boundary REQ-04.1 — [create X, delete X] leaves X absent [characteri
 
 describe("boundary REQ-04.2 — [delete X, create X] leaves X present [characterization]", () => {
   it("a subsequent read returns the created content", async () => {
-    const fake = new ContractFake({ seed: {} });
+    // X2: X must be present for the delete; deleting a path that never existed is not-found.
+    const fake = new ContractFake({ seed: { X: "workspace" } });
 
     await fake.emit(batch(deleteOp("X"), createOp("X", "content", {})));
 

@@ -65,7 +65,7 @@ describe("REQ-EXC-01.2 — four failure classes map to four distinct exit codes"
   });
 
   it("(b) a factory write collision: exit 2 (emit-rejection)", async () => {
-    const fake = new ContractFake({ seed: {} });
+    const fake = new ContractFake({ seed: { "out.txt": "workspace" } });
     const host = spawnRunner(["--factory", COLLIDE_POINTER, "--input", "{}"]);
     const run = await serveSpawnedRunner(host, fake);
     expect(run.exitCode).toEqual(2);
