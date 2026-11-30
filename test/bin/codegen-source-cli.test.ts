@@ -289,7 +289,7 @@ describe("source CLI compatibility controls", () => {
     fs.writeFileSync(linked, "old ".repeat(1000));
     fs.linkSync(linked, output);
     const inode = fs.statSync(output).ino;
-    expect(generateSchema(pkg)).toEqual({ outputPath: output, digest: computeSchemaDigest(schema) });
+    expect(generateSchema(pkg)).toEqual({ outputPath: output, digest: computeSchemaDigest(schema), result: false });
     expect(fs.statSync(output).ino).toBe(inode);
     expect(fs.statSync(linked).ino).toBe(inode);
     expect(fs.readFileSync(linked, "utf-8")).toBe(emitInputType(parseSchema(schema), computeSchemaDigest(schema)));

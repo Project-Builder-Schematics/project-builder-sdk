@@ -1,0 +1,29 @@
+# typed-invoke
+
+Objective: sdk#96, the typed invoke (A-15, CA-12 local part; iteration 8 of architecture#111). The Result-type half shipped with #276.
+Branch: `feat/typed-invoke-codegen` off origin/main 910fedc (0.21.0). Delivery: ask-on-risk. Test runner: `bun test`; rules: `bun run rules:implemented`, `bun run rules:designed`.
+
+## Specs
+
+- S1 — sdk#96: "Project mode generates a typed `invoke` for every declared local schematic." The key is the qualified runtime name "collection:schematic", with the collection name as the Manifest declares it (sdk-2, #94 wire params `{name, inputs}`).
+- S2 — sdk#96: "A wrong input or a wrong use of the Result in a parent is a compile error." A schematic without a declared Result returns none (A-14), so its invoke resolves to `undefined`. A-15: "Without a declared Result there is no Result type."
+- S3 — sdk#96: "Existing write-safety protections of the codegen still apply."
+- S4 — CA-12: "Codegen reads only what the Manifest declares." Externals and the single resolver do not exist yet: "the first version covers local collections and leaves the external part behind that dependency."
+- S5 — Ownership agreed with sdk-2: this feature owns `infrastructure/in/codegen/*`, `bin/pbuilder-codegen.ts` and their tests/goldens now; `authoring-verbs/index.ts`, the commons barrel and the commons d.ts/public-api baselines only after #94 is on main.
+- S6 — sdk-2's design catch: "with the untyped fallback `invoke(name: string, inputs?)`, a registered name with bad inputs does NOT fail to compile … The fallback has to exclude registered keys, e.g. `invoke<N extends string>(name: N extends keyof InvokeRegistry ? never : N, inputs?: ...)`. Pin it with a type test that expects an error (`// @ts-expect-error`) on a wrong input for a registered name."
+
+Assumption: the registry is written to `invoke.generated.ts` next to `project-builder.json`, and augments `interface InvokeRegistry` of `@pbuilder/sdk/commons` with `{ input; result }` per name.
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+|----|-------|-------|--------|--------|
+| T1 | S1, S3, S4 | inline | done: RED (missing export), then 7/7; codegen suites 153 → 160 pass, 0 fail; docs+fitness same 5 env failures as base | see Log L4 |
+| T2 | S2, S5, S6 | inline | blocked on #94 merge: `InvokeRegistry` + typed overload in commons, type tests, docs, baselines, A-15/CA-12 step bindings | |
+
+## Log
+
+- L1 (2026-11-30, orchestrator-2 on Daniel's behalf): "Daniel asked me to hand you project-builder-sdk#96 ("codegen for the Result type and a typed invoke"). It's the next free SDK step of iteration 8 of architecture#111 (evaluation schematics): sdk#272 … depends on #94 and #96. … message sdk-2 before you write anything, and agree who owns which files and how #96 picks up its invoke() … Work in your own worktree from the SDK's main … Push, PR and merge stay Daniel's decisions."
+- L2: sdk-2 agreed to the split (S5) and flagged the fallback overload (S6). #94 is not pushed yet; sdk-2 pings when its PR is open.
+- L3: Design change during T1: the registry is rewritten only when every entry succeeds. A partial registry would drop a failed schematic's name, so its callers would fall back to the untyped invoke unnoticed; keeping the previous registry keeps the types parents already use. The win32 leaf-refusal tests (no write when the only entry fails) pinned the same expectation.
+- L4: T1 evidence: `bun test test/bin/codegen-invoke-registry.test.ts` 7 pass, including a `tsc` run of a parent against the generated registry (`TS2322` on a wrong input and a wrong Result). Base comparison for test/bin, codegen, test/docs, test/fitness: the same 5 failures on base and branch (FIT-42N x3, fit-52, FIT-40: Bun version and local environment). `bun run typecheck` clean.
