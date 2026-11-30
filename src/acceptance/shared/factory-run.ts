@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { pendingDirectives } from "../../commons/index.ts";
-import { runFactoryForTest, type RunResult } from "../../testing/index.ts";
+import { runFactoryForTest, type ChildSchematic, type RunResult } from "../../testing/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,6 +41,8 @@ export interface FactoryRun {
   runner?: { readonly role: string; readonly name: string };
   /** The findings the last replay reported, in order. */
   findings: Array<Record<string, unknown>>;
+  /** The child schematics the factory may invoke (A-9), by qualified name. */
+  children?: Record<string, ChildSchematic>;
 }
 
 /** The world key of the author-defined dialects a scenario built, by name. */
@@ -130,6 +132,7 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
       seed: { ...run.seed },
       packageDir: run.packageDir,
       declaredDialects: run.library?.declares ?? run.declaredDialects,
+      children: run.children,
       ...(evaluation ? { role: "evaluation" as const, name: `app:${run.schematic}` } : {}),
     }
   );
