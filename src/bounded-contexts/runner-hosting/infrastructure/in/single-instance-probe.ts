@@ -57,15 +57,15 @@ function packageRootFor(filePath: string): string {
 
 // `path.relative(root, root)` is `""` — a project-relative path to the project root
 // itself. Rendered as "." for readability; still never an absolute path.
-function displayRelative(absolutePath: string): string {
-  const relative = toProjectRelativePath(absolutePath);
+function displayRelative(absolutePath: string, projectRoot: string): string {
+  const relative = toProjectRelativePath(absolutePath, projectRoot);
   return relative === "" ? "." : relative;
 }
 
-function splitMessage(runnerRoot: string, factoryRoot: string): string {
+function splitMessage(runnerRoot: string, factoryRoot: string, projectRoot: string): string {
   return (
-    `single-instance probe: the runner's SDK copy (${displayRelative(runnerRoot)}) and the ` +
-    `factory's resolved SDK copy (${displayRelative(factoryRoot)}) are not the same package — ` +
+    `single-instance probe: the runner's SDK copy (${displayRelative(runnerRoot, projectRoot)}) and the ` +
+    `factory's resolved SDK copy (${displayRelative(factoryRoot, projectRoot)}) are not the same package — ` +
     `a split module graph breaks the single-instance ALS pin`
   );
 }
@@ -91,10 +91,14 @@ function runnerOwnPackageRoot(): string {
  * condition, so it cannot itself be used as a synthetic "same package" fixture). The
  * resolution MECHANISM itself (never executes, genuinely finds real packages) is proven
  * with the REAL default resolver in the split/unresolvable test cases.
+ *
+ * `projectRoot` anchors the split message's paths; the runner always passes its own, so the
+ * working-directory default only serves direct callers such as unit tests.
  */
 export function probeSingleInstance(
   factoryUrl: string,
-  resolveSpecifier: (specifier: string, anchorUrl: string) => string = resolveSpecifierPath
+  resolveSpecifier: (specifier: string, anchorUrl: string) => string = resolveSpecifierPath,
+  projectRoot: string = process.cwd()
 ): SingleInstanceProbeResult {
   const runnerRoot = runnerOwnPackageRoot();
 
@@ -125,7 +129,7 @@ export function probeSingleInstance(
   }
 
   if (runnerRoot === factoryRoot) return { ok: true };
-  return { ok: false, message: splitMessage(runnerRoot, factoryRoot) };
+  return { ok: false, message: splitMessage(runnerRoot, factoryRoot, projectRoot) };
 }
 
 /** A published dialect, installed into the Cache: `root` is the package the Lock pins. */

@@ -1,0 +1,121 @@
+// sdk#99: the runner's messages name paths relative to the project root it is given with
+// `--project-root`, so a runner started in an empty temporary directory (engine rule R-1)
+// writes the same text as one started in the project. Without the flag the working
+// directory stays the project root.
+
+import { describe, it, expect, afterEach, spyOn } from "bun:test";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { runRunner } from "../../../../../src/bounded-contexts/runner-hosting/infrastructure/in/runner.ts";
+import { makeInProcessHost } from "../../../../support/in-process-host.ts";
+
+const PROJECT_ROOT = realpathSync(fileURLToPath(new URL("../../../../../", import.meta.url)));
+const CANARY_POINTER = `file://${PROJECT_ROOT}/test/fixtures/frame-runner/canary-path-leak/factory.ts`;
+const HAPPY_POINTER = `file://${PROJECT_ROOT}/test/fixtures/frame-runner/happy/factory.ts`;
+
+let scratch: string[] = [];
+
+afterEach(() => {
+  for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
+  scratch = [];
+});
+
+function tempDir(prefix: string): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+  scratch.push(dir);
+  return dir;
+}
+
+// A factory outside this repo with its own @pbuilder/sdk copy, so the single-instance probe
+// reports a split naming both copies.
+function splitSdkFactory(): string {
+  const dir = tempDir("pbuilder-project-root-split-");
+  const sdk = join(dir, "node_modules", "@pbuilder", "sdk");
+  mkdirSync(sdk, { recursive: true });
+  writeFileSync(join(sdk, "package.json"), JSON.stringify({ name: "@pbuilder/sdk", main: "index.js" }));
+  writeFileSync(join(sdk, "index.js"), "module.exports = {};\n");
+  writeFileSync(join(dir, "factory.ts"), "export default function factory() {}\n");
+  return `file://${dir}/factory.ts`;
+}
+
+// Runtime warnings go to console.warn, runner notes to the io's stderr: both are captured.
+async function stderrIn(cwd: string, argv: string[]): Promise<{ exitCode: number; stderr: string }> {
+  const previous = process.cwd();
+  const warnings: string[] = [];
+  const warn = spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
+    warnings.push(args.join(" "));
+  });
+  process.chdir(cwd);
+  try {
+    const host = makeInProcessHost({});
+    host.sendReady();
+    const exitCode = await runRunner(argv, host.io);
+    return { exitCode, stderr: warnings.map((line) => `${line}\n`).join("") + host.stderrText() };
+  } finally {
+    process.chdir(previous);
+    warn.mockRestore();
+  }
+}
+
+describe("sdk#99 — --project-root anchors every path in the runner's messages", () => {
+  const cases: Array<{ name: string; argv: () => string[]; shows: (stderr: string) => void }> = [
+    {
+      name: "the <dir> token of a runtime warning and the scrubbed path of a factory error",
+      argv: () => ["--factory", CANARY_POINTER, "--input", JSON.stringify({ canary: "c0ffee", style: "posix" })],
+      shows: (stderr) => {
+        expect(stderr).toContain("factory at test/fixtures/frame-runner/canary-path-leak");
+        expect(stderr).toContain(relative(PROJECT_ROOT, "/home/pbuilder-canary-user/c0ffee-secret-dir/app.module.ts"));
+      },
+    },
+    {
+      name: "the --input-file error",
+      argv: () => ["--factory", HAPPY_POINTER, "--input-file", join(PROJECT_ROOT, "test", "no-such-input.json")],
+      shows: (stderr) => expect(stderr).toContain("could not be read — test/no-such-input.json is not"),
+    },
+    {
+      name: "the single-instance probe's split message",
+      argv: () => ["--factory", splitSdkFactory(), "--input", "{}"],
+      shows: (stderr) => expect(stderr).toContain("the runner's SDK copy (.)"),
+    },
+  ];
+
+  for (const { name, argv, shows } of cases) {
+    it(`${name}: an empty working directory writes the same text as the project root`, async () => {
+      const args = argv();
+      const fromProject = await stderrIn(PROJECT_ROOT, args);
+      const fromEmpty = await stderrIn(tempDir("pbuilder-project-root-cwd-"), [...args, "--project-root", PROJECT_ROOT]);
+
+      shows(fromProject.stderr);
+      expect(fromEmpty).toEqual(fromProject);
+    });
+  }
+
+  it("without --project-root the working directory is the project root", async () => {
+    const elsewhere = tempDir("pbuilder-project-root-legacy-");
+    const missing = join(PROJECT_ROOT, "test", "no-such-input.json");
+    const { exitCode, stderr } = await stderrIn(elsewhere, ["--factory", HAPPY_POINTER, "--input-file", missing]);
+
+    expect(exitCode).toEqual(1);
+    expect(stderr).toEqual(
+      `pbuilder-runner: --input-file could not be read — ${relative(elsewhere, missing)} is not a readable file\n`
+    );
+  });
+
+  for (const value of ["", "relative/root"]) {
+    it(`rejects --project-root "${value}" before the handshake: it must be an absolute path`, async () => {
+      const { exitCode, stderr } = await stderrIn(PROJECT_ROOT, [
+        "--factory",
+        HAPPY_POINTER,
+        "--input",
+        "{}",
+        "--project-root",
+        value,
+      ]);
+
+      expect(exitCode).toEqual(1);
+      expect(stderr).toEqual("pbuilder-runner: --project-root must be an absolute path\n");
+    });
+  }
+});

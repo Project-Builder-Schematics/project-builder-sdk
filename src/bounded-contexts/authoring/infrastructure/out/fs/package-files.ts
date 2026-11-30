@@ -131,3 +131,8 @@ export const nodePackageFiles: PackageFiles = {
   namesIn,
   isFolder,
 };
+
+/** The same adapter, naming paths relative to `projectRoot` instead of the working directory. */
+export function nodePackageFilesUnder(projectRoot: string): PackageFiles {
+  return { ...nodePackageFiles, relativeToCwd: (path) => relative(projectRoot, path) };
+}
