@@ -73,6 +73,9 @@ class DialectRegistryImpl implements DialectRegistry {
 
 export interface SessionContext {
   session: Session;
+  // A-121: the sourced findings invoked children returned during this run; the factory may hand
+  // them on with their own `source`.
+  receivedFindings: Array<{ [key: string]: unknown }>;
   factory: DirectiveFactory;
   dialects: DialectRegistry;
   // F2 poison flag (ADR-0037 amendment): Session-scoped, first-wins, set by dialect-handle.ts's
@@ -237,11 +240,17 @@ function checkReservedNames(pkg: PackageRun): void {
 
 // A-14 / A-121 / A-124: the Result as it leaves the factory. An evaluation's Findings are checked
 // again once sourced and narrowed, since the `source` it adds counts towards the ceiling (E-40).
-function handOn(declared: ResultSchema | undefined, returned: unknown, source: string | undefined, inScope: InScope | undefined): unknown {
+function handOn(
+  declared: ResultSchema | undefined,
+  returned: unknown,
+  source: string | undefined,
+  inScope: InScope | undefined,
+  received: ReadonlyArray<{ [key: string]: unknown }>
+): unknown {
   const checked = checkResult(declared, returned);
   if ("problem" in checked) throw rejectionForResult(checked.problem);
   if (source === undefined) return checked.result;
-  const handed = handedOnFindings(checked.result as { items: Array<{ [key: string]: unknown }> }, source, inScope);
+  const handed = handedOnFindings(checked.result as { items: Array<{ [key: string]: unknown }> }, source, inScope, received);
   if ("problem" in handed) throw rejectionForResult(handed.problem);
   const recheck = checkResult(SOURCED_FINDINGS, handed.result);
   if ("problem" in recheck) throw rejectionForResult(recheck.problem);
@@ -355,6 +364,7 @@ export function defineFactory<O, R = void>(
       packageAnchors,
       packageFiles,
       declaredDialects: new Set(options?.declaredDialects),
+      receivedFindings: [],
     };
     // ADR-01: no `finally` — success (commit) and failure (discard) are distinct paths.
     // The final flush is INSIDE the try, so a flush-time emit rejection (already an
@@ -371,7 +381,7 @@ export function defineFactory<O, R = void>(
     try {
       const returned = await getSessionAls<SessionContext>().run(ctx, () => fn(o));
       await ctx.dialects.drain();
-      const result = handOn(source === undefined ? schema?.result : SOURCED_FINDINGS, returned, source, inScope);
+      const result = handOn(source === undefined ? schema?.result : SOURCED_FINDINGS, returned, source, inScope, ctx.receivedFindings);
       await ctx.session.flush();
       await ctx.session.commit(result);
       return result as R;

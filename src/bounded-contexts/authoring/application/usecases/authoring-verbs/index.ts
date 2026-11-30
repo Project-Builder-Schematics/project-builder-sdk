@@ -9,6 +9,7 @@ import type { FoundHandle, WritableHandle } from "../../../domain/entities/handl
 import { renderPendingDirectives } from "../pending-directives/index.ts";
 import type { PendingDirective } from "../pending-directives/render.ts";
 import type { GlobOptions } from "../../../domain/services/define-dialect.ts";
+import { receivedFindings } from "../../../domain/services/evaluation.ts";
 
 // Pure factory for WritableHandle. Returned by every write verb.
 function buildWritableHandle(path: string): WritableHandle {
@@ -126,9 +127,11 @@ export async function glob(pattern: string, options?: GlobOptions): Promise<Foun
  * const port = await invoke("@company/ports:allocate", { service: "api" });
  */
 export async function invoke(name: string, inputs?: { readonly [key: string]: JsonValue }): Promise<unknown> {
-  const { dialects, session } = currentContext();
-  await dialects.settle();
-  return session.invoke(name, inputs);
+  const context = currentContext();
+  await context.dialects.settle();
+  const result = await context.session.invoke(name, inputs);
+  context.receivedFindings.push(...receivedFindings(result));
+  return result;
 }
 
 // `template` receives the defaulted options and runs after the active run is resolved, so a

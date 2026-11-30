@@ -15,6 +15,9 @@ import { endedRun, expectSuccess, factoryRun, ranRun } from "../shared/factory-r
  */
 interface ChildSpec {
   readonly behaviours: Array<() => Promise<unknown>>;
+  /** With the role `evaluation` the child returns these findings as its Findings (A-120). */
+  role?: ChildSchematic["role"];
+  readonly findings: Array<Record<string, unknown>>;
   result?: () => Promise<unknown>;
   fails?: true;
   leavesInvokeRunning?: true;
@@ -55,7 +58,7 @@ function defineChild(world: World, name: string, edit: (spec: ChildSpec) => void
   const all = specs(world);
   let spec = all.get(name);
   if (spec === undefined) {
-    spec = { behaviours: [] };
+    spec = { behaviours: [], findings: [] };
     all.set(name, spec);
   }
   edit(spec);
@@ -70,8 +73,10 @@ function childSchematics(world: World): Record<string, ChildSchematic> {
         for (const behaviour of spec.behaviours) await behaviour();
         if (spec.leavesInvokeRunning) void invoke(NEVER_RETURNS).catch(() => undefined);
         if (spec.fails) throw new Error(`the child schematic "${name}" failed`);
+        if (spec.role === "evaluation") return { items: spec.findings };
         return spec.result === undefined ? undefined : spec.result();
       },
+      ...(spec.role === undefined ? {} : { role: spec.role }),
       ...(spec.result === undefined ? {} : { packageDir: resultSchema() }),
     };
   }
@@ -120,6 +125,39 @@ function invokeAction(world: World, name: string, recover: boolean): void {
 }
 
 export const INVOKE_STEPS: readonly StepDefinition[] = [
+  {
+    phrase: 'a child schematic "{child}" that declares the role "{role}" and reports the finding "{rule}" with the severity "{severity}" for the path "{path}"',
+    run: (world, [name, role, rule, severity, path]) =>
+      defineChild(world, name as string, (spec) => {
+        spec.role = role as ChildSchematic["role"];
+        spec.findings.push({ rule, message: `${rule as string} reported`, severity, path });
+      }),
+  },
+  {
+    phrase: 'the author reports the findings of the child schematic "{child}"',
+    run: (world, [name]) => {
+      const run = factoryRun(world);
+      run.actions.push(() => {
+        const received = replies(world).get(name as string)?.result as { items?: Array<Record<string, unknown>> } | undefined;
+        if (received?.items === undefined) throw new Error(`the child schematic "${name as string}" returned no Findings`);
+        run.findings.push(...received.items);
+      });
+    },
+  },
+  {
+    phrase: 'the child schematic "{child}" returned the Findings "{rules}"',
+    run: async (world, [name, rules]) => {
+      const received = (await reply(world, name as string)).result as { items: Array<Record<string, unknown>> };
+      expect(received.items.map((finding) => finding.rule).join(", ")).toBe(rules as string);
+    },
+  },
+  {
+    phrase: "no child failure was recovered",
+    run: async (world) => {
+      await ranRun(world);
+      expect(world[RECOVERED]).toBeUndefined();
+    },
+  },
   {
     phrase: 'a child schematic "{child}" whose Result is the content of the file "{path}"',
     run: (world, [name, path]) => defineChild(world, name as string, (spec) => void (spec.result = () => find(path as string).read())),

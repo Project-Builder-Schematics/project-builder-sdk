@@ -480,6 +480,10 @@ const result = await runFactoryForTest(factory, { service: "api" }, {
 
 Without `children`, every `invoke` rejects with `InvokeUnavailableError`.
 
+A child with `role: "evaluation"` returns its Findings, each with the child's qualified name as
+`source`, and runs read-only like an evaluation Frame in the engine: its edits never reach the
+run, even when it succeeds.
+
 ## Next steps
 
 - [Error contract](./authoring-errors.md) — what `AuthoringError` looks like and how to

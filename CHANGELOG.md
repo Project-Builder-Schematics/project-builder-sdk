@@ -53,6 +53,16 @@ for them, not a summary claiming no migration is needed.
   `collision`, and so is a copy or move that would close a cycle of overwrites between
   workspace files, such as a swap of two files through a third.
 
+### Invoking an evaluation schematic
+
+- **Added**: a factory that invokes an evaluation schematic receives its `Findings` as the
+  Result, each finding sourced with the child's qualified name; a finding with the severity
+  `error` is not a child failure (A-120). An evaluation factory may hand a child's findings on
+  in its own Findings, as received or as an exact copy, and they keep the child's `source`; a
+  finding with any other `source` is still rejected (A-121).
+- **Added**: `ChildSchematic` in `./testing` takes `role`. A child with the role `evaluation`
+  returns sourced Findings and runs read-only: its edits never join the run (E-24).
+
 ## 0.21.0
 
 ### The Manifest schema
