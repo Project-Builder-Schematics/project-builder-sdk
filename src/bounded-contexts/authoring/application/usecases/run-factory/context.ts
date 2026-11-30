@@ -150,7 +150,7 @@ type PackageRun = { files: PackageFiles; dir: string; name?: string };
  * name at all.
  */
 export function describeFactory({ files, dir, name }: PackageRun): string {
-  const relative = files.relativeToCwd(dir);
+  const relative = files.relativeInsideRoot(dir);
   if (relative !== undefined) return `factory at ${relative}`;
   return name === undefined ? "factory" : `factory ${name}`;
 }

@@ -92,11 +92,12 @@ async function carryOut(world: World, commit: boolean): Promise<void> {
   const run = rootRun(world);
   const base = (run.base = join(PROJECT_ROOT, "node_modules/.pbuilder-acceptance", `root-${process.pid}-${packages++}`));
   const workspace = join(base, "workspace");
-  const dir = writePackage(run, run.outside ? join(base, "package") : join(workspace, run.packageDir ?? ""));
   // R-1: the engine starts the runner in an empty directory and names the workspace root.
   const located = run.packageDir !== undefined || run.outside === true;
-  const cwd = located ? mkdtempSync(join(tmpdir(), "pbuilder-acceptance-cwd-")) : undefined;
+  let cwd: string | undefined;
   try {
+    const dir = writePackage(run, run.outside ? join(base, "package") : join(workspace, run.packageDir ?? ""));
+    if (located) cwd = mkdtempSync(join(tmpdir(), "pbuilder-acceptance-cwd-"));
     run.outcome = await serve(dir, commit, located ? ["--project-root", workspace] : [], cwd);
   } finally {
     rmSync(base, { recursive: true, force: true });

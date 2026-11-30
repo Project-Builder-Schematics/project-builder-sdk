@@ -22,7 +22,9 @@ for them, not a summary claiming no migration is needed.
   failed: <message>` instead of `pbuilder-runner: <message>`, with `<folder>` relative to the
   project root. A factory whose package lies outside the project root is named
   `factory <collection:schematic>` when the runner received `--name`, else just `factory`; the
-  note never carries a `../` chain or an absolute path. The `[pbuilder] factory at <dir>:`
+  name of the factory never carries a `../` chain or an absolute path. The `<message>` is
+  scrubbed as before, so a path outside the project root inside it still reads as a relative
+  path. The `[pbuilder] factory at <dir>:`
   package warnings follow the same rule, so a package outside the working directory under
   `runFactoryForTest` is now `[pbuilder] factory:`.
   Migration: an engine or a test that matched `pbuilder-runner: <message>` matches the new

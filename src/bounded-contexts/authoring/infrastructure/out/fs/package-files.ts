@@ -118,7 +118,7 @@ export const nodePackageFiles: PackageFiles = {
     const entries = unlessAbsent(() => readdirSync(packageDir));
     return entries === undefined ? undefined : reservedSiblingIn(entries);
   },
-  relativeToCwd: (path) => relativeInside(process.cwd(), path),
+  relativeInsideRoot: (path) => relativeInside(process.cwd(), path),
   statSource,
   readBytes: (packageDir, relPath) => {
     try {
@@ -134,13 +134,15 @@ export const nodePackageFiles: PackageFiles = {
 
 /** The same adapter, naming paths relative to `projectRoot` instead of the working directory. */
 export function nodePackageFilesUnder(projectRoot: string): PackageFiles {
-  return { ...nodePackageFiles, relativeToCwd: (path) => relativeInside(projectRoot, path) };
+  return { ...nodePackageFiles, relativeInsideRoot: (path) => relativeInside(projectRoot, path) };
 }
 
 // A path outside the root has no relative name a message may print: a `../` chain would
 // disclose the layout above the project, and across Windows drives `relative` is absolute.
-// Both separators count, since `sep` is not an origin the runner closure admits.
+// The root itself is ".". Both separators are matched because the runner's code may not read
+// `path.sep` (docs/runner-integrity-invariants.md, Constraint 4).
 function relativeInside(root: string, path: string): string | undefined {
   const rel = relative(root, path);
+  if (rel === "") return ".";
   return /^\.\.(?:[\\/]|$)/.test(rel) || isAbsolute(rel) ? undefined : rel;
 }

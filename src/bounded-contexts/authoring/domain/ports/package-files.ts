@@ -40,7 +40,7 @@ export interface PackageFiles {
    * `undefined` when `path` lies outside it. The runner's adapter takes the root it was given;
    * the default adapter uses the working directory.
    */
-  relativeToCwd(path: string): string | undefined;
+  relativeInsideRoot(path: string): string | undefined;
   /** What `relPath` under `packageDir` holds; never throws. */
   statSource(packageDir: string, relPath: string): PackageSource;
   /** The bytes of `relPath` under `packageDir`; any failure throws PackageReadFailure. */
