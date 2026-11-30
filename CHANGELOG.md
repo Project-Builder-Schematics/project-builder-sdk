@@ -6,6 +6,16 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.21.0 (not yet released)
+
+### Documentation
+
+- **Fixed**: the README links its guides by absolute URL, since the npm package ships only `dist`
+  and `schemas`. A test fails a relative link to anything the package does not ship.
+- **Fixed**: the README lists the SDK's ten dialects without a count that could drift; a test
+  checks the list against the package's dialect exports, the rule the runner manifest's
+  `dialects` list uses.
+
 ## 0.20.0
 
 ### Finding many files

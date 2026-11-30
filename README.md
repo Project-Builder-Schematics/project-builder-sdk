@@ -183,7 +183,7 @@ export default async (input: Input) => {
 The engine invokes the module's **default export** — that's the factory. (This one builds
 its output strings in TypeScript; the template language below is the declarative
 alternative. And if your editor flags the `.ts`-extension import or `bun:test`, that's
-just missing tsconfig settings — the [quickstart](./docs/guides/quickstart.md) ships one; Bun
+just missing tsconfig settings — the [quickstart](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/quickstart.md) ships one; Bun
 itself runs fine without it.)
 
 **6. Execute it** — `default:hello` is `<collection>:<schematic>` as registered in
@@ -214,9 +214,9 @@ as it was.
 **7. Test it** without the CLI or a running engine — see
 [Testing your factory](#testing-your-factory) below.
 
-From here: [Authoring verbs](./docs/guides/authoring-verbs.md) is the full reference for
+From here: [Authoring verbs](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md) is the full reference for
 everything you can do inside a factory, and the
-[quickstart](./docs/guides/quickstart.md) covers the standalone-package setup (tsconfig
+[quickstart](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/quickstart.md) covers the standalone-package setup (tsconfig
 included) in more depth.
 
 ## Returning a Result
@@ -374,13 +374,13 @@ Everything a factory can do to the tree is one of seven mutation verbs, all impo
 
 | Verb | What it schedules |
 |---|---|
-| [`create(path, opts)`](./docs/guides/authoring-verbs.md#create) | A new file. `path` and `template` are template strings rendered against one `options` object; the `templateFile` overload renders a package-local file instead. |
-| [`replaceContent(path, content)`](./docs/guides/authoring-verbs.md#replacecontent) | Wholesale replacement of an existing file's content. |
-| [`remove(path)`](./docs/guides/authoring-verbs.md#remove) | A deletion. Idempotent on an absent path. |
-| [`rename(path, newName)`](./docs/guides/authoring-verbs.md#rename) | A basename-only rename in place. |
-| [`move(path, toDir)`](./docs/guides/authoring-verbs.md#move) | A move to a different directory. |
-| [`copy(from, to)`](./docs/guides/authoring-verbs.md#copy) | A tree-to-tree copy, chainable via the returned handle. |
-| [`copyIn(from, to)`](./docs/guides/authoring-verbs.md#copyin) | A package-local file copied into the tree **verbatim** — never rendered. |
+| [`create(path, opts)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#create) | A new file. `path` and `template` are template strings rendered against one `options` object; the `templateFile` overload renders a package-local file instead. |
+| [`replaceContent(path, content)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#replacecontent) | Wholesale replacement of an existing file's content. |
+| [`remove(path)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#remove) | A deletion. Idempotent on an absent path. |
+| [`rename(path, newName)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#rename) | A basename-only rename in place. |
+| [`move(path, toDir)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#move) | A move to a different directory. |
+| [`copy(from, to)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#copy) | A tree-to-tree copy, chainable via the returned handle. |
+| [`copyIn(from, to)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#copyin) | A package-local file copied into the tree **verbatim** — never rendered. |
 
 The verbs that write to a new path — `create`, `rename`, `move`, `copy`, `copyIn`, and
 `scaffold` — are fail-closed on collision and accept `{ force: true }` for a deliberate
@@ -389,15 +389,15 @@ trailing argument.
 
 Four companions round out the surface:
 
-- [`find(path).read()`](./docs/guides/authoring-verbs.md#the-read-trichotomy-findpathread) — read
+- [`find(path).read()`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#the-read-trichotomy-findpathread) — read
   a file back from the staging tree.
-- [`glob(pattern, { ignore })`](./docs/guides/authoring-verbs.md#many-files-at-once-globpattern--ignore-)
+- [`glob(pattern, { ignore })`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#many-files-at-once-globpattern--ignore-)
   resolves a handle for every file the pattern matches, ordered by path, or `[]` when none
   does. Every dialect has its own `glob`, which keeps the files of the extensions it declares.
-- [`scaffold({ from, to, options })`](./docs/guides/authoring-verbs.md#scaffold) — mirror an
+- [`scaffold({ from, to, options })`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#scaffold) — mirror an
   entire package-local folder into the tree, with dynamic file names. The workhorse for
   multi-file generators — see [Scaffolding a folder of templates](#scaffolding-a-folder-of-templates).
-- [`pendingDirectives()`](./docs/guides/pending-directives.md) — inspect the directives still **pending**. A `read()`
+- [`pendingDirectives()`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/pending-directives.md) — inspect the directives still **pending**. A `read()`
   drains the buffer, so call it before reading if you want the full picture.
 
 ### What to keep in mind
@@ -423,7 +423,7 @@ Rules that save you real debugging time — each one is a mistake we've watched 
 - **Errors are structured.** A rejected run surfaces an `AuthoringError` with
   `verb`/`path`/`reason` fields telling you which directive failed and why (one label
   quirk: content replacement reports `verb: "modify"` — including plain
-  `replaceContent()`) — see the [error contract](./docs/guides/authoring-errors.md).
+  `replaceContent()`) — see the [error contract](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-errors.md).
 
 ## How templates work
 
@@ -491,7 +491,7 @@ never `eq .count 2`).
 If templating gets in your way, there is always a way out: build the final
 strings in TypeScript and pass a token-free template — it renders verbatim. For the full
 language — `with`, variables, whitespace rules, output-path templating, sandbox limits, and
-the error taxonomy — see [Authoring `create` templates](./docs/guides/create-templates.md).
+the error taxonomy — see [Authoring `create` templates](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/create-templates.md).
 
 ## Scaffolding a folder of templates
 
@@ -561,7 +561,7 @@ placeholder if the folder's presence matters) while `include`/`exclude` filters 
 eliminate every entry reject loudly, nested symlinked directories are skipped
 silently while a symlinked `from` root rejects outright, and a single call caps at 10,000
 entries. Full edge-and-error semantics:
-[`scaffold` in Authoring verbs](./docs/guides/authoring-verbs.md#scaffold).
+[`scaffold` in Authoring verbs](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#scaffold).
 
 `scaffold`, `copyIn`, and `create({ templateFile })` resolve **package-local** files
 (relative to your schematic's folder), so the run must know where that package is — the CLI
@@ -659,8 +659,8 @@ as the engine will once it nets such writes out. Until then, write each file onc
 
 When string-level mutation isn't enough — "add an import to this module", "set a prop on
 this JSX element" — **dialects** provide structured, AST-aware operations for one file
-type: see [authoring a dialect](./docs/guides/authoring-a-dialect.md) for the full story. Seven
-ship today: `@pbuilder/sdk/typescript`, `@pbuilder/sdk/react`, `@pbuilder/sdk/nestjs`,
+type: see [authoring a dialect](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-a-dialect.md) for the full story. The SDK
+ships these: `@pbuilder/sdk/typescript`, `@pbuilder/sdk/react`, `@pbuilder/sdk/nestjs`,
 `@pbuilder/sdk/angular`, `@pbuilder/sdk/json`, `@pbuilder/sdk/yaml`, `@pbuilder/sdk/css`,
 `@pbuilder/sdk/csharp`, `@pbuilder/sdk/aspnet`, and `@pbuilder/sdk/msbuild`.
 
@@ -760,7 +760,7 @@ await json
 Named ops: `setValue`, `addKey`, `removeKey`, `renameKey`, `insertItem`, `appendItem`,
 `removeItem`, `removeValue`, `replaceItem`, `moveItem`, `merge`, `updateValue`, `moveValue`,
 `copyValue`, `sortKeys`. `.modify(fn)` exposes [jsonc-parser](https://github.com/microsoft/node-jsonc-parser).
-See [the JSON dialect guide](./docs/guides/json-dialect.md).
+See [the JSON dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/json-dialect.md).
 
 ### `@pbuilder/sdk/yaml`
 
@@ -779,7 +779,7 @@ await yaml
 
 Extra named ops: `setComment`, `removeComment`, `setAnchor`, `removeAnchor`, `setAlias`,
 `addMergeKey`, `setStyle`, `setTag`, `addDocument`, `removeDocument`. `.modify(fn)` exposes
-[yaml](https://eemeli.org/yaml/). See [the YAML dialect guide](./docs/guides/yaml-dialect.md).
+[yaml](https://eemeli.org/yaml/). See [the YAML dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/yaml-dialect.md).
 
 ### `@pbuilder/sdk/css`
 
@@ -799,7 +799,7 @@ await css
 Named ops: `setDeclaration`, `removeDeclaration`, and the query `getDeclaration(target, property)`,
 which ends the chain and resolves to `{ value, important }` (also exported as
 `getDeclaration(root, target, property)` for use inside `.modify(fn)`). `.modify(fn)` exposes
-[postcss](https://postcss.org/). See [the CSS dialect guide](./docs/guides/css-dialect.md).
+[postcss](https://postcss.org/). See [the CSS dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/css-dialect.md).
 
 ### `@pbuilder/sdk/csharp`
 
@@ -817,7 +817,7 @@ await csharp
 
 Named ops: `addUsing`, `addBaseType`, `addMember`, `addConstructorParameter`. `.modify(fn)` exposes
 [web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/master/lib/binding_web) and the
-C# `language`. See [the C# dialect guide](./docs/guides/csharp-dialect.md).
+C# `language`. See [the C# dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/csharp-dialect.md).
 
 ### `@pbuilder/sdk/aspnet`
 
@@ -833,7 +833,7 @@ await aspnet
   .addService("Scoped", "IOrders", "SqlOrders", { serviceFrom: "Shop.Application.Ports", implementationFrom: "Shop.Infrastructure" });
 ```
 
-See [the ASP.NET dialect guide](./docs/guides/aspnet-dialect.md).
+See [the ASP.NET dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/aspnet-dialect.md).
 
 ### `@pbuilder/sdk/msbuild`
 
@@ -851,7 +851,7 @@ await msbuild.find("Shop.slnx").addProject("src/Shop.Api/Shop.Api.csproj", { fol
 ```
 
 Named ops: `addProjectReference`, `addProject`. `.modify(fn)` exposes [saxes](https://github.com/lddubeau/saxes).
-See [the MSBuild dialect guide](./docs/guides/msbuild-dialect.md).
+See [the MSBuild dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/msbuild-dialect.md).
 
 ### `@pbuilder/sdk/nestjs`
 
@@ -868,7 +868,7 @@ await nestjs
 ```
 
 Extra named ops: `addProvider`, `addController`, `addModuleImport`, `addExport`. `.modify(fn)`
-exposes ts-morph. See [the NestJS dialect guide](./docs/guides/nestjs-dialect.md).
+exposes ts-morph. See [the NestJS dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/nestjs-dialect.md).
 
 ### `@pbuilder/sdk/angular`
 
@@ -890,7 +890,7 @@ Extra named ops: `addComponentImport`, `addComponentProvider`, `addRootProvider`
 `addLazyRoute`, `addInjection`, `addInput`, `addModel`, `addOutput`, `addSignal`, `addComputed`,
 `addNgModuleImport`, `addDeclaration`, `addNgModuleProvider`, `addNgModuleExport`, `addBootstrap`.
 `.modify(fn)` exposes ts-morph. See
-[the Angular dialect guide](./docs/guides/angular-dialect.md).
+[the Angular dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/angular-dialect.md).
 
 ### `.modify()` — the universal escape hatch
 
@@ -924,7 +924,7 @@ still flushes as a **single** write. Two things to respect:
   boundary.
 - **`.modify()` runs with full process privilege — it is not a sandbox.** Your own
   callbacks are your own trust; before importing a *third-party* dialect or op-pack built
-  on it, read [SECURITY.md](./SECURITY.md).
+  on it, read [SECURITY.md](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/SECURITY.md).
 
 ### `.inspect()` — reading the AST back
 
@@ -949,7 +949,7 @@ a node you keep goes stale after the next edit.
 ### Going deeper
 
 Everything dialect-related lives in one reference page —
-[Authoring a dialect](./docs/guides/authoring-a-dialect.md): the complete method-by-method
+[Authoring a dialect](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-a-dialect.md): the complete method-by-method
 contracts of both shipped dialects (collision rules, idempotency, rejection semantics),
 how coalescing turns chained edits into one directive, async usage, and building a dialect
 of your own with `defineDialect`/`defineOpPack`, validated by the conformance kit (the
@@ -959,14 +959,14 @@ is written down.
 
 ## Documentation
 
-The full reading path lives in [`docs/guides/`](./docs/guides/README.md):
+The full reading path lives in [`docs/guides/`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/README.md):
 
-1. [Quickstart](./docs/guides/quickstart.md) — standalone factory package, tsconfig, codegen, test.
-2. [Authoring verbs](./docs/guides/authoring-verbs.md) — the seven verbs + `find().read()` in full.
-3. [Authoring `create` templates](./docs/guides/create-templates.md) — the template language.
-4. [Error contract](./docs/guides/authoring-errors.md) — `AuthoringError` and recovery.
-5. [Pending Directives](./docs/guides/pending-directives.md) — previewing pending changes.
-6. [Authoring a dialect](./docs/guides/authoring-a-dialect.md) — AST-aware mutation per file type.
+1. [Quickstart](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/quickstart.md) — standalone factory package, tsconfig, codegen, test.
+2. [Authoring verbs](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md) — the seven verbs + `find().read()` in full.
+3. [Authoring `create` templates](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/create-templates.md) — the template language.
+4. [Error contract](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-errors.md) — `AuthoringError` and recovery.
+5. [Pending Directives](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/pending-directives.md) — previewing pending changes.
+6. [Authoring a dialect](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-a-dialect.md) — AST-aware mutation per file type.
 
 ## Design at a glance
 

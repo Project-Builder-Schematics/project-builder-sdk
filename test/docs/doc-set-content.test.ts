@@ -156,6 +156,34 @@ describe("README front-door", () => {
   it("links the dialect doc as the front door for dialect usage", () => {
     expect(readme).toContain("docs/guides/authoring-a-dialect.md");
   });
+
+  // npm ships only package.json#files plus README and LICENSE, so a relative link to anything
+  // else is dead in the installed package and on the npm page.
+  it("links by relative path only what the npm package ships", () => {
+    const pkg = JSON.parse(readDoc("package.json")) as { files: string[] };
+    const shipped = [...pkg.files, "LICENSE"];
+    const relative = [...readme.matchAll(/\]\(\.?\/?([^)#:]+)(?:#[^)]*)?\)/g)].map((m) => m[1] as string);
+    const dead = relative.filter((target) => !shipped.some((entry) => target === entry || target.startsWith(`${entry}/`)));
+    expect(dead).toEqual([]);
+  });
+
+  // The SDK's dialects are the package exports into dist/dialects/<name>/, the same rule the
+  // runner manifest's `dialects` list is built from.
+  it("lists exactly the SDK's dialects, with no count to drift", () => {
+    const pkg = JSON.parse(readDoc("package.json")) as { exports: Record<string, unknown> };
+    const exported = Object.entries(pkg.exports)
+      .filter(([, target]) => {
+        const path = typeof target === "string" ? target : (target as { import?: unknown }).import;
+        return typeof path === "string" && /^\.\/dist\/dialects\/[^/]+\//.test(path);
+      })
+      .map(([subpath]) => subpath.replace(/^\.\//, ""))
+      .sort();
+    const section = readme.slice(readme.indexOf("## Beyond the verbs: dialects"));
+    const paragraph = section.slice(0, section.indexOf("\n\n", section.indexOf("\n\n") + 2));
+    const listed = [...paragraph.matchAll(/`@pbuilder\/sdk\/([a-z]+)`/g)].map((m) => m[1] as string).sort();
+    expect(listed).toEqual(exported);
+    expect(paragraph).not.toMatch(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)\s+ship/i);
+  });
 });
 
 // S-005 (REQ-AOD-09.3): static content scan over ROADMAP.md, same "no execution" unit
