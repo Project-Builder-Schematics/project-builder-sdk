@@ -220,3 +220,21 @@ touching the symlink-adjacent path.
 
 No engine-side action is required by this addendum; it is a heads-up ahead of the next
 submodule pin bump.
+
+## Addendum 4 — `invoke` in transcripts, and `m3-invoke-unavailable` (A-9, engine #220)
+
+`transcript.callbacks` may now name every reverse-callback method of the wire spec, including
+`invoke` (and `tree.list`); the SDK's self-check reads the closed set from
+`REVERSE_CALLBACK_METHODS` instead of a list of its own.
+
+`m3-invoke-unavailable` (`class: composition`, `lowering: none`) has one case, `positive`. Its
+factory invokes `lib:child` with the inputs `{"mode": "fast"}` and, when the engine answers
+`-32004` `invoke not available`, catches the `InvokeUnavailableError` and replaces the seeded
+`status.txt` (`pending`) with `invoke not available`. The declared transcript is
+`invoke`, `ir.emit`, `ir.commit`, exit 0. Any other reply to the invoke fails the run: a success
+would write `invoked`, and every other error is rethrown. It pins the invoke request shape and
+the `-32004` mapping until the engine can launch a child (#225); when it can, this case changes
+with it.
+
+Engine-side action: the harness must accept `invoke` in a transcript and answer it from the
+production seam, which answers `-32004` today.

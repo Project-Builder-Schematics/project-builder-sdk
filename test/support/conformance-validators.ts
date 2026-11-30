@@ -6,8 +6,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { stripComments } from "./import-scan.ts";
 import type { LoadedFixture, Transcript } from "./conformance-fixture-loader.ts";
+import { REVERSE_CALLBACK_METHODS } from "../../src/shared-kernel/wire-protocol.ts";
 
-const REVERSE_METHODS = ["tree.read", "ir.emit", "ir.commit", "ir.discard"];
+const REVERSE_METHODS: readonly string[] = REVERSE_CALLBACK_METHODS;
 const DIRECTIVE_LEVEL_CODES = ["not-found", "collision"];
 const BATCH_LEVEL_CODES = ["unrepresentable"];
 
@@ -291,7 +292,7 @@ export function checkTranscriptShape(fixtures: LoadedFixture[]): string[] {
         continue;
       }
       if (!Array.isArray(t.callbacks) || t.callbacks.some((m) => !REVERSE_METHODS.includes(m))) {
-        violations.push(ruleFail(f.id, c.name, "REQ-CSC-03.2", "transcript.callbacks is not an array of the 4 reverse-callback methods"));
+        violations.push(ruleFail(f.id, c.name, "REQ-CSC-03.2", "transcript.callbacks is not an array of the reverse-callback methods"));
       }
       for (const field of ["singleCommit", "forbidDiscard", "emitBeforeCommit"] as const) {
         if (typeof t[field] !== "boolean") {

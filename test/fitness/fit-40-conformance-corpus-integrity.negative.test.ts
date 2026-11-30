@@ -205,7 +205,7 @@ describe("FIT-40 negative paths — fail-closed branches proven against syntheti
       expect(violations).toEqual([ruleFail(fixture.id, c.name, "REQ-CSC-03.2", "missing transcript object")]);
     });
 
-    it("fails when transcript.callbacks contains a value outside the 4 reverse-callback methods", () => {
+    it("fails when transcript.callbacks contains a value outside the reverse-callback methods", () => {
       const c = baseCase({
         transcript: { callbacks: ["not-a-real-method"] as unknown as Case["transcript"]["callbacks"], singleCommit: true, forbidDiscard: true, emitBeforeCommit: true },
       });
@@ -213,7 +213,7 @@ describe("FIT-40 negative paths — fail-closed branches proven against syntheti
 
       const violations = checkTranscriptShape([fixture]);
       expect(violations).toEqual([
-        ruleFail(fixture.id, c.name, "REQ-CSC-03.2", "transcript.callbacks is not an array of the 4 reverse-callback methods"),
+        ruleFail(fixture.id, c.name, "REQ-CSC-03.2", "transcript.callbacks is not an array of the reverse-callback methods"),
       ]);
     });
   });
