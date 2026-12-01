@@ -4,7 +4,8 @@ import { isErrnoException } from "../../../../../platform/fs-errors.ts";
 import { isPlainObject } from "../../../domain/valueobjects/schema-model.ts";
 
 // `evaluation` is the role of the Collection definition entry (CA-14), the only one codegen reads.
-type ProjectEntry = { kind: "target"; label: string; directory: string; evaluation: boolean }
+// `name` is the qualified "collection:schematic" an `invoke` addresses it by.
+type ProjectEntry = { kind: "target"; label: string; name: string; directory: string; evaluation: boolean }
   | { kind: "failure"; label: string; diagnostic: string };
 type ProjectDiscovery = { ok: true; root: string; entries: ProjectEntry[] }
   | { ok: false; diagnostic: string };
@@ -15,6 +16,16 @@ function readObject(path: string): { [key: string]: unknown } {
   const value: unknown = JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
   if (!isPlainObject(value)) throw new Error("invalid object");
   return value;
+}
+
+// CA-6: a qualified name is exactly one "collection:schematic", so neither half may be empty or
+// hold a ":".
+function nameProblem(collection: string, schematic: string): string | undefined {
+  if (collection === "" || schematic === "") return "a collection or schematic name cannot be empty";
+  if (collection.includes(":") || schematic.includes(":")) {
+    return 'a qualified name holds exactly one ":", so a collection or schematic name cannot contain one';
+  }
+  return undefined;
 }
 
 function isEvaluation(registration: unknown): boolean {
@@ -72,6 +83,11 @@ export function discoverProject(directory?: string): ProjectDiscovery {
       }
       for (const key of Object.keys(manifest).sort()) {
         const label = `${name}/${key}`;
+        const problem = nameProblem(name, key);
+        if (problem !== undefined) {
+          entries.push({ kind: "failure", label, diagnostic: problem });
+          continue;
+        }
         const registration = manifest[key];
         const pointer = isPlainObject(registration) ? registration.factory : undefined;
         const split = typeof pointer === "string" ? pointer.lastIndexOf("#") : -1;
@@ -82,7 +98,7 @@ export function discoverProject(directory?: string): ProjectDiscovery {
         const module = resolve(dirname(path), pointer.slice(0, split));
         try {
           if (!statSync(module).isFile()) throw new Error("nonregular module");
-          entries.push({ kind: "target", label, directory: dirname(realpathSync(module)), evaluation: isEvaluation(registration) });
+          entries.push({ kind: "target", label, name: `${name}:${key}`, directory: dirname(realpathSync(module)), evaluation: isEvaluation(registration) });
         } catch {
           entries.push({ kind: "failure", label, diagnostic: `cannot resolve factory module ${JSON.stringify(module)}` });
         }
@@ -97,6 +113,11 @@ export function discoverProject(directory?: string): ProjectDiscovery {
     const directKeys = Object.keys(collection).filter((key) => key !== "schematics");
     for (const key of [...new Set([...directKeys, ...Object.keys(inline)])].sort()) {
       const label = `${name}/${key}`;
+      const problem = nameProblem(name, key);
+      if (problem !== undefined) {
+        entries.push({ kind: "failure", label, diagnostic: problem });
+        continue;
+      }
       if (Object.hasOwn(inline, key)) {
         entries.push({ kind: "failure", label, diagnostic: Object.hasOwn(collection, key) ? "ambiguous direct and inline registration" : "inline inputs have no file target" });
         continue;
@@ -119,7 +140,7 @@ export function discoverProject(directory?: string): ProjectDiscovery {
           }
         }
         if (factories !== 1) throw new Error("ambiguous or missing factory");
-        entries.push({ kind: "target", label, directory: realpathSync(path), evaluation: isEvaluation(registration) });
+        entries.push({ kind: "target", label, name: `${name}:${key}`, directory: realpathSync(path), evaluation: isEvaluation(registration) });
       } catch {
         entries.push({ kind: "failure", label, diagnostic: `directory requires exactly one regular factory.ts or factory.js: ${JSON.stringify(path)}` });
       }

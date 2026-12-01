@@ -65,7 +65,8 @@
 . glob function: (pattern: string, options?: GlobOptions) => Promise<FoundHandle[]>
 . GlobOptions interface: GlobOptions
   .ignore?: readonly string[] | undefined
-. invoke function: (name: string, inputs?: { readonly [key: string]: JsonValue; }) => Promise<unknown>
+. invoke function: { <K extends keyof InvokeRegistry>(name: K, ...inputs: {} extends InvokeRegistry[K]["input"] ? [inputs?: InvokeRegistry[K]["input"]] : [inputs: InvokeRegistry[K]["input"]]): Promise<InvokeRegistry[K]["result"]>; <N extends string>(name: N extends keyof InvokeRegistry ? never : N, inputs?: { readonly [key: string]: JsonValue; }): Promise<unknown>; }
+. InvokeRegistry interface: InvokeRegistry
 . InvokeUnavailableError class: typeof InvokeUnavailableError
   new (): InvokeUnavailableError
   .prototype: InvokeUnavailableError
@@ -197,7 +198,8 @@
 ./commons glob function: (pattern: string, options?: GlobOptions) => Promise<FoundHandle[]>
 ./commons GlobOptions interface: GlobOptions
   .ignore?: readonly string[] | undefined
-./commons invoke function: (name: string, inputs?: { readonly [key: string]: JsonValue; }) => Promise<unknown>
+./commons invoke function: { <K extends keyof InvokeRegistry>(name: K, ...inputs: {} extends InvokeRegistry[K]["input"] ? [inputs?: InvokeRegistry[K]["input"]] : [inputs: InvokeRegistry[K]["input"]]): Promise<InvokeRegistry[K]["result"]>; <N extends string>(name: N extends keyof InvokeRegistry ? never : N, inputs?: { readonly [key: string]: JsonValue; }): Promise<unknown>; }
+./commons InvokeRegistry interface: InvokeRegistry
 ./commons InvokeUnavailableError class: typeof InvokeUnavailableError
   new (): InvokeUnavailableError
   .prototype: InvokeUnavailableError
@@ -733,6 +735,7 @@ reachable InputOptions@ops type: { type?: string; initial?: string; required?: b
   .imports?: readonly NamedImport[] | undefined
 reachable InsertOp@index type: (ast: SourceFile, element: ArrayElement, imports?: readonly NamedImport[]) => void
   call (ast: SourceFile, element: ArrayElement, imports?: readonly NamedImport[]): void
+reachable InvokeRegistry@index interface: InvokeRegistry
 reachable InvokeUnavailableError@invoke-error class: InvokeUnavailableError
   .name: string
   .message: string

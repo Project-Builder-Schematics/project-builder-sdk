@@ -447,6 +447,21 @@ try {
 }
 ```
 
+`pbuilder-codegen --project` types these calls. It writes `invoke.generated.ts` next to
+`project-builder.json`, which adds every declared local schematic to the `InvokeRegistry`
+interface of `@pbuilder/sdk/commons` under its `collection:schematic` name. For a name listed
+there, `inputs` must match the child's Input type and the call resolves to its Result type, or to
+`undefined` when the child declares no Result. A wrong or missing input is a compile error, and so
+is using the Result as another type. `inputs` can be left out only when every input of the
+child is optional. A name the registry does not list, or a name held in a `string` variable,
+takes any inputs and resolves to `unknown`, as before. Include `invoke.generated.ts` in the
+project's `tsconfig.json` so the compiler reads it.
+
+```ts
+// project-builder.json registers "ports" with the schematic "allocate", whose Result is a number.
+const port: number = await invoke("ports:allocate", { service: "api" });
+```
+
 Before the child starts, every edit the parent made is sent, so the child sees them, including a
 dialect edit that was not awaited. After it returns, the child's edits are part of the run: a
 `find(...).read()` sees them, and a dialect handle opened before the call reads its file again on

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, relative } from "node:path";
-import { GENERATED_FILENAME, runCli, USAGE, SUCCESS_LINE } from "../../src/bounded-contexts/authoring/infrastructure/in/codegen/cli.ts";
+import { GENERATED_FILENAME, INVOKE_REGISTRY_FILENAME, runCli, USAGE, SUCCESS_LINE } from "../../src/bounded-contexts/authoring/infrastructure/in/codegen/cli.ts";
 import { emitInputType } from "../../src/bounded-contexts/authoring/infrastructure/in/codegen/emit-type.ts";
 import { parseSchema } from "../../src/bounded-contexts/authoring/domain/services/schema/schema-parse.ts";
 import { computeSchemaDigest } from "../../src/bounded-contexts/authoring/domain/services/schema/schema-digest.ts";
@@ -73,6 +73,10 @@ it("authorizes descendants when the selected canonical project is the filesystem
   spyOn(fs, "realpathSync").mockImplementation(Object.assign((path: fs.PathLike) => path === f.project ? resolve("/") : realpath(path), { native: realpath.native }) as typeof fs.realpathSync);
   spyOn(fs, "statSync").mockImplementation(((path: fs.PathLike) => stat(path === rootConfig ? f.config : path)) as typeof fs.statSync);
   spyOn(fs, "readFileSync").mockImplementation(((path: fs.PathOrFileDescriptor) => read(path === rootConfig ? f.config : path, "utf8")) as typeof fs.readFileSync);
+  const open = fs.openSync;
+  const rootRegistry = join(resolve("/"), INVOKE_REGISTRY_FILENAME);
+  const registry = join(f.project, INVOKE_REGISTRY_FILENAME);
+  spyOn(fs, "openSync").mockImplementation(((path: fs.PathLike, ...rest: Parameters<typeof fs.openSync> extends [unknown, ...infer R] ? R : never) => open(path === rootRegistry ? registry : path, ...rest)) as typeof fs.openSync);
   const out: string[] = [];
   const err: string[] = [];
   spyOn(console, "log").mockImplementation((text) => { out.push(String(text)); });
@@ -81,6 +85,7 @@ it("authorizes descendants when the selected canonical project is the filesystem
   expect(out).toEqual(["pbuilder-codegen: generated 1, failed 0, duplicates 0"]);
   expect(err).toEqual([]);
   expect(read(f.output, "utf8")).toBe(emitInputType(parseSchema(schema), computeSchemaDigest(schema)));
+  expect(read(registry, "utf8")).toContain('"all:widget"');
 });
 
 for (const invalid of ["malformed", "directory", "dangling", "collections", "array"] as const) {

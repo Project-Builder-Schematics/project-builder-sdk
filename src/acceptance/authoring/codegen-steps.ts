@@ -97,6 +97,21 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
     },
   },
   {
+    // The typed invoke is generated in project mode, so the schematic is registered as "app:<name>".
+    phrase: 'the generated typed invoke of the schematic "{name}" returns the Result type "{type}"',
+    run: (world, [name, type]) => {
+      const dir = packages(world).get(name as string)!;
+      writeFileSync(join(dir, "factory.ts"), "export default () => {};\n");
+      writeFileSync(join(dir, "project-builder.json"), JSON.stringify({ collections: { app: { [name as string]: { path: "." } } } }));
+      const ran = Bun.spawnSync(["bun", CODEGEN, "--project", "."], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+      expect(ran.exitCode).toBe(0);
+      expect(readFileSync(join(dir, "schema.generated.ts"), "utf-8")).toContain(`export type Result = ${type as string};`);
+      const registry = readFileSync(join(dir, "invoke.generated.ts"), "utf-8");
+      expect(registry).toContain('import type { Input as Input0, Result as Result0 } from "./schema.generated.ts";');
+      expect(registry).toContain(`    "app:${name as string}": { input: Input0; result: Result0 };`);
+    },
+  },
+  {
     phrase: "the generated Result type is Findings",
     run: (world) => {
       expect(generated(world)).toContain("export type Result = Findings;");

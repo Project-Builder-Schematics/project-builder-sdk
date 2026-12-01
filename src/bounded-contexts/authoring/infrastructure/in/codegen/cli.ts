@@ -12,18 +12,20 @@ import {
   readFileSync, writeFileSync, existsSync, realpathSync, lstatSync, statSync,
   openSync, fstatSync, ftruncateSync, closeSync, constants,
 } from "node:fs";
-import { join, dirname, basename, resolve, sep } from "node:path";
+import { join, dirname, basename, relative, resolve, sep } from "node:path";
 import { parseSchema, SchemaParseFailure, formatLocator } from "../../../domain/services/schema/schema-parse.ts";
 import { computeSchemaDigest } from "../../../domain/services/schema/schema-digest.ts";
 import { schemaPathFor } from "../../../domain/services/schema/schema-files.ts";
 import { checkSufficiency, type SufficiencyFinding } from "../../../domain/services/schema/schema-sufficiency.ts";
 import { isErrnoException } from "../../../../../platform/fs-errors.ts";
-import { emitInputType, UnrecognizedPropertyTypeError } from "./emit-type.ts";
+import { emitInputType, emitInvokeRegistry, UnrecognizedPropertyTypeError, type InvokeRegistryEntry } from "./emit-type.ts";
 import { discoverProject } from "./project-codegen.ts";
 import { SCOPE_INPUTS } from "../../../domain/valueobjects/findings.ts";
 import type { Schema } from "../../../domain/valueobjects/schema-model.ts";
 
 export const GENERATED_FILENAME = "schema.generated.ts";
+/** Project mode writes the typed invoke registry here, next to `project-builder.json`. */
+export const INVOKE_REGISTRY_FILENAME = "invoke.generated.ts";
 export const SUCCESS_LINE = "pbuilder-codegen: wrote schema.generated.ts";
 export const USAGE = [
   "pbuilder-codegen: derive a TypeScript Input type from a factory's schema.json",
@@ -34,6 +36,8 @@ export const USAGE = [
 export interface GenerateResult {
   outputPath: string;
   digest: string;
+  /** Whether the generated file exports a Result type. */
+  result: boolean;
 }
 
 // SEC-1/TFO-01 belt-and-suspenders: checkSufficiency's `nonsensical-type` rule already flags
@@ -108,8 +112,12 @@ export function generateSchema(packageDir: string, evaluation = false): Generate
   }
   if (evaluation) checkEvaluationSchema(schema);
   const digest = computeSchemaDigest(raw);
-  const output = emitInputType(schema, digest, evaluation);
   const outputPath = join(packageDir, GENERATED_FILENAME);
+  writeOutput(outputPath, emitInputType(schema, digest, evaluation));
+  return { outputPath, digest, result: evaluation || schema.result !== undefined };
+}
+
+function writeOutput(outputPath: string, output: string): void {
   try {
     if (process.platform === "linux" || process.platform === "darwin") {
       assertOutputLeaf(outputPath);
@@ -141,7 +149,6 @@ export function generateSchema(packageDir: string, evaluation = false): Generate
   } catch (err) {
     throw err instanceof OutputWriteFailure ? err : new OutputWriteFailure(outputPath, err);
   }
-  return { outputPath, digest };
 }
 
 // --- CLI-only surface (S-001): argv discipline + write containment ------------------
@@ -310,7 +317,11 @@ function runProject(directory?: string): number {
     console.error(`pbuilder-codegen: ${project.diagnostic}`);
     return 1;
   }
-  const seen = new Set<string>();
+  // Output path -> the first entry that claimed it, so a second entry with another role is refused.
+  const seen = new Map<string, { label: string; evaluation: boolean }>();
+  // Output path -> whether it exports a Result, for the schematics whose types were written.
+  const written = new Map<string, boolean>();
+  const registry: InvokeRegistryEntry[] = [];
   let generated = 0;
   let failed = 0;
   let duplicates = 0;
@@ -324,10 +335,23 @@ function runProject(directory?: string): number {
     const schemaPath = schemaPathFor(entry.directory);
     try {
       assertWriteContained(entry.directory, output, project.root);
-      if (seen.has(output)) { duplicates++; continue; }
-      seen.add(output);
+      const owner = seen.get(output);
+      if (owner !== undefined && owner.evaluation !== entry.evaluation) {
+        failed++;
+        console.error(`pbuilder-codegen: ${JSON.stringify(entry.label)}: registers the directory of ${JSON.stringify(owner.label)} with a different role, so one directory would get two Result types`);
+        continue;
+      }
+      if (owner !== undefined) {
+        duplicates++;
+        const result = written.get(output);
+        if (result !== undefined) registry.push(registryEntry(project.root, entry.name, output, result));
+        continue;
+      }
+      seen.set(output, { label: entry.label, evaluation: entry.evaluation });
       if (!statSync(schemaPath).isFile()) throw new Error("nonregular schema");
-      generateSchema(entry.directory, entry.evaluation);
+      const { result } = generateSchema(entry.directory, entry.evaluation);
+      written.set(output, result);
+      registry.push(registryEntry(project.root, entry.name, output, result));
       generated++;
     } catch (error) {
       failed++;
@@ -340,6 +364,22 @@ function runProject(directory?: string): number {
       console.error(`pbuilder-codegen: ${JSON.stringify(entry.label)} (${JSON.stringify(entry.directory)}): ${JSON.stringify(diagnostic)}`);
     }
   }
+  // A registry without a failed schematic's name would let its callers fall back to the untyped
+  // invoke unnoticed, so a failed run keeps the previous registry.
+  const registryPath = join(project.root, INVOKE_REGISTRY_FILENAME);
+  if (failed === 0) try {
+    assertWriteContained(project.root, registryPath, project.root);
+    writeOutput(registryPath, emitInvokeRegistry(registry));
+  } catch (error) {
+    failed++;
+    const diagnostic = error instanceof WriteContainmentRefusal ? "refusing to write outside the selected project root"
+      : "cannot write a regular, non-symbolic-link output";
+    console.error(`pbuilder-codegen: ${JSON.stringify(INVOKE_REGISTRY_FILENAME)} (${JSON.stringify(project.root)}): ${JSON.stringify(diagnostic)}`);
+  }
   console.log(`pbuilder-codegen: generated ${generated}, failed ${failed}, duplicates ${duplicates}`);
   return failed > 0 ? 1 : 0;
+}
+
+function registryEntry(root: string, name: string, output: string, result: boolean): InvokeRegistryEntry {
+  return { name, typesPath: relative(root, output).split(sep).join("/"), result };
 }

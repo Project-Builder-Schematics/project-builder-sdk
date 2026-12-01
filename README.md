@@ -363,6 +363,19 @@ refused registrations count individually; a duplicate of an attempted destinatio
 increments `duplicates`. Validation failures preserve prior generated output. This is not
 a transaction: successful files remain changed if another entry fails.
 
+Project mode also writes `invoke.generated.ts` next to `project-builder.json`. It adds every
+registered schematic to the `InvokeRegistry` interface of `@pbuilder/sdk/commons`, under the
+name an `invoke` uses, `"<collection>:<schematic>"`, with its `input` and `result` types. A
+schematic that declares no Result has `result: undefined`. `invoke` reads the registry: for a
+listed name, wrong inputs or a wrong use of the Result fail to compile, and any other name stays
+untyped. A schematic registered under two
+names gets both keys. The file is rewritten only when every entry succeeds, so a failed run
+keeps the previous registry, and it gets the same output-link and containment refusals as
+`schema.generated.ts`. Collections from other libraries are not typed yet. A collection or
+schematic name that is empty or contains `:` fails its entry: a qualified name holds exactly one
+`:`, so the engine cannot invoke it. Two entries may share a directory only with the same role;
+a second entry with another role fails and names the first, so one directory keeps one Result type.
+
 New JSON reads reject static nonregular inputs. Linux/macOS retain descriptor-bound output
 leaf checks; other platforms retain the existing writer after project-mode leaf validation.
 These checks do not promise protection against parent-directory substitution races or a

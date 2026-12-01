@@ -115,6 +115,21 @@ export async function glob(pattern: string, options?: GlobOptions): Promise<Foun
 }
 
 /**
+ * The typed `invoke` names of a project: `pbuilder-codegen --project` writes
+ * `invoke.generated.ts`, which adds one `{ input; result }` entry per declared schematic,
+ * keyed `collection:schematic`. Empty until a project adds to it.
+ *
+ * @example
+ * declare module "@pbuilder/sdk/commons" {
+ *   interface InvokeRegistry {
+ *     "ports:allocate": { input: { service: string }; result: number };
+ *   }
+ * }
+ */
+export interface InvokeRegistry {}
+
+
+/**
  * A-9: runs the child schematic `name` (`collection:schematic`) with `inputs` and resolves its
  * Result, `undefined` when it returns none. Every edit made before the call is visible to the
  * child, and the child's edits are visible after it. A failed child rejects with a
@@ -123,9 +138,19 @@ export async function glob(pattern: string, options?: GlobOptions): Promise<Foun
  * `InvokeUnavailableError`, and an invoke past the run's 32 nested schematics with a
  * `FrameDepthExceededError`. Catching any of them keeps the run going.
  *
+ * A name listed in `InvokeRegistry` is typed: its inputs must match the child's Input and the
+ * call resolves to its Result. Any other name takes any inputs and resolves to `unknown`.
+ *
  * @example
  * const port = await invoke("@company/ports:allocate", { service: "api" });
  */
+// Inputs may be left out only when every input of the child is optional.
+export function invoke<K extends keyof InvokeRegistry>(
+  name: K,
+  ...inputs: {} extends InvokeRegistry[K]["input"] ? [inputs?: InvokeRegistry[K]["input"]] : [inputs: InvokeRegistry[K]["input"]]
+): Promise<InvokeRegistry[K]["result"]>;
+// A registered name never reaches this overload, so a wrong input for it is a compile error.
+export function invoke<N extends string>(name: N extends keyof InvokeRegistry ? never : N, inputs?: { readonly [key: string]: JsonValue }): Promise<unknown>;
 export async function invoke(name: string, inputs?: { readonly [key: string]: JsonValue }): Promise<unknown> {
   const context = currentContext();
   await context.dialects.settle();
