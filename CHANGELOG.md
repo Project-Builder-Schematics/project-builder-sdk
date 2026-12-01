@@ -6,7 +6,9 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## 0.25.0 (not yet released)
+## 0.25.0
+
+This release does not change the wire. Run it with CLI v0.24.0 or later, the same as 0.24.0.
 
 ### The path of a handle
 
