@@ -3,7 +3,11 @@ import type { FunctionDeclaration, SourceFile } from "ts-morph";
 import * as commons from "../../commons/index.ts";
 import { ReadTooLargeError } from "../../commons/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { endedRun, factoryRun, ranRun } from "../shared/factory-run.ts";
+import { PROJECT_ROOT, Refusal, serveRunner } from "../shared/runner-process.ts";
 
 /** A Dialect handle: thenable, with one method per op plus read, replaceContent and modify. */
 type DialectHandle = PromiseLike<unknown> & {
@@ -12,6 +16,8 @@ type DialectHandle = PromiseLike<unknown> & {
   read(): Promise<string | undefined>;
   modify(edit: (ast: SourceFile) => void): DialectHandle;
 };
+
+let readCeilingRuns = 0;
 
 type Outcome = { readonly value: unknown } | { readonly rejection: unknown };
 
@@ -163,6 +169,41 @@ export const HANDLE_STEPS: readonly StepDefinition[] = [
       const outcome = world.outcome as Outcome | undefined;
       if (outcome === undefined || !("rejection" in outcome)) throw new Error("no rejection was recorded");
       expectReadCeiling(outcome.rejection, path as string, limit as string, n as string);
+    },
+  },
+  {
+    // The steps' closures cannot cross into the runner process, so the same read of the same
+    // workspace runs again there, the stand-in engine refusing it as the engine does (-32007).
+    phrase: 'the runner reports a read-ceiling failure naming the path "{path}", the size "{n}" bytes and the limit "{limit}" bytes',
+    run: async (world, [path, n, limit]) => {
+      expectReadCeiling(endedRun(world).error, path as string, limit as string, n as string);
+      factoryRun(world).failureExpected = true;
+      const seed = factoryRun(world).seed;
+      const dir = join(PROJECT_ROOT, "node_modules/.pbuilder-acceptance", `read-ceiling-${process.pid}-${readCeilingRuns++}`);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "schema.json"), JSON.stringify({ properties: {} }));
+      writeFileSync(
+        join(dir, "factory.js"),
+        `import { find } from "@pbuilder/sdk/commons";\nexport default async () => { await find(${JSON.stringify(path)}).read(); };\n`
+      );
+      try {
+        const cap = Number(limit);
+        const served = await serveRunner(["--factory", pathToFileURL(join(dir, "factory.js")).href, "--input", "{}"], (request) => {
+          if (request.method !== "tree.read") return {};
+          const content = seed[request.params.path!];
+          if (content === undefined) return null;
+          const size = Buffer.byteLength(content);
+          if (size <= cap) return { content };
+          const data = { path: request.params.path, size, limit: cap };
+          return new Refusal({ code: -32007, message: `read of "${data.path}" exceeds MaxSourceReadBytes (8 MiB): ${data.size} bytes`, data });
+        });
+        const lines = served.stderr.trimEnd().split("\n");
+        expect(lines.at(-2)).toBe(`pbuilder-runner-fault: ${JSON.stringify({ kind: "read_ceiling_exceeded", path, size: Number(n), limit: Number(limit) })}`);
+        expect(lines.at(-1)).toContain(`over the read limit of ${limit as string} bytes`);
+        expect(served.exitCode).toBe(2);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     },
   },
   {

@@ -400,8 +400,52 @@ describe("REQ-RUN-09 — terminal catch routes every thrown-value shape to its c
 
     const exitCode = await runRunner(["--factory", READ_CEILING_POINTER, "--input", "{}"], host.io);
 
-    expect(host.stderrText()).toEqual(`${failed("read-ceiling")}the file "big.txt" is 8388609 bytes, over the read limit of 8388608 bytes\n`);
+    expect(host.stderrText()).toEqual(
+      'pbuilder-runner-fault: {"kind":"read_ceiling_exceeded","path":"big.txt","size":8388609,"limit":8388608}\n' +
+        `${failed("read-ceiling")}the file "big.txt" is 8388609 bytes, over the read limit of 8388608 bytes\n`
+    );
     expect(exitCode).toEqual(2);
+    expect(host.fake.committedTree().has("report.txt")).toBe(false);
+  });
+
+  it("cli#281: an unawaited dialect edit over the read limit writes one fault line when the run ends", async () => {
+    const host = makeInProcessHost({ seed: { "big.ts": "a".repeat(SOURCE_READ_CAP_BYTES + 2) } });
+    host.sendReady();
+
+    const exitCode = await runRunner(["--factory", READ_CEILING_POINTER, "--input", '{"path":"big.ts","dialect":true}'], host.io);
+
+    const faults = host.stderrText().split("\n").filter((line) => line.startsWith("pbuilder-runner-fault: "));
+    expect(faults).toEqual(['pbuilder-runner-fault: {"kind":"read_ceiling_exceeded","path":"big.ts","size":8388610,"limit":8388608}']);
+    expect(exitCode).toEqual(2);
+    expect(host.fake.committedTree().has("report.txt")).toBe(false);
+  });
+
+  it("cli#281: the fault line stays one line and round-trips a path with a quote, a newline and a backslash", async () => {
+    const path = 'we"ird\nname\\x.txt';
+    const host = makeInProcessHost({ seed: { [path]: "a".repeat(SOURCE_READ_CAP_BYTES + 1) } });
+    host.sendReady();
+
+    const exitCode = await runRunner(["--factory", READ_CEILING_POINTER, "--input", JSON.stringify({ path })], host.io);
+
+    const faults = host.stderrText().split("\n").filter((line) => line.startsWith("pbuilder-runner-fault: "));
+    expect(faults).toHaveLength(1);
+    expect(JSON.parse(faults[0]!.slice("pbuilder-runner-fault: ".length))).toEqual({
+      kind: "read_ceiling_exceeded",
+      path,
+      size: SOURCE_READ_CAP_BYTES + 1,
+      limit: SOURCE_READ_CAP_BYTES,
+    });
+    expect(exitCode).toEqual(2);
+  });
+
+  it("cli#281: a read over the read limit the factory caught writes no fault line", async () => {
+    const host = makeInProcessHost({ seed: { "big.txt": "a".repeat(SOURCE_READ_CAP_BYTES + 1) } });
+    host.sendReady();
+
+    const exitCode = await runRunner(["--factory", READ_CEILING_POINTER, "--input", '{"caught":true}'], host.io);
+
+    expect(host.stderrText()).toEqual(`${failed("read-ceiling")}gave up after the read\n`);
+    expect(exitCode).toEqual(4);
     expect(host.fake.committedTree().has("report.txt")).toBe(false);
   });
 
