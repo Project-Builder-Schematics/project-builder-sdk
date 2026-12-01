@@ -98,11 +98,21 @@ export function parse(source: string, extension: ".ts" | ".tsx" | ".jsx" = ".ts"
   project.manipulationSettings.set({ quoteKind: detectQuoteKind(sourceFile) });
   if (startsWithBom) hadBom.set(sourceFile, true);
 
-  const syntacticErrors = project.getProgram().getSyntacticDiagnostics(sourceFile);
-  if (syntacticErrors.length > 0) {
+  if (hasSyntaxErrors(`${VIRTUAL_STEM}${extension}`, body)) {
     throw new Error("syntactically invalid TypeScript source");
   }
   return sourceFile;
+}
+
+
+// Syntax errors are read in a separate Project without the lib declarations: a Program over them
+// costs tens of milliseconds per file, and syntactic diagnostics never depend on them. It is still
+// a Program, not the file's own parse diagnostics, because type syntax in a .jsx file is reported
+// only through the Program.
+function hasSyntaxErrors(fileName: string, body: string): boolean {
+  const check = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true, compilerOptions: { noLib: true } });
+  const sourceFile = check.createSourceFile(fileName, body);
+  return check.getProgram().getSyntacticDiagnostics(sourceFile).length > 0;
 }
 
 /**
