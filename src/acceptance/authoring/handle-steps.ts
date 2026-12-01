@@ -6,7 +6,6 @@ import type { StepDefinition, World } from "../runner/steps.ts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SOURCE_READ_CAP_BYTES } from "../../shared-kernel/batch-cap.ts";
 import { endedRun, factoryRun, ranRun } from "../shared/factory-run.ts";
 import { PROJECT_ROOT, Refusal, serveRunner } from "../shared/runner-process.ts";
 
@@ -188,13 +187,14 @@ export const HANDLE_STEPS: readonly StepDefinition[] = [
         `import { find } from "@pbuilder/sdk/commons";\nexport default async () => { await find(${JSON.stringify(path)}).read(); };\n`
       );
       try {
+        const cap = Number(limit);
         const served = await serveRunner(["--factory", pathToFileURL(join(dir, "factory.js")).href, "--input", "{}"], (request) => {
           if (request.method !== "tree.read") return {};
           const content = seed[request.params.path!];
           if (content === undefined) return null;
           const size = Buffer.byteLength(content);
-          if (size <= SOURCE_READ_CAP_BYTES) return { content };
-          const data = { path: request.params.path, size, limit: SOURCE_READ_CAP_BYTES };
+          if (size <= cap) return { content };
+          const data = { path: request.params.path, size, limit: cap };
           return new Refusal({ code: -32007, message: `read of "${data.path}" exceeds MaxSourceReadBytes (8 MiB): ${data.size} bytes`, data });
         });
         const lines = served.stderr.trimEnd().split("\n");
