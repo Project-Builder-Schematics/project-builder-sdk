@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { PROJECT_ROOT, serveRunner, type RunnerRequest } from "../shared/runner-process.ts";
+import { contentOf } from "../shared/factory-run.ts";
 
 /**
  * A-14, E-39, E-40 from the SDK side: the root schematic runs in the real runner process, and
@@ -272,7 +273,11 @@ export const ROOT_RESULT_STEPS: readonly StepDefinition[] = [
   },
   {
     phrase: 'the file "{path}" does not exist',
-    run: (world, [path]) => void expect(outcome(world).disk.has(path as string)).toBe(false),
+    // An authoring scenario ends a factory run instead of carrying out a Run (CATALOG).
+    run: (world, [path]) =>
+      world.run === undefined
+        ? void expect(outcome(world).disk.has(path as string)).toBe(false)
+        : void expect(contentOf(world, path as string)).toBeUndefined(),
   },
   {
     phrase: 'the Plan creates exactly the files "{paths}"',
