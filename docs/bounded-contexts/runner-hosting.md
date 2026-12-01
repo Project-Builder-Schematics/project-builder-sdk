@@ -17,10 +17,10 @@ Not modelled in depth: there is no `domain/`, no `application/` and no port. Eve
 
 | File | Role |
 |---|---|
-| `runner.ts` | `runRunner`: the one validation chokepoint for both entries. It reads the greeting and the input, imports the factory through the single sanctioned dynamic `import()`, and runs it through `defineFactory` with a `StdioEngineClient` and `nodePackageFiles`. |
+| `runner.ts` | `runRunner`: the one validation chokepoint for both entries. It reads the greeting and the input, imports the factory through the single sanctioned dynamic `import()`, and runs it through `defineFactory` with `nodePackageFilesUnder` and a `StdioEngineClient`. When the run fails on an uncaught `ReadTooLargeError`, it also writes one `pbuilder-runner-fault:` JSON line on stderr for the engine to parse (`docs/contracts/engine-sdk-wire-spec.md`). |
 | `bootstrap-bridge.ts` | `enterBridge`: the versioned in-process entry the engine imports, gated by `BRIDGE_CONTRACT_VERSION`. It delegates to `runRunner` and never calls `process.exit`. |
 | `factory-pointer.ts` | parses and validates the `<url>#<export>` factory pointer and resolves the export |
-| `single-instance-probe.ts` | checks that the factory resolves the same `@pbuilder/sdk` as the runner, by resolution only |
+| `single-instance-probe.ts` | checks that the factory resolves the same `@pbuilder/sdk` as the runner, and that each dialect the run declares resolves where the Lock pins it, by resolution only |
 | `exit-codes.ts` | maps a run's terminal error to the runner's exit code |
 
 The process entry `src/bin/pbuilder-runner.ts` stays at its path, which the runner manifest names, and calls `runRunner`.
@@ -30,12 +30,12 @@ The process entry `src/bin/pbuilder-runner.ts` stays at its path, which the runn
 | Target | Through | Why it is allowed |
 |---|---|---|
 | Authoring | `application/usecases/run-factory/context.ts` (`defineFactory`, `isDefineFactoryWrapped`) and `driving.ts` (`authoringOrigin`, `describeJsonSyntaxError`) | a context reaches another through its application layer |
-| Authoring's `nodePackageFiles` | a direct import in `runner.ts` | the one `crossContext` exception the rule's own text names: the runner passes Authoring's package-files adapter to the run use case |
+| Authoring's `nodePackageFilesUnder` | a direct import of `authoring/infrastructure/out/fs/package-files.ts` in `runner.ts` | the one `crossContext` exception the rule's own text names: the runner passes Authoring's package-files adapter to the run use case |
 | Execution | `src/acl/irwire/` (`StdioEngineClient`, `FrameReader` and the transport errors) | infrastructure may import `acl/` |
 | Shared kernel | `framing.ts`, `wire-protocol.ts` | shared with Authoring's engine client and changed in lockstep |
 | Platform | `error-text.ts` | bounded, path-scrubbed messages on stderr and the wire |
 
-There is no `composition.ts`: `runner.ts` does the little wiring it needs.
+There is no `composition.ts` (deferred, ADR-0083). `runner.ts` is the SDK's composition root in practice: it is where the production adapters are wired into Authoring's run use case.
 
 ## Rules that guard it
 
