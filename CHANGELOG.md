@@ -6,6 +6,30 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.24.0
+
+### A typed `invoke`
+
+- **Added**: `pbuilder-codegen --project` writes `invoke.generated.ts` next to
+  `project-builder.json` (#96). It adds every declared local schematic to the new
+  `InvokeRegistry` interface of `@pbuilder/sdk/commons`, keyed `"collection:schematic"`, with its
+  `input` and `result` types; a schematic without a declared Result has `result: undefined`.
+  The file is rewritten only when every entry succeeds, so a failed run keeps the previous
+  registry, and it gets the same output-link and containment refusals as `schema.generated.ts`.
+  Single-schematic mode writes no registry, and collections from other libraries are not typed
+  yet.
+- **Added**: `invoke` reads the registry. For a listed name, the inputs must match the child's
+  Input type and the call resolves to its Result type, so a wrong or missing input, an unknown
+  input key, or using the Result as another type fails to compile. `inputs` can be left out
+  only when every input of the child is optional. Any other name, including one held in a
+  `string` variable, takes any inputs and resolves to `unknown` as before. Include
+  `invoke.generated.ts` in the project's `tsconfig.json` so the compiler reads it.
+- **Changed**: in project mode, codegen fails an entry whose collection or schematic name is
+  empty or contains `:`, since the engine cannot invoke a qualified name without exactly one
+  `:`. A directory registered under two entries must have the same role in both; a second entry
+  with another role fails and its diagnostic names the first. Both used to pass, and the
+  directory's types followed whichever entry came first.
+
 ## 0.23.1
 
 ### Parsing a file in the TypeScript and React dialects
