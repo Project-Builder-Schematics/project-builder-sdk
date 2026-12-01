@@ -6,7 +6,7 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## 0.25.0 (not yet released)
+## 0.24.0
 
 ### Querying a C# tree
 
@@ -17,8 +17,6 @@ for them, not a summary claiming no migration is needed.
   `delete()` call. `fn` returns plain data, since a node is unusable once the tree is freed.
   `isValidCsharp` is true when `text` parses with no syntax error. The dialect's own ops already
   used both.
-
-## 0.24.0
 
 ### A typed `invoke`
 
