@@ -6,7 +6,7 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## 0.25.0 (not yet released)
+## 0.24.0
 
 ### A 64 MiB frame cap
 
@@ -15,8 +15,8 @@ for them, not a summary claiming no migration is needed.
   up to 64 MiB less the 82-byte `ir.emit` envelope allowance before `changes-too-large`, and a
   file `scaffold` or `create({ templateFile })` renders inline can be that large; the message
   for a larger one now says "over the 64 MiB limit".
-  Migration: an engine without engine#382 still caps a frame at 4 MiB and rejects a larger one,
-  so pair this SDK with an engine that has it.
+  Migration: an engine older than v0.16.0 still caps a frame at 4 MiB and rejects a larger one,
+  so run this SDK with CLI v0.24.0 or later, which ships engine v0.16.0.
 
 ### A read over the read limit
 
@@ -29,8 +29,6 @@ for them, not a summary claiming no migration is needed.
   did for the refusal, and nothing is written. On a dialect handle, a chainable op that meets the
   limit throws on the next `await` of the handle, or at the end of the run when the handle is
   never awaited. `runFactoryForTest` enforces the same limit on its reads.
-
-## 0.24.0
 
 ### Querying a C# tree
 
