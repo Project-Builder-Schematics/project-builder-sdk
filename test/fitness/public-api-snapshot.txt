@@ -505,11 +505,13 @@
 ./csharp FromOptions interface: FromOptions
   .from?: string | undefined
 ./csharp glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", CsharpDocument, CsharpOps>[]>
+./csharp isValidCsharp function: (text: string) => boolean
 ./csharp language const: Language
 ./csharp UsingOptions interface: UsingOptions
   .static?: boolean | undefined
   .global?: boolean | undefined
   .alias?: string | undefined
+./csharp withTree function: <T>(text: string, fn: (root: Node) => T) => T
 ./aspnet astLibrary namespace: typeof import("web-tree-sitter")
 ./aspnet CsharpDocument interface: CsharpDocument
   .text: string
@@ -517,6 +519,7 @@
 ./aspnet FromOptions interface: FromOptions
   .from?: string | undefined
 ./aspnet glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", CsharpDocument, AspnetOps>[]>
+./aspnet isValidCsharp function: (text: string) => boolean
 ./aspnet language const: Language
 ./aspnet Lifetime type: "Singleton" | "Scoped" | "Transient"
 ./aspnet ServiceOptions interface: ServiceOptions
@@ -527,6 +530,7 @@
   .static?: boolean | undefined
   .global?: boolean | undefined
   .alias?: string | undefined
+./aspnet withTree function: <T>(text: string, fn: (root: Node) => T) => T
 ./msbuild astLibrary namespace: typeof import("saxes")
 ./msbuild find function: (path: string) => Handle<"found", MsbuildDocument, MsbuildOps>
 ./msbuild glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", MsbuildDocument, MsbuildOps>[]>

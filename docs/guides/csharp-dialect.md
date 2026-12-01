@@ -124,16 +124,29 @@ the closing brace goes on its own line. The dialect never reads `.editorconfig`.
 
 ## The escape hatch: `.modify(fn)`
 
-`.modify(fn)` hands `fn` the live `CsharpDocument`, whose `text` you may replace. Parse it with
-`astLibrary` (`web-tree-sitter`) and the exported `language`; free each tree with `delete()`.
+`.modify(fn)` hands `fn` the live `CsharpDocument`, whose `text` you may replace.
+`withTree(text, fn)` parses `text` with the dialect's parser, runs `fn` over the root node and
+frees the tree when `fn` returns or throws. Have `fn` return plain data such as offsets or
+strings, since a node is unusable once the tree is freed. `isValidCsharp(text)` is true when
+`text` parses with no syntax error.
 
 ```ts
 await csharp.find("Orders.cs").modify((doc) => {
-  const parser = new csharp.astLibrary.Parser();
-  parser.setLanguage(csharp.language);
-  const tree = parser.parse(doc.text)!;
-  const modifier = tree.rootNode.descendantsOfType("modifier")[0]!;
-  doc.text = doc.text.slice(0, modifier.startIndex) + "public" + doc.text.slice(modifier.endIndex);
-  tree.delete();
+  const [start, end] = csharp.withTree(doc.text, (root) => {
+    const modifier = root.descendantsOfType("modifier")[0]!;
+    return [modifier.startIndex, modifier.endIndex];
+  });
+  doc.text = doc.text.slice(0, start) + "public" + doc.text.slice(end);
 });
 ```
+
+`.inspect(fn)` reads the document without editing it, and `withTree` queries it the same way:
+
+```ts
+const usings = await csharp.find("Orders.cs").inspect((doc) =>
+  csharp.withTree(doc.text, (root) => root.descendantsOfType("using_directive").map((node) => node!.text))
+);
+```
+
+For what `withTree` does not cover, such as reparsing an edited tree, build a parser from
+`astLibrary` (`web-tree-sitter`) and the exported `language`, and free each tree with `delete()`.

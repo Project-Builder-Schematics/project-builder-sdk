@@ -4,7 +4,7 @@ import { csharpOps, type CsharpOps } from "../csharp/pack.ts";
 import { addService, type Lifetime, type ServiceOptions } from "./ops.ts";
 
 export * as astLibrary from "web-tree-sitter";
-export { language } from "../csharp/ast.ts";
+export { isValidCsharp, language, withTree } from "../csharp/ast.ts";
 export type { CsharpDocument, FromOptions, UsingOptions } from "../csharp/index.ts";
 export type { Lifetime, ServiceOptions };
 

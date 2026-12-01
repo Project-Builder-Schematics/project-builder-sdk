@@ -29,7 +29,20 @@ export interface CsharpDocument {
 
 const hadBom = new WeakSet<CsharpDocument>();
 
-/** Runs `fn` over a fresh tree of `text`, freeing the tree's WASM memory afterwards. */
+/**
+ * Runs `fn` over the root node of a fresh tree of `text` and returns its result. The tree's
+ * WebAssembly memory is freed when `fn` returns or throws, so `fn` must return plain data: a
+ * node it returns is no longer usable. Throws when tree-sitter returns no tree.
+ *
+ * @example
+ * import * as csharp from "@pbuilder/sdk/csharp";
+ *
+ * export const run = async () => {
+ *   const usings = await csharp.find("Orders.cs").inspect((doc) =>
+ *     csharp.withTree(doc.text, (root) => root.descendantsOfType("using_directive").map((node) => node!.text))
+ *   );
+ * };
+ */
 export function withTree<T>(text: string, fn: (root: Node) => T): T {
   const tree: Tree | null = parser.parse(text);
   if (tree === null) throw new Error("invalid C#");

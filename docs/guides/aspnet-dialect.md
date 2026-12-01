@@ -83,5 +83,6 @@ rejects only when `addService` runs.
 ## The escape hatch: `.modify(fn)`
 
 As in the C# dialect, `.modify(fn)` hands `fn` the live `CsharpDocument`; parse its `text` with
-`astLibrary` (`web-tree-sitter`) and the exported `language`. Use it for registrations the op does
-not write, such as `AddDbContext<ShopDb>(...)` or a factory lambda.
+`astLibrary` (`web-tree-sitter`) and the exported `language`, or query it with the re-exported
+`withTree` and `isValidCsharp`. Use it for registrations the op does not write, such as
+`AddDbContext<ShopDb>(...)` or a factory lambda.

@@ -4,7 +4,7 @@ import type { FromOptions, UsingOptions } from "./ops.ts";
 import { csharpOps, type CsharpOps } from "./pack.ts";
 
 export * as astLibrary from "web-tree-sitter";
-export { language } from "./ast.ts";
+export { isValidCsharp, language, withTree } from "./ast.ts";
 export type { CsharpDocument, FromOptions, UsingOptions };
 
 const csharpDialect = withOps(defineDialect({ extensions: [".cs"], ast: { parse, print }, ops: {} }), csharpOps);
@@ -23,8 +23,9 @@ const csharpDialect = withOps(defineDialect({ extensions: [".cs"], ast: { parse,
  *
  * `typeName` names the one class, record, struct or interface of that name at the top level or
  * in a namespace. `from` names the namespace that declares the type and adds its `using`
- * unless the file already sees it. `.modify(fn)` hands `fn` the live `CsharpDocument`; parse its
- * `text` with `astLibrary` (`web-tree-sitter`) and `language` for anything the ops do not cover.
+ * unless the file already sees it. `.modify(fn)` hands `fn` the live `CsharpDocument`; query its
+ * `text` with `withTree`, or parse it with `astLibrary` (`web-tree-sitter`) and `language`, for
+ * anything the ops do not cover.
  *
  * @example
  * import * as csharp from "@pbuilder/sdk/csharp";

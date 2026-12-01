@@ -6,6 +6,18 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.25.0 (not yet released)
+
+### Querying a C# tree
+
+- **Added**: `withTree(text, fn)` and `isValidCsharp(text)` on `@pbuilder/sdk/csharp`, also
+  re-exported by `@pbuilder/sdk/aspnet` (#311). `withTree` parses `text` with the dialect's
+  parser, runs `fn` over the root node and frees the tree's WebAssembly memory when `fn` returns
+  or throws, so a query inside `inspect` or `modify` no longer needs its own parser and a
+  `delete()` call. `fn` returns plain data, since a node is unusable once the tree is freed.
+  `isValidCsharp` is true when `text` parses with no syntax error. The dialect's own ops already
+  used both.
+
 ## 0.24.0
 
 ### A typed `invoke`
