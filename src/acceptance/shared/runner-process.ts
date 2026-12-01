@@ -27,6 +27,11 @@ export interface RunnerRequest {
   };
 }
 
+/** An answer the stand-in engine sends as an error envelope instead of a result. */
+export class Refusal {
+  constructor(readonly error: { readonly code: number; readonly message: string; readonly data?: unknown }) {}
+}
+
 /** Reads every whole frame off the buffer, returning the rest. */
 function takeFrames(buffer: Buffer, onFrame: (value: unknown) => void): Buffer {
   let rest = buffer;
@@ -40,7 +45,8 @@ function takeFrames(buffer: Buffer, onFrame: (value: unknown) => void): Buffer {
 
 /**
  * Spawns the runner bin with `argv`, in `cwd` when given, and stands in for the engine on the
- * wire: greets it, then answers each request with `answer` until the runner exits.
+ * wire: greets it, then answers each request with `answer` until the runner exits. A `Refusal`
+ * answer goes back as an error envelope.
  */
 export async function serveRunner(
   argv: readonly string[],
@@ -56,7 +62,9 @@ export async function serveRunner(
     pending = takeFrames(Buffer.concat([pending, chunk]), (frame) => {
       const request = frame as RunnerRequest;
       requests.push(request);
-      runner.stdin.write(framed({ type: "response", id: request.id, result: answer(request) }));
+      const reply = answer(request);
+      const body = reply instanceof Refusal ? { error: reply.error } : { result: reply };
+      runner.stdin.write(framed({ type: "response", id: request.id, ...body }));
       runner.stdin.flush();
     });
   }
