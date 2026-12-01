@@ -99,7 +99,7 @@ describe("scaffold source classification", () => {
     mkdirSync(join(dir, "files"));
     writeFileSync(join(dir, "files", "big.txt.template"), "a".repeat(EMIT_BATCH_BUDGET_BYTES + 1));
     expect(await messageOf(dir, () => scaffold({ from: "files", to: "out" }))).toEqual(
-      'invalid input: source "files/big.txt.template" is marked .template but is too large to render inline (over the 4 MiB limit) — render requests never silently fall back to a copy'
+      'invalid input: source "files/big.txt.template" is marked .template but is too large to render inline (over the 64 MiB limit) — render requests never silently fall back to a copy'
     );
   });
 

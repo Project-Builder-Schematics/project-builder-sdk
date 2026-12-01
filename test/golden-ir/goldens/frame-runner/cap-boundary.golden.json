@@ -8,7 +8,7 @@
           "op": "create",
           "create": {
             "pathTemplate": "boundary.txt",
-            "template": "<sha256:983994a9eb3f8b46d72775302a5a55715e46ab56be3133ac723d66a333598239:4194168>",
+            "template": "<sha256:a5dbba84a390403f46bdc3b94570943497aca9ad8da951f9dca65538b738dd66:67108728>",
             "options": {}
           }
         }

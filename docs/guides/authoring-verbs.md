@@ -87,7 +87,7 @@ create("src/index.ts", {
 - `templateFile` is only usable inside a Session started with `packageDir` — there is no
   resolution anchor otherwise (`reason: "invalid-input"`, never a silent cwd fallback).
 - A `templateFile` that is binary (a null byte or invalid UTF-8 anywhere in the file) or
-  larger than the 4 MiB inline-render limit fails loud with `reason: "invalid-input"` — it
+  larger than the 64 MiB inline-render limit fails loud with `reason: "invalid-input"` — it
   never silently falls back to a by-reference copy.
 - A `templateFile` that is missing, is not a regular file, or can't be read surfaces
   `reason: "source-not-found" | "source-not-regular-file" | "source-unreadable"` — the

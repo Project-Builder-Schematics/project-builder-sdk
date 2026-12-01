@@ -1,6 +1,6 @@
 /**
  * batch-cap-contract REQ-01: cap enforced at ContractFake#emit, measured as UTF-8 bytes of
- * the serialized Batch (ADR-0019) against `EMIT_BATCH_BUDGET_BYTES` — the 4 MiB frame cap
+ * the serialized Batch (ADR-0019) against `EMIT_BATCH_BUDGET_BYTES` — the frame cap
  * minus the fixed ir.emit envelope allowance (stdio-engine-client spec V4 REQ-WPS-04.1
  * re-anchor; the fake and `StdioEngineClient` share ONE measurer, FEH-01 parity).
  * Exactly-at-budget passes; strictly over rejects. `Session.flush` performs no size check

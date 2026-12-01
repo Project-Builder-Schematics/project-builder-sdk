@@ -6,6 +6,18 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.25.0 (not yet released)
+
+### A 64 MiB frame cap
+
+- **Changed**: the frame cap `BATCH_CAP_BYTES` is 64 MiB (67108864 bytes), up from 4 MiB, to
+  match the engine's `MaxMessageBytes` (engine#382). A run's pending changes flush in batches of
+  up to 64 MiB less the 82-byte `ir.emit` envelope allowance before `changes-too-large`, and a
+  file `scaffold` or `create({ templateFile })` renders inline can be that large; the message
+  for a larger one now says "over the 64 MiB limit".
+  Migration: an engine without engine#382 still caps a frame at 4 MiB and rejects a larger one,
+  so pair this SDK with an engine that has it.
+
 ## 0.24.0
 
 ### Querying a C# tree

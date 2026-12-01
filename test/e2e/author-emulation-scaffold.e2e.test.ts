@@ -44,6 +44,7 @@ import {
 } from "../fixtures/author-emulation/factory.ts";
 import type { ScaffoldOptions } from "../../src/commons/index.ts";
 import { AuthoringError } from "../../src/bounded-contexts/authoring/domain/valueobjects/authoring-error.ts";
+import { BATCH_CAP_BYTES } from "../../src/shared-kernel/batch-cap.ts";
 
 const CORPUS_DIR = new URL("./author-emulation/corpus/", import.meta.url).pathname;
 const REPORTS_ABS_DIR = join(process.cwd(), REPORTS_DIR);
@@ -196,7 +197,7 @@ describe("S-003 — matrix-row assertions beyond the generic corpus-compare", ()
     expect(capture.emitted.length).toBeGreaterThan(1); // proves chunking actually happened
     for (const batch of capture.emitted) {
       const size = Buffer.byteLength(JSON.stringify(batch), "utf8");
-      expect(size).toBeLessThanOrEqual(4 * 1024 * 1024);
+      expect(size).toBeLessThanOrEqual(BATCH_CAP_BYTES);
     }
 
     expect(capture.rawDirectives).toHaveLength(M09_FILE_COUNT);

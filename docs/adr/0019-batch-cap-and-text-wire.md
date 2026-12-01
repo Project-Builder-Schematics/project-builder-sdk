@@ -46,6 +46,10 @@ materializes; nothing in Stage 1 requires it.
 
 ## Provenance
 
+Amended 2026-12-01 (engine#382): the cap is now 64 MiB (`64 * 1024 * 1024`), equal by value
+to the engine's `MaxMessageBytes`, which the engine raised in the same change. The 4 MiB figures
+below are the original decision.
+
 The 4 MiB value is **SDK-chosen** — a reasonable JSON-RPC-over-stdio frame limit — **not**
 engine-confirmed; confirmation against the real engine's frame limit is pending (engine
 §6 dependency). Until the Stage 6 semver freeze this value is explicitly cheap to change.

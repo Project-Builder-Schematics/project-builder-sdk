@@ -41,7 +41,7 @@ contract amendment. **Deferred** to a follow-up once the wire weight of template
 ## Consequences (Model A)
 
 - No engine contract change; ships on the existing `create` directive.
-- Template bytes cross the wire (text, small; the 4 MiB frame cap + streaming already handle volume).
+- Template bytes cross the wire (text, small; the frame cap + streaming already handle volume).
 - The author keeps the logic (which resources, which data); `scaffold` removes the plumbing.
 
 ## Amendment (2026-07-12, `schematic-local-files`) — Superseded

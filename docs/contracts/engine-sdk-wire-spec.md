@@ -280,9 +280,9 @@ moved in 0.15.0, so a host must not hard-code it.
 ## Frame-Cap Constant (WPS-06)
 
 ```ts
-const BATCH_CAP_BYTES = 4194304; // 4 MiB — the frame-body cap, both legs
+const BATCH_CAP_BYTES = 67108864; // 64 MiB — the frame-body cap, both legs
 const EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES = 82; // fixed ir.emit envelope allowance
-const EMIT_BATCH_BUDGET_BYTES = BATCH_CAP_BYTES - EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES; // 4194222
+const EMIT_BATCH_BUDGET_BYTES = BATCH_CAP_BYTES - EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES; // 67108782
 ```
 
 `BATCH_CAP_BYTES` (SDK, `src/shared-kernel/batch-cap.ts`) MUST equal the engine's `MaxMessageBytes` BY VALUE
@@ -307,7 +307,7 @@ legs:
   transport cannot diverge on the same batch.
 
 `fit-34` (`FEH-06`) fails the SDK's own test suite the moment `src/shared-kernel/batch-cap.ts`'s exported
-values drift from the `4194304` / `82` literals pinned here — a build/test-time failure, never
+values drift from the `67108864` / `82` literals pinned here — a build/test-time failure, never
 a runtime desync against a live engine.
 
 ## Cross-Repo Build Target
@@ -318,5 +318,5 @@ single-initiator model, and a `session.init` handshake, all superseded — see t
 `## Superseded (historical)` section). Conformance is measured by the Go side passing the same
 wire vectors this repo's fake-engine harness already encodes (`test/bounded-contexts/authoring/testing/harness.test.ts` +
 `test/bounded-contexts/authoring/testing/*.e2e.test.ts`) — a spawned-process, real-stdio proof requiring no Go toolchain on
-the SDK side. Engine `MaxMessageBytes` MUST equal SDK `BATCH_CAP_BYTES` (`4194304`, 4 MiB) per
+the SDK side. Engine `MaxMessageBytes` MUST equal SDK `BATCH_CAP_BYTES` (`67108864`, 64 MiB) per
 the Frame-Cap Constant clause above.

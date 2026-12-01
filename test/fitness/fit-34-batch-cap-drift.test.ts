@@ -1,7 +1,7 @@
 /**
  * fit-34 (design § 4.7, BATCH_CAP drift — S-005, stdio-engine-client change, REQ-FEH-06/
  * REQ-WPS-06): the SDK's exported `BATCH_CAP_BYTES` MUST equal the literal pinned in the
- * normative wire-spec doc's Frame-Cap Constant (WPS-06) section (`4194304`) — a change to
+ * normative wire-spec doc's Frame-Cap Constant (WPS-06) section (`67108864`) — a change to
  * either side that breaks the equality fails THIS test at build/test time, never a runtime
  * desync against a live engine (AC-TRACE).
  *
@@ -43,8 +43,8 @@ function extractDocDeclaredAllowance(text: string): number | undefined {
 }
 
 describe("fit-34 — BATCH_CAP drift (REQ-FEH-06/REQ-WPS-06: SDK export vs doc-pinned literal)", () => {
-  it("REQ-WPS-06.1: the SDK's BATCH_CAP_BYTES is exactly 4194304 (4 MiB)", () => {
-    expect(BATCH_CAP_BYTES).toEqual(4194304);
+  it("REQ-WPS-06.1: the SDK's BATCH_CAP_BYTES is exactly 67108864 (64 MiB)", () => {
+    expect(BATCH_CAP_BYTES).toEqual(67108864);
   });
 
   it("REQ-FEH-06.1: the wire-spec doc's Frame-Cap Constant section pins the SAME literal the SDK exports", () => {
@@ -58,7 +58,7 @@ describe("fit-34 — BATCH_CAP drift (REQ-FEH-06/REQ-WPS-06: SDK export vs doc-p
   });
 
   it("[red-proof] a doc-declared cap that drifts from the SDK export is caught, not silently passed", () => {
-    const fixture = "## Frame-Cap Constant (WPS-06)\n\n```ts\nconst BATCH_CAP_BYTES = 4194305;\n```\n";
+    const fixture = "## Frame-Cap Constant (WPS-06)\n\n```ts\nconst BATCH_CAP_BYTES = 67108865;\n```\n";
     expect(extractDocDeclaredCap(fixture)).not.toEqual(BATCH_CAP_BYTES);
   });
 

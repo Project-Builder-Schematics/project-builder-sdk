@@ -216,12 +216,12 @@ export const runM07 = scratchFactoryRunner(
 );
 
 // --- M-09: aggregate-over-cap chunking succeeds completely (batch-cap REQ-04.1) —
-// design.md Rev 3 Ruling R-G: 6 files x ~0.8 MiB deterministic ASCII fill (aggregate
-// ~4.8 MiB > the 4 MiB cap -> exactly 2 chunks); each file's `create.template` exceeds
+// design.md Rev 3 Ruling R-G: 6 files x 0.2 of the cap, deterministic ASCII fill (aggregate
+// 1.2x the cap -> exactly 2 chunks); each file's `create.template` exceeds
 // `CONTENT_EMBED_BUDGET` (4096 bytes), so the corpus record embeds a content-digest
 // placeholder instead of the literal bytes (never a multi-MiB committed blob).
 export const M09_FILE_COUNT = 6;
-export const M09_FILE_SIZE_BYTES = Math.floor(0.8 * 1024 * 1024);
+export const M09_FILE_SIZE_BYTES = Math.floor(BATCH_CAP_BYTES * 0.2);
 
 export const runM09 = scratchFactoryRunner(
   (dir) => {

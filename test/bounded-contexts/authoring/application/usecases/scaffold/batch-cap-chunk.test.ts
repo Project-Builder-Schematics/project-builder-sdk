@@ -55,9 +55,9 @@ describe("REQ-04.1 — aggregate scaffold size exceeding the cap never blocks, a
   it("three files whose COMBINED size exceeds BATCH_CAP_BYTES, but no flushed group does, all commit — none dropped/duplicated/reordered", async () => {
     const dir = scratchDir();
     mkdirSync(join(dir, "files"));
-    // 1.5 MiB each, ASCII (no JSON-escaping surprises): 3 files ≈ 4.5 MiB combined,
-    // comfortably over BATCH_CAP_BYTES (4 MiB); any 2-file group (~3 MiB) still fits.
-    const perFile = Math.floor(1.5 * 1024 * 1024);
+    // ASCII (no JSON-escaping surprises), each 3/8 of the cap: 3 files ≈ 1.125x
+    // BATCH_CAP_BYTES combined, while any 2-file group (0.75x) still fits.
+    const perFile = Math.floor(BATCH_CAP_BYTES * 0.375);
     const names = ["a.ts", "b.ts", "c.ts"];
     for (const [i, name] of names.entries()) {
       writeFileSync(join(dir, "files", name), String(i).repeat(perFile), "utf-8");
@@ -162,14 +162,12 @@ describe("REQ-05.1 — cross-chunk atomicity: a later-chunk failure commits noth
   it("a scaffold spanning ≥2 flushes, where a SECOND-flush directive collides, ends with an empty result.tree", async () => {
     const dir = scratchDir();
     mkdirSync(join(dir, "files"));
-    // Two ~2.2 MiB files: COMBINED (~4.4 MiB) exceeds BATCH_CAP_BYTES (4 MiB), so the
+    // Two files of 0.55x the cap each: COMBINED (1.1x) exceeds BATCH_CAP_BYTES, so the
     // accumulator genuinely flushes BETWEEN them — a.ts's group flushes mid-run BEFORE
-    // b.ts is even buffered. (A prior 1.5+1.5 MiB fixture stayed under the 4 MiB cap
-    // combined, so only ONE flush ever fired — at run end — and this scenario never
-    // actually exercised cross-chunk rollback; a mutant letting each flush commit
-    // independently would have passed unnoticed. 2.2+2.2 MiB forces a real second,
-    // separately-flushed group.)
-    const perFile = Math.floor(2.2 * 1024 * 1024);
+    // b.ts is even buffered. (Two files that fit the cap together flush only ONCE, at run
+    // end, and never exercise cross-chunk rollback; a mutant letting each flush commit
+    // independently would pass unnoticed.)
+    const perFile = Math.floor(BATCH_CAP_BYTES * 0.55);
     writeFileSync(join(dir, "files", "a.ts"), "A".repeat(perFile), "utf-8");
     writeFileSync(join(dir, "files", "b.ts"), "B".repeat(perFile), "utf-8");
     // Third, tiny BINARY file, declared in `binary` — walks last (alphabetical sort), goes by reference,
