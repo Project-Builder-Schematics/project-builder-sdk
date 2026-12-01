@@ -16,9 +16,9 @@ Branch: `feat/read-ceiling` (worktree `project-builder-sdk-worktrees/read-ceilin
 
 ## Tasks
 
-- [x] T1 — S3, S5: raise `BATCH_CAP_BYTES` to 64 MiB, its derivations, fitness pins, goldens and docs. Route: inline (shares files with T2). Risk: item 3 (wire contract the engine mirrors). Commit `0bcda3d`.
-- [x] T2 — S1, S2, S5: `ReadTooLargeError`, the `-32007` mapping, the fake's read limit, the dialect `#chain` exemption from A-10, runner classification, docs. Route: inline. Risk: item 3 (public error type, wire code).
-- [ ] T3 — S4: bind the E-41 @sdk scenarios after the architecture submodule bump. Route: inline. Blocked: step phrases and engine branch.
+- [x] T1 — S3, S5: raise `BATCH_CAP_BYTES` to 64 MiB, its derivations, fitness pins, goldens and docs. Route: inline (shares files with T2). Risk: item 3 (wire contract the engine mirrors). Commit `04c9ad9` (rebased).
+- [x] T2 — S1, S2, S5 (commit `6516926`): `ReadTooLargeError`, the `-32007` mapping, the fake's read limit, the dialect `#chain` exemption from A-10, runner classification, docs. Route: inline. Risk: item 3 (public error type, wire code).
+- [x] T3 — S4: bind the E-41 @sdk scenarios after the architecture submodule bump. Route: inline. Commits `1f26b4c` (pin v0.26.49), `2f9d377` (bindings).
 
 ## Log
 
@@ -29,3 +29,5 @@ Branch: `feat/read-ceiling` (worktree `project-builder-sdk-worktrees/read-ceilin
 - **L5** — T2 design. A `ReadTooLargeError` does not set `sessionFailure`. A value-returning step (`inspect`, `read`) hands it to the author through its own promise. A chainable op keeps it undelivered: the next `await handle` throws it, otherwise `settle()` throws it at run end, so the factory fails and nothing commits. The handle's tail recovers after it, so later ops on that handle run (and hit the same limit again). Uncaught in the runner: exit 2 and the message shown unscrubbed, as `IntentRejectedError` was. A `-32007` reply without valid `data` stays an `IntentRejectedError` (nothing invented). The fake's limit is a shared constant `SOURCE_READ_CAP_BYTES` (8 MiB).
 - **L6** — 2026-12-01, orchestrator-2: "E-41 is in rules tag v0.26.48 (bind from v0.26.49)" with the two @sdk scenarios (caught: outcome names path "big.txt", size "8388609", limit "8388608", "report.txt" has "skipped big.txt"; uncaught: "report.txt" "partial" does not exist). Wire shape confirmed: -32007, data {path, size, limit: 8388608}, message `read of "<path>" exceeds MaxSourceReadBytes (8 MiB): <size> bytes`.
 - **L7** — T2 done. RED observed on the client/fake unit tests, the five S2 harness tests, and the runner exit code (4 before, 2 after). The fake host answers -32007 so the runner test goes through the real wire path. The broad run (3442 tests) showed two follow-ups, both fixed: the runner closure grew by `read-error.ts` (docs/runner-integrity-invariants.md and SECURITY.md counts 32→33, 34→35), and TSD-03.7 can no longer reach the frame cap from a readable file (8 MiB read limit, 64 MiB frame), so the test now grows the file with `.modify()` first. Known local failures: WPS-07 e2e.
+- **L8** — 2026-12-01: 0.24.0 shipped (#313) while this branch was open; rebased onto `7f008d1` and moved both entries to `## 0.25.0 (not yet released)`. The fake host's error `data` type became `Record<string, unknown>` for the -32007 reply.
+- **L9** — T3 done. Rules pinned at v0.26.49. New steps: the byte-sized workspace, the commons read that records its outcome, the two read-ceiling assertions; `the file "{path}" does not exist` now reads a factory run when the scenario ended one. Both E-41 @sdk scenarios pass in `rules:designed` (2 pass, 0 undefined); `rules:implemented` 569 pass; test/acceptance 64 pass.
