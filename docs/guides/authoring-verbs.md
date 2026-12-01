@@ -420,7 +420,9 @@ try {
 
 A dialect handle reads the same way. `read()` and `inspect()` reject with the error. A chainable
 op such as `.modify()` returns no promise of its own, so the next `await` of the handle throws
-it, and a handle that is never awaited fails the factory when the run ends.
+it, and a handle that is never awaited fails the factory when the run ends. Catching the error
+from a later `read()` or `inspect()` on the same handle covers that op too, since it is the same
+file and the same limit: its edit is dropped and the run goes on.
 
 ## Many files at once: `glob(pattern, { ignore })`
 
