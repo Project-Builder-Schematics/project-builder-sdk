@@ -471,7 +471,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
       const fault = { kind: "read_ceiling_exceeded", path: err.path, size: err.size, limit: err.limit };
       io.writeStderr(`pbuilder-runner-fault: ${JSON.stringify(fault)}\n`);
     }
-    note(io,`pbuilder-runner: ${describeFactory({ files: packageFiles, dir: packageDir, name: parsed.name })} failed: ${label}`);
+    note(io, `pbuilder-runner: ${describeFactory({ files: packageFiles, dir: packageDir, name: parsed.name })} failed: ${label}`);
     return classifyExitCode(err);
   }
 }

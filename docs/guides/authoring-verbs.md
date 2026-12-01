@@ -454,7 +454,7 @@ export default async (input: Input): Promise<Result> => {
 
 When the error is not caught, the runner writes one machine-readable line to stderr before its
 failure note, so the engine can tell this failure from any other factory failure without
-parsing the note (see the [wire spec](../contracts/engine-sdk-wire-spec.md#exit-code-taxonomy-exc-01)).
+parsing the note (see the [wire spec](../contracts/engine-sdk-wire-spec.md#naming-the-factory-in-messages)).
 
 ## Many files at once: `glob(pattern, { ignore })`
 
