@@ -466,7 +466,8 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
         : err instanceof Error
           ? scrubAbsolutePaths(err.message, parsed.projectRoot)
           : "run failed";
-    // The engine parses this line, so it is never bounded: a cut would break the JSON.
+    // The engine parses this line, so it is never bounded: a cut would break the JSON. The path
+    // is the engine's own -32007 data, so it goes back unscrubbed.
     if (err instanceof ReadTooLargeError) {
       const fault = { kind: "read_ceiling_exceeded", path: err.path, size: err.size, limit: err.limit };
       io.writeStderr(`pbuilder-runner-fault: ${JSON.stringify(fault)}\n`);

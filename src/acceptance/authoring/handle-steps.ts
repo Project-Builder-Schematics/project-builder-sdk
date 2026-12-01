@@ -18,6 +18,8 @@ type DialectHandle = PromiseLike<unknown> & {
   modify(edit: (ast: SourceFile) => void): DialectHandle;
 };
 
+let readCeilingRuns = 0;
+
 type Outcome = { readonly value: unknown } | { readonly rejection: unknown };
 
 /** E-41: the typed read-ceiling error, naming the path, the size when given, and the limit. */
@@ -178,7 +180,7 @@ export const HANDLE_STEPS: readonly StepDefinition[] = [
       expectReadCeiling(endedRun(world).error, path as string, limit as string, n as string);
       factoryRun(world).failureExpected = true;
       const seed = factoryRun(world).seed;
-      const dir = join(PROJECT_ROOT, "node_modules/.pbuilder-acceptance", `read-ceiling-${process.pid}`);
+      const dir = join(PROJECT_ROOT, "node_modules/.pbuilder-acceptance", `read-ceiling-${process.pid}-${readCeilingRuns++}`);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, "schema.json"), JSON.stringify({ properties: {} }));
       writeFileSync(
@@ -190,8 +192,9 @@ export const HANDLE_STEPS: readonly StepDefinition[] = [
           if (request.method !== "tree.read") return {};
           const content = seed[request.params.path!];
           if (content === undefined) return null;
-          if (content.length <= SOURCE_READ_CAP_BYTES) return { content };
-          const data = { path: request.params.path, size: content.length, limit: SOURCE_READ_CAP_BYTES };
+          const size = Buffer.byteLength(content);
+          if (size <= SOURCE_READ_CAP_BYTES) return { content };
+          const data = { path: request.params.path, size, limit: SOURCE_READ_CAP_BYTES };
           return new Refusal({ code: -32007, message: `read of "${data.path}" exceeds MaxSourceReadBytes (8 MiB): ${data.size} bytes`, data });
         });
         const lines = served.stderr.trimEnd().split("\n");
