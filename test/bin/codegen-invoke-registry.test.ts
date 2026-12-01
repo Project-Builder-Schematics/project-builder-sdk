@@ -161,6 +161,39 @@ it("types each name's Input and Result for a parent that compiles against the SD
   expect(out).toEqual(["parent.ts:2 TS2322", "parent.ts:3 TS2322"]);
 }, 60_000);
 
+it("types invoke for a registered name and leaves any other name untyped", () => {
+  const f = fixture();
+  schematic(f.project, "widget", { properties: { port: { type: "number", label: "Port", required: false } } });
+  expect(run(f.project).code).toBe(0);
+  const parent = [
+    'import { invoke } from "@pbuilder/sdk/commons";',
+    "export async function parent(dynamic: string) {",
+    '  const token: string = await invoke("auth:login", { provider: "github" });',
+    '  const none: undefined = await invoke("local:widget", { port: 80 });',
+    '  await invoke("local:widget");',
+    '  const other: unknown = await invoke("other:thing", { anything: [1] });',
+    "  const fromVariable: unknown = await invoke(dynamic, { anything: true });",
+    "  return [token, none, other, fromVariable];",
+    "}",
+    "",
+  ].join("\n");
+  expect(typecheck(f.project, parent)).toEqual({ status: 0, out: [] });
+  const wrong = [
+    'import { invoke } from "@pbuilder/sdk/commons";',
+    "export async function parent() {",
+    '  await invoke("local:widget", { port: "80" });',
+    '  await invoke("local:widget", { unknown: 1 });',
+    '  await invoke("auth:login");',
+    '  const token: number = await invoke("auth:login", { provider: "github" });',
+    "  return token;",
+    "}",
+    "",
+  ].join("\n");
+  const { status, out } = typecheck(f.project, wrong);
+  expect(status).not.toBe(0);
+  expect(out).toEqual(["parent.ts:3 TS2769", "parent.ts:4 TS2769", "parent.ts:5 TS2345", "parent.ts:6 TS2322"]);
+}, 60_000);
+
 it("refuses a directory at the registry path and leaves it in place", () => {
   const f = fixture();
   fs.mkdirSync(f.registry);

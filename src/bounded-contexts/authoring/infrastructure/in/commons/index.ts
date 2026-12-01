@@ -26,6 +26,7 @@ export type { ContentState } from "../../../domain/services/classify-content.ts"
 
 // The verbs that need no adapting are the use case's own functions.
 export { find, glob, invoke, replaceContent, remove, rename, move, copy, pendingDirectives } from "../../../application/usecases/authoring-verbs/index.ts";
+export type { InvokeRegistry } from "../../../application/usecases/authoring-verbs/index.ts";
 
 // A-9: what a parent catches when invoke returns no Result.
 export { ChildFailedError, UndeclaredCollectionError, InvokeUnavailableError, FrameDepthExceededError, UnknownSchematicError } from "../../../domain/valueobjects/invoke-error.ts";

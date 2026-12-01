@@ -366,7 +366,9 @@ a transaction: successful files remain changed if another entry fails.
 Project mode also writes `invoke.generated.ts` next to `project-builder.json`. It adds every
 registered schematic to the `InvokeRegistry` interface of `@pbuilder/sdk/commons`, under the
 name an `invoke` uses, `"<collection>:<schematic>"`, with its `input` and `result` types. A
-schematic that declares no Result has `result: undefined`. A schematic registered under two
+schematic that declares no Result has `result: undefined`. `invoke` reads the registry: for a
+listed name, wrong inputs or a wrong use of the Result fail to compile, and any other name stays
+untyped. A schematic registered under two
 names gets both keys. The file is rewritten only when every entry succeeds, so a failed run
 keeps the previous registry, and it gets the same output-link and containment refusals as
 `schema.generated.ts`. Collections from other libraries are not typed yet. A collection or
