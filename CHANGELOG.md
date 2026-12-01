@@ -6,6 +6,17 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.23.1
+
+### Parsing a file in the TypeScript and React dialects
+
+- **Fixed**: the `typescript` and `react` dialects check a file's syntax in a separate Project
+  with `noLib` and `skipLoadingLibFiles`, so a parse no longer loads the TypeScript standard
+  library declarations (#308). Measured locally, `parse()` went from 37 ms to 0.5 ms per file in
+  `typescript` and from 36 ms to 0.3 ms in `react`. The check reports the same diagnostics as
+  before, including type syntax in a `.jsx` file, and the Project an author reads through
+  `inspect` is unchanged. The API does not change.
+
 ## 0.23.0
 
 ### An invoked schematic the collection does not have
