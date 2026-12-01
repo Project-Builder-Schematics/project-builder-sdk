@@ -447,7 +447,7 @@ A dialect is assembled from three kit verbs:
   fail-closed check: an op name declared by two or more of the passed packs (or colliding with
   the base dialect's own ops) throws immediately, naming the colliding op — composition never
   silently resolves to whichever pack happened to be spread last. An op name that shadows the
-  base handle's own vocabulary (`then`, `read`, `raw`, `modify`, `inspect`, `replaceContent`,
+  base handle's own vocabulary (`then`, `path`, `read`, `raw`, `modify`, `inspect`, `replaceContent`,
   `rename`, `move`, `copy`, `remove`) throws the same way — an op-pack op named `then` in particular would
   break the handle's `PromiseLike` join. `defineDialect` runs the same verb check on the base
   dialect's own `ops`, so it throws when the dialect is built, before any `withOps` or factory.

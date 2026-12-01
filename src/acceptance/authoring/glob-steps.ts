@@ -12,8 +12,8 @@ import { dialectNamed } from "./dialect-ops.ts";
 const GLOBBED = "the handles of the glob";
 
 /**
- * A handle shows no path, so the action reads every handle the glob returned, in order: the reads
- * the engine served then name the paths, and a read the scenario made before would show up too.
+ * The action reads every handle the glob returned, in order, so the reads the engine served name
+ * the paths it opened, and a read the scenario made before would show up too.
  */
 function globs(world: World, glob: () => Promise<unknown[]>): void {
   factoryRun(world).actions.push(async (handles) => {
@@ -61,6 +61,12 @@ function expectedType(dialect: string, type: string): string {
   throw new Error(`no handle type "${type}"`);
 }
 
+async function handleCarriesPath(world: World, handle: string, path: string): Promise<void> {
+  const run = await ranRun(world);
+  expectSuccess(world);
+  expect((run.handles.get(handle) as { path?: unknown }).path).toBe(path);
+}
+
 export const GLOB_STEPS: readonly StepDefinition[] = [
   {
     phrase: 'the author globs "{pattern}" through commons',
@@ -83,6 +89,21 @@ export const GLOB_STEPS: readonly StepDefinition[] = [
       expect(read).toEqual(expected);
       expect(found.length).toBe(expected.length);
     },
+  },
+  {
+    phrase: 'the handles the glob returned carry the paths "{paths}", in that order',
+    run: async (world, [paths]) => {
+      const { found } = await globbed(world);
+      expect(found.map((handle) => (handle as { path?: unknown }).path)).toEqual((paths as string).split(",").map((path) => path.trim()));
+    },
+  },
+  {
+    phrase: 'the Dialect handle "{handle}" carries the path "{path}"',
+    run: (world, [handle, path]) => handleCarriesPath(world, handle as string, path as string),
+  },
+  {
+    phrase: 'the commons handle "{handle}" carries the path "{path}"',
+    run: (world, [handle, path]) => handleCarriesPath(world, handle as string, path as string),
   },
   {
     phrase: "the glob returned an empty array",

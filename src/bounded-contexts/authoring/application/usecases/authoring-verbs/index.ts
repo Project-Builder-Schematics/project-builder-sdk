@@ -14,6 +14,7 @@ import { receivedFindings } from "../../../domain/services/evaluation.ts";
 // Pure factory for WritableHandle. Returned by every write verb.
 function buildWritableHandle(path: string): WritableHandle {
   return {
+    path,
     read(): Promise<string | undefined> {
       const { session } = currentContext();
       return session.read(path);
@@ -45,6 +46,7 @@ function buildWritableHandle(path: string): WritableHandle {
 // FoundHandle factory. Returned exclusively by find(). Has remove().
 function buildFoundHandle(path: string): FoundHandle {
   return {
+    path,
     read(): Promise<string | undefined> {
       const { session } = currentContext();
       return session.read(path);

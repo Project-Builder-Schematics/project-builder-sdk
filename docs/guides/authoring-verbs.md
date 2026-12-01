@@ -445,6 +445,11 @@ character is literal: there is no negation and no character class, so `ignore` i
 to leave files out. A pattern with an alternative that leaves the workspace, such as `../**` or
 an absolute path, is rejected.
 
+Every handle carries the workspace-relative path its ops act on as `path`: the path `find` was
+given, the one `glob` listed, or the result path of the write verb that returned it. It is not
+normalized, so `find("./a.ts").path` is `"./a.ts"`. Inside a dialect's `inspect`, the AST keeps
+the dialect's own parse name, so read `path` from the handle.
+
 `glob` sees the run, as `find(...).read()` does: a file created earlier in the run is listed and
 a file removed earlier is not. Only files are listed; symbolic links never are.
 

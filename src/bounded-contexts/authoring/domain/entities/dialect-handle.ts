@@ -153,6 +153,10 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
     this.#name = name;
   }
 
+  get path(): string {
+    return this.#path;
+  }
+
   // A-16: a handle opened inside a run fails the run at its end even when no step follows.
   // Outside a run there is no declared set yet, so the first step checks instead.
   checkDeclaredInRun(): void {
@@ -605,5 +609,8 @@ export function createDialectHandle<Ast, Ops extends OpPack<Ast>>(
   );
 
   const handle = Object.assign({}, base, opMethods) as unknown as Handle<"found", Ast, Ops>;
+  // A getter, not a copied value: a relocation returns this same handle, so `path` must report
+  // whatever path the controller's next op acts on.
+  Object.defineProperty(handle, "path", { get: () => controller.path, enumerable: true });
   return handle;
 }

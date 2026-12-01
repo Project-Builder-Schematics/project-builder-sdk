@@ -274,14 +274,19 @@ import { glob } from "@pbuilder/sdk/commons";
 
 export default async (input: Input): Promise<Result> => {
   const routes = await glob("src/**/route.ts");
+  const empty = [];
+  for (const route of routes) if ((await route.read()) === "") empty.push(route.path);
   return {
-    items: routes.length > 0 ? [] : [{ rule: "route-missing", message: "no route file", severity: "error" }],
+    items: [
+      ...(routes.length > 0 ? [] : [{ rule: "route-missing", message: "no route file", severity: "error" as const }]),
+      ...empty.map((path) => ({ rule: "route-empty", message: "empty route file", severity: "warning" as const, path })),
+    ],
   };
 };
 ```
 
 A finding has `rule`, `message` and `severity` (`error` or `warning`), and may have a
-workspace-relative `path`, a 1-based `range` (`{ start: { line, column }, end? }`) and a `fix`
+workspace-relative `path`, which a handle carries as its own `path`, a 1-based `range` (`{ start: { line, column }, end? }`) and a `fix`
 (`{ schematic: "collection:schematic", inputs? }`). The SDK checks the returned value against
 that shape as it checks any Result, then sets each finding's `source` to the schematic's
 qualified name. A finding that sets `source` itself fails the run with `invalid-result` (A-121).

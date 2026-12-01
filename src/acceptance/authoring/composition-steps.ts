@@ -1,3 +1,4 @@
+import { expect } from "bun:test";
 import { byExtension, defineDialect, withOps, type Dialect, type OpPack } from "../../bounded-contexts/authoring/domain/services/define-dialect.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { AUTHOR_DIALECTS } from "../shared/factory-run.ts";
@@ -102,6 +103,13 @@ export const COMPOSITION_STEPS: readonly StepDefinition[] = [
         () => byExtension(Object.fromEntries(pairs.map(([extension, dialect]) => [extension, dialects(world).get(dialect) as Dialect]))),
         `byExtension({ ${pairs.map(([extension, dialect]) => `${JSON.stringify(extension)}: ${identifier(dialect)}`).join(", ")} })`
       );
+    },
+  },
+  {
+    phrase: 'the composition fails naming the op "{op}" as a handle verb',
+    run: (world, [op]) => {
+      expect(composition(world).failure).toBeInstanceOf(Error);
+      expect((composition(world).failure as Error).message).toContain(`op "${op as string}" collides with a reserved handle verb`);
     },
   },
 ];
