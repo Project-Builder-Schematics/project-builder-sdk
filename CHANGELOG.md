@@ -18,6 +18,18 @@ for them, not a summary claiming no migration is needed.
   Migration: an engine without engine#382 still caps a frame at 4 MiB and rejects a larger one,
   so pair this SDK with an engine that has it.
 
+### A read over the read limit
+
+- **Added**: `ReadTooLargeError` (`path`, `size`, `limit`) on commons. A read of a file larger
+  than the engine's 8 MiB read limit (8388608 bytes) rejects with it, mapped from the engine's
+  `-32007` on `tree.read` (engine#382). Before, the read failed the whole run with a plain host
+  refusal. It applies to `find(path).read()` and to a dialect handle's `read`, `inspect` and
+  `modify`. Catching it leaves the Session usable: the factory goes on and its other writes
+  commit. Uncaught, the factory fails naming the path and the limit, the runner exits 2 as it
+  did for the refusal, and nothing is written. On a dialect handle, a chainable op that meets the
+  limit throws on the next `await` of the handle, or at the end of the run when the handle is
+  never awaited. `runFactoryForTest` enforces the same limit on its reads.
+
 ## 0.24.0
 
 ### Querying a C# tree

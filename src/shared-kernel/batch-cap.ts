@@ -37,3 +37,7 @@ export const EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES =
 // The author-visible outbound batch budget: the largest serialized Batch that is
 // GUARANTEED to fit an ir.emit frame body within BATCH_CAP_BYTES for any request id.
 export const EMIT_BATCH_BUDGET_BYTES = BATCH_CAP_BYTES - EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES;
+
+// The engine's MaxSourceReadBytes (engine#382): the largest file one tree.read serves. A larger
+// file answers -32007; the ContractFake enforces the same limit on its reads.
+export const SOURCE_READ_CAP_BYTES = 8 * 1024 * 1024;

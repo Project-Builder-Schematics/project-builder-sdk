@@ -328,7 +328,7 @@ describe("TypeScript dialect — REQ-TSD-03 edge scenarios (S-003)", () => {
   // arithmetic (Stage-1 lesson, mirrors test/bounded-contexts/authoring/testing/batch-cap-fixtures.ts's `"`-padding
   // technique), no search/iteration — proves the cap check trips on the SERIALIZED side,
   // never on raw content size, and that the run rejects cleanly (never silently truncates).
-  it("REQ-TSD-03.7: 4 MiB boundary — accepted under the cap, or rejected AT the cap, never silently truncated", async () => {
+  it("REQ-TSD-03.7: frame-cap boundary — accepted under the cap, or rejected AT the cap, never silently truncated", async () => {
     const CAP_PATH = "cap-boundary.ts";
 
     function printedAfterAddImport(commentBody: string): string {
@@ -354,7 +354,6 @@ describe("TypeScript dialect — REQ-TSD-03 edge scenarios (S-003)", () => {
     const quoteCount = Math.floor(deficit / 2);
     const remainder = deficit - quoteCount * 2;
     const commentBody = '"'.repeat(quoteCount) + "a".repeat(remainder);
-    const seed = `/*${commentBody}*/\nconst x = 1;\n`;
 
     const printed = printedAfterAddImport(commentBody);
     const raw = Buffer.byteLength(printed, "utf8");
@@ -365,9 +364,16 @@ describe("TypeScript dialect — REQ-TSD-03 edge scenarios (S-003)", () => {
     expect(raw).toBeLessThan(BATCH_CAP_BYTES);
     expect(serialized).toBeGreaterThan(BATCH_CAP_BYTES);
 
-    const { client } = makeSpyClient({ [CAP_PATH]: seed });
+    // A file the engine serves is at most SOURCE_READ_CAP_BYTES, which no op can grow past the
+    // frame cap, so the factory grows the file itself before the op.
+    const { client } = makeSpyClient({ [CAP_PATH]: "const x = 1;\n" });
     const run = defineFactory<void>(async () => {
-      await ts.find(CAP_PATH).addImport("readFileSync", "node:fs");
+      await ts
+        .find(CAP_PATH)
+        .modify((sourceFile) => {
+          sourceFile.insertText(0, `/*${commentBody}*/\n`);
+        })
+        .addImport("readFileSync", "node:fs");
     });
 
     let caught: unknown;

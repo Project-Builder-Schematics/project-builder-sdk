@@ -6,6 +6,7 @@ import { describe, it, expect } from "bun:test";
 import { classifyExitCode } from "../../../../../src/bounded-contexts/runner-hosting/infrastructure/in/exit-codes.ts";
 import { AuthoringError } from "../../../../../src/bounded-contexts/authoring/domain/valueobjects/authoring-error.ts";
 import { TransportFault, IntentRejectedError } from "../../../../../src/acl/irwire/stdio-engine-client.ts";
+import { ReadTooLargeError } from "../../../../../src/commons/index.ts";
 import { BridgeVersionMismatchError } from "../../../../../src/bounded-contexts/runner-hosting/infrastructure/in/bootstrap-bridge.ts";
 
 describe("REQ-EXC-01 — exit code taxonomy", () => {
@@ -65,5 +66,11 @@ describe("REQ-EXC-02 — double-fault never overrides the original error's class
     e1.cause = e2;
 
     expect(classifyExitCode(e1)).toEqual(3);
+  });
+});
+
+describe("engine#382 — a read over the read limit", () => {
+  it("a ReadTooLargeError classifies as 2, the host refusing a read", () => {
+    expect(classifyExitCode(new ReadTooLargeError("big.txt", 8388609, 8388608))).toEqual(2);
   });
 });

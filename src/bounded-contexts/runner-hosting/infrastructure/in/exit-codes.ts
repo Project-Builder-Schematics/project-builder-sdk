@@ -11,6 +11,7 @@
 
 import { authoringOrigin } from "../../../authoring/application/usecases/run-factory/driving.ts";
 import { TransportFault, IntentRejectedError } from "../../../../acl/irwire/stdio-engine-client.ts";
+import { ReadTooLargeError } from "../../../authoring/domain/valueobjects/read-error.ts";
 
 export type ExitCode = 0 | 1 | 2 | 3 | 4;
 
@@ -24,7 +25,8 @@ export function classifyExitCode(err: unknown): 1 | 2 | 3 | 4 {
   if (origin !== undefined) {
     return origin === "authoring-rejected" ? 1 : 2;
   }
-  if (err instanceof IntentRejectedError) {
+  // engine#382: a read over the limit is the host refusing a read, as it was before it had a type.
+  if (err instanceof IntentRejectedError || err instanceof ReadTooLargeError) {
     return 2;
   }
   if (err instanceof TransportFault) {

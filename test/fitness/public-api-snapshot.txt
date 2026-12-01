@@ -86,6 +86,19 @@
   .path: string
   .kind?: "rendered" | "copied" | undefined
 . pendingDirectives function: () => PendingDirective[]
+. ReadTooLargeError class: typeof ReadTooLargeError
+  new (path: string, size: number, limit: number): ReadTooLargeError
+  .prototype: ReadTooLargeError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (path: string, size: number, limit: number): ReadTooLargeError
+ static  .prototype: ReadTooLargeError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 . remove function: (path: string) => void
 . rename function: (path: string, newName: string, opts?: { force?: boolean; }) => WritableHandle
 . replaceContent function: (path: string, content: string) => WritableHandle
@@ -219,6 +232,19 @@
   .path: string
   .kind?: "rendered" | "copied" | undefined
 ./commons pendingDirectives function: () => PendingDirective[]
+./commons ReadTooLargeError class: typeof ReadTooLargeError
+  new (path: string, size: number, limit: number): ReadTooLargeError
+  .prototype: ReadTooLargeError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (path: string, size: number, limit: number): ReadTooLargeError
+ static  .prototype: ReadTooLargeError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 ./commons remove function: (path: string) => void
 ./commons rename function: (path: string, newName: string, opts?: { force?: boolean; }) => WritableHandle
 ./commons replaceContent function: (path: string, content: string) => WritableHandle
@@ -1072,6 +1098,14 @@ reachable ReactOps@index type: { addImport: (ast: SourceFile, name: string, from
   .renameJsxElement: (ast: SourceFile, target: JsxTarget, tag: string) => void
 reachable ReadOps@base-handle interface: ReadOps
   .read: () => Promise<string | undefined>
+reachable ReadTooLargeError@read-error class: ReadTooLargeError
+  .path: string
+  .size: number
+  .limit: number
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
 reachable Role@findings type: "generator" | "setup" | "teardown" | "evaluation"
 reachable RouteHandle@define-dialect type: { [Key in K]: HandleOf<M[Key]> & { readonly extension: Key; }; }[K]
   .read: () => Promise<string | undefined>

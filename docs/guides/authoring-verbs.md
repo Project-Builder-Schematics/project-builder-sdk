@@ -398,6 +398,30 @@ switch (classifyContent(content)) {
 }
 ```
 
+### A file over the read limit
+
+A read serves at most 8 MiB (8388608 bytes). Reading a larger file rejects with
+`ReadTooLargeError`, from `@pbuilder/sdk/commons`, which carries the file's `path`, its `size`
+and the `limit`, all in bytes. Catching it leaves the run usable, so an evaluation can skip
+the file or report it and go on; the run's other writes still commit. Uncaught, the factory
+fails with a message that names the path and the limit, and nothing is written.
+
+```ts
+import { find, ReadTooLargeError } from "@pbuilder/sdk/commons";
+
+let content: string | undefined;
+try {
+  content = await find("dist/bundle.js").read();
+} catch (error) {
+  if (!(error instanceof ReadTooLargeError)) throw error;
+  skipped.push(`${error.path} (${error.size} bytes)`);
+}
+```
+
+A dialect handle reads the same way. `read()` and `inspect()` reject with the error. A chainable
+op such as `.modify()` returns no promise of its own, so the next `await` of the handle throws
+it, and a handle that is never awaited fails the factory when the run ends.
+
 ## Many files at once: `glob(pattern, { ignore })`
 
 `find` opens one literal path. `glob` opens every file a pattern matches and resolves to their

@@ -4,6 +4,7 @@
 // (spawn-dependent legs are S-002.6's e2e matrix).
 
 import { describe, it, expect, afterEach } from "bun:test";
+import { SOURCE_READ_CAP_BYTES } from "../../../../../src/shared-kernel/batch-cap.ts";
 import { mkdtempSync, writeFileSync, truncateSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
@@ -20,6 +21,7 @@ const DEEP_NESTING_JSON = new URL("../../../../fixtures/red/schema/deep-nesting/
 const IMPORT_CRASH_POINTER = `file://${new URL("../../../../fixtures/frame-runner/import-crash/", import.meta.url).pathname}factory.ts`;
 const SYNTAX_ERROR_POINTER = `file://${new URL("../../../../fixtures/red/frame-runner-syntax-error/", import.meta.url).pathname}factory.ts`;
 const PLAIN_ERROR_POINTER = `file://${new URL("../../../../fixtures/frame-runner/plain-error/", import.meta.url).pathname}factory.ts`;
+const READ_CEILING_POINTER = `file://${new URL("../../../../fixtures/frame-runner/read-ceiling/", import.meta.url).pathname}factory.ts`;
 const THROW_NON_ERROR_POINTER = `file://${new URL("../../../../fixtures/frame-runner/throw-non-error/", import.meta.url).pathname}factory.ts`;
 const CURATED_AUTHORING_POINTER = `file://${new URL("../../../../fixtures/frame-runner/curated-authoring/", import.meta.url).pathname}factory.ts`;
 const CURATED_TRANSPORT_POINTER = `file://${new URL("../../../../fixtures/frame-runner/curated-transport/", import.meta.url).pathname}factory.ts`;
@@ -390,6 +392,17 @@ describe("REQ-RUN-09 — terminal catch routes every thrown-value shape to its c
 
     expect(host.stderrText()).toEqual(`${failed("curated-intent")}curated-intent fixture: known IntentRejectedError message\n`);
     expect(exitCode).toEqual(2);
+  });
+
+  it("engine#382: an uncaught read over the read limit exits 2, naming the path and the limit, and commits nothing", async () => {
+    const host = makeInProcessHost({ seed: { "big.txt": "a".repeat(SOURCE_READ_CAP_BYTES + 1) } });
+    host.sendReady();
+
+    const exitCode = await runRunner(["--factory", READ_CEILING_POINTER, "--input", "{}"], host.io);
+
+    expect(host.stderrText()).toEqual(`${failed("read-ceiling")}the file "big.txt" is 8388609 bytes, over the read limit of 8388608 bytes\n`);
+    expect(exitCode).toEqual(2);
+    expect(host.fake.committedTree().has("report.txt")).toBe(false);
   });
 
   it("Scenario REQ-RUN-09.4: cap discipline applies to the whole composed note for an uncurated Error", async () => {

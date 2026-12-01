@@ -13,6 +13,7 @@ export const NOT_VERBS: Readonly<Record<string, string>> = {
   FrameDepthExceededError: "an error class invoke rejects with",
   UndeclaredCollectionError: "an error class invoke rejects with",
   UnknownSchematicError: "an error class invoke rejects with",
+  ReadTooLargeError: "an error class a read over the read limit rejects with",
   classifyContent: "a pure content classifier",
   glob: "a listing that opens handles and emits no directive",
   invoke: "runs a child schematic, which emits its own directives",

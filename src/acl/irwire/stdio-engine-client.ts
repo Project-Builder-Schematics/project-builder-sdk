@@ -26,6 +26,7 @@ import {
   UndeclaredCollectionError,
   UnknownSchematicError,
 } from "../../bounded-contexts/authoring/domain/valueobjects/invoke-error.ts";
+import { ReadTooLargeError } from "../../bounded-contexts/authoring/domain/valueobjects/read-error.ts";
 import { type ReverseMethod, type ResponseFrame, type WireError } from "../../shared-kernel/wire-protocol.ts";
 import { encodeFrameBody, withPreserializedBody } from "../../shared-kernel/framing.ts";
 import { boundMessage } from "../../platform/error-text.ts";
@@ -104,6 +105,16 @@ function invokeError(error: WireError, name: string): Error {
     default:
       return new IntentRejectedError(error.message);
   }
+}
+
+// engine#382: -32007 is a file over MaxSourceReadBytes. Without its data the reply stays a plain
+// refusal, since the error's fields would have to be invented.
+function readError(error: WireError): Error {
+  const data = (error.data ?? {}) as Record<string, unknown>;
+  if (error.code === -32007 && typeof data.path === "string" && Number.isInteger(data.size) && Number.isInteger(data.limit)) {
+    return new ReadTooLargeError(data.path, data.size as number, data.limit as number);
+  }
+  return new IntentRejectedError(error.message);
 }
 
 export interface FrameChannel {
@@ -305,7 +316,7 @@ export class StdioEngineClient implements EngineClient {
   async read(path: string): Promise<string | undefined> {
     const response = await this.#call("tree.read", { path });
     if (response.error !== undefined) {
-      throw new IntentRejectedError(response.error.message);
+      throw readError(response.error);
     }
     const result = response.result;
     if (result === null || result === undefined) return undefined;

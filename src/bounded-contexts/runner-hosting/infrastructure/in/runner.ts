@@ -31,6 +31,7 @@ import { boundMessage, composeWithToken, scrubAbsolutePaths, toProjectRelativePa
 import { parseFactoryPointer, validateFactoryUrl, resolveFactoryExport } from "./factory-pointer.ts";
 import { probeDeclaredDialects, probeSingleInstance, type DeclaredDialect } from "./single-instance-probe.ts";
 import { classifyExitCode } from "./exit-codes.ts";
+import { ReadTooLargeError } from "../../../authoring/domain/valueobjects/read-error.ts";
 import { nodePackageFilesUnder } from "../../../authoring/infrastructure/out/fs/package-files.ts";
 
 export interface RunnerIo {
@@ -457,7 +458,10 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
     // of being swallowed into a generic "run failed".
     const label =
       err instanceof Error &&
-      (authoringOrigin(err) !== undefined || err instanceof TransportFault || err instanceof IntentRejectedError)
+      (authoringOrigin(err) !== undefined ||
+        err instanceof TransportFault ||
+        err instanceof IntentRejectedError ||
+        err instanceof ReadTooLargeError)
         ? err.message
         : err instanceof Error
           ? scrubAbsolutePaths(err.message, parsed.projectRoot)
