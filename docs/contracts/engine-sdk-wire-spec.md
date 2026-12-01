@@ -228,6 +228,20 @@ it by a `../` chain or an absolute path:
 
 `<folder>` is relative to the project root. The whole note is bounded as every runner note is.
 
+When the error that fails the factory is a `ReadTooLargeError` the factory did not catch, the
+runner writes one more line just before that note:
+
+```
+pbuilder-runner-fault: {"kind":"read_ceiling_exceeded","path":"<path>","size":<size>,"limit":<limit>}
+```
+
+The JSON is one line, with its keys in that order. `path`, `size` and `limit` are the `-32007`
+`data` as the engine sent it. The line is not bounded, since a cut would break the JSON; the
+engine bounds what it parses. A `ReadTooLargeError` the factory caught writes no line, and no
+other failure writes one. `kind` names the fault, so later faults can use the same line; the
+engine treats an unknown `kind`, or a line that does not parse, as no fault and reads the note.
+The note and the exit code (2) are unchanged.
+
 ## Exit-Code Taxonomy (EXC-01)
 
 | Code | Meaning |

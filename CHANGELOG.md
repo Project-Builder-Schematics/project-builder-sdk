@@ -6,6 +6,17 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.26.0 (not yet released)
+
+### A fault line for an uncaught read over the read limit
+
+- **Added**: when a factory fails because it did not catch a `ReadTooLargeError`, the runner
+  writes `pbuilder-runner-fault: {"kind":"read_ceiling_exceeded","path":…,"size":…,"limit":…}`
+  to stderr just before its failure note (cli#281). The engine reads the line to report this
+  failure under its own error, without parsing the note. The note text and the exit code (2)
+  do not change, and a caught `ReadTooLargeError` writes nothing. The authoring guide shows an
+  evaluation that catches the error and reports the file as a finding.
+
 ## 0.25.0
 
 This release does not change the wire. Run it with CLI v0.24.0 or later, the same as 0.24.0.
