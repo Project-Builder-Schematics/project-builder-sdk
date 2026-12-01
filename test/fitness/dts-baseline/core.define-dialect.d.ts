@@ -135,7 +135,7 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
  * import it instead of hand-typing a second literal) — NOT a supported public API member, not
  * semver-covered beyond the FIT-04 baseline pin it already sits inside (ORCHESTRATOR RULING R2).
  */
-export declare const RESERVED_HANDLE_NAMES: readonly ["then", "read", "raw", "modify", "inspect", "replaceContent", "rename", "move", "copy", "remove"];
+export declare const RESERVED_HANDLE_NAMES: readonly ["then", "path", "read", "raw", "modify", "inspect", "replaceContent", "rename", "move", "copy", "remove"];
 /**
  * Composes additional op-packs onto a base dialect. The resulting handle type is the
  * INTERSECTION of the base's ops and every attached pack's ops (ADR-0010) — an op from an

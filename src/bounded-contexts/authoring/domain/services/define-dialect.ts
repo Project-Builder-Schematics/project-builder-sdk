@@ -245,6 +245,7 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
  */
 export const RESERVED_HANDLE_NAMES = [
   "then",
+  "path",
   "read",
   "raw",
   "modify",

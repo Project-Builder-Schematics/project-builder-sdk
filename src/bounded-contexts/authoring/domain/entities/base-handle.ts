@@ -3,6 +3,11 @@
 // Both FoundHandle and WritableHandle compose from these via handle-state.ts.
 
 export interface ReadOps {
+  /**
+   * The workspace-relative path this handle addresses: as `find` was given it, as `glob` listed
+   * it, or the result path of the write verb that returned the handle.
+   */
+  readonly path: string;
   read(): Promise<string | undefined>;
 }
 

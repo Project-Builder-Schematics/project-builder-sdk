@@ -35,7 +35,7 @@ export const observed: unknown[] = [];
 function track<T>(value: T): T {
   if (typeof value !== "object" || value === null || !("read" in value)) return value;
   const kind: HandleKind = "remove" in value ? "found" : "writable";
-  for (const key of Object.keys(value)) handleMethods[kind].add(key);
+  for (const [key, member] of Object.entries(value)) if (typeof member === "function") handleMethods[kind].add(key);
   return new Proxy(value, {
     get(target, key) {
       const member = Reflect.get(target, key) as unknown;

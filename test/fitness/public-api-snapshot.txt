@@ -44,6 +44,7 @@
 . find function: (path: string) => FoundHandle
 . FoundHandle interface: FoundHandle
   .remove: () => void
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
@@ -139,6 +140,7 @@
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
 . WritableHandle interface: WritableHandle
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
@@ -190,6 +192,7 @@
 ./commons find function: (path: string) => FoundHandle
 ./commons FoundHandle interface: FoundHandle
   .remove: () => void
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
@@ -285,6 +288,7 @@
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
 ./commons WritableHandle interface: WritableHandle
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
@@ -349,6 +353,7 @@
   .find: <P extends string>(path: P) => RoutedHandle<M, P>
   .glob: <P extends string>(pattern: P, options?: GlobOptions) => Promise<GlobbedHandle<M, P>[]>
 ./dialect Handle type: ReadOps & DialectWriteOps<Ast, Ops> & { modify(fn: (ast: Ast) => void): Edited<Ast, Ops>; inspect<R>(fn: (ast: Ast) => R): Promise<Awaited<R>>; } & OpMethods<Ast, Ops> & (State extends "found" ? { remove(): void; } : {}) & PromiseLike<void>
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<Ast, Ops>
   .rename: (newName: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
@@ -704,6 +709,7 @@ reachable Directive@wire type: { op: "create"; create: { pathTemplate: string; t
 reachable DocumentOption@paths interface: DocumentOption
   .document?: number | undefined
 reachable Edited@define-dialect type: ReadOps & DialectWriteOps<Ast, Ops> & { modify(fn: (ast: Ast) => void): Edited<Ast, Ops>; inspect<R>(fn: (ast: Ast) => R): Promise<Awaited<R>>; } & OpMethods<Ast, Ops> & PromiseLike<void>
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<Ast, Ops>
   .rename: (newName: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
@@ -718,6 +724,7 @@ reachable ExtensionRouter@define-dialect interface: ExtensionRouter<M>
   .glob: <P extends string>(pattern: P, options?: GlobOptions) => Promise<GlobbedHandle<M, P>[]>
 reachable FoundHandle@handle-state interface: FoundHandle
   .remove: () => void
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
@@ -736,6 +743,7 @@ reachable GlobOptions@define-dialect interface: GlobOptions
 reachable GlobbedHandle@define-dialect type: [LongestKey<MatchingKey<M, P>>] extends [never] ? RouteHandle<M, keyof M & string> : RoutedHandle<M, P>
   .extension: (keyof M & string) | LongestKey<MatchingKey<M, P>> | (keyof M & P)
 reachable Handle@define-dialect type: ReadOps & DialectWriteOps<Ast, Ops> & { modify(fn: (ast: Ast) => void): Edited<Ast, Ops>; inspect<R>(fn: (ast: Ast) => R): Promise<Awaited<R>>; } & OpMethods<Ast, Ops> & (State extends "found" ? { remove(): void; } : {}) & PromiseLike<void>
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<Ast, Ops>
   .rename: (newName: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
@@ -746,6 +754,7 @@ reachable Handle@define-dialect type: ReadOps & DialectWriteOps<Ast, Ops> & { mo
   .then: <TResult1, TResult2>(onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null | undefined, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null | undefined) => PromiseLike<TResult1 | TResult2>
   .remove: (Ops[string] extends Query<any, infer A extends unknown[], infer R> ? (...a: A) => Promise<Awaited<R>> : (...a: Parameters<Bound<Ast, Ops[string]>>) => Edited<Ast, Ops>) | (() => void)
 reachable HandleOf@define-dialect type: D extends Dialect<infer A, infer O extends OpPack<infer A>> ? Handle<"found", A, O> : never
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<unknown, OpPack<unknown>>
   .rename: (newName: string, opts?: { force?: boolean; }) => Edited<unknown, OpPack<unknown>>
@@ -1097,6 +1106,7 @@ reachable ReactOps@index type: { addImport: (ast: SourceFile, name: string, from
   .addComponentProp: (ast: SourceFile, component: string, name: string, type: string, options?: { optional?: boolean; }) => void
   .renameJsxElement: (ast: SourceFile, target: JsxTarget, tag: string) => void
 reachable ReadOps@base-handle interface: ReadOps
+  .path: string
   .read: () => Promise<string | undefined>
 reachable ReadTooLargeError@read-error class: ReadTooLargeError
   .path: string
@@ -1108,6 +1118,7 @@ reachable ReadTooLargeError@read-error class: ReadTooLargeError
   .cause?: unknown
 reachable Role@findings type: "generator" | "setup" | "teardown" | "evaluation"
 reachable RouteHandle@define-dialect type: { [Key in K]: HandleOf<M[Key]> & { readonly extension: Key; }; }[K]
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<any, OpPack<any>>
   .rename: (newName: string, opts?: { force?: boolean; }) => Edited<any, OpPack<any>>
@@ -1123,6 +1134,7 @@ reachable RouteSpec@ops type: { path: string; component: string; from: string; }
   .component: string
   .from: string
 reachable RoutedHandle@define-dialect type: string extends P ? RouteHandle<M, keyof M & string> : RouteHandle<M, LongestKey<MatchingKey<M, P>>>
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<any, OpPack<any>>
   .rename: (newName: string, opts?: { force?: boolean; }) => Edited<any, OpPack<any>>
@@ -1198,12 +1210,14 @@ reachable UsingOptions@ops interface: UsingOptions
   .global?: boolean | undefined
   .alias?: string | undefined
 reachable WritableHandle@handle-state interface: WritableHandle
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
   .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
   .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
 reachable WritableHandleRef@base-handle interface: WritableHandleRef
+  .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => WritableHandleRef
   .rename: (newName: string, opts?: { force?: boolean; }) => WritableHandleRef

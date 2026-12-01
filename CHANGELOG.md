@@ -6,6 +6,20 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.25.0 (not yet released)
+
+### The path of a handle
+
+- **Added**: every handle carries the workspace-relative path its ops act on as `readonly path`
+  (#305, A-136). That covers `find` and `glob` from commons and from every dialect, and the
+  handle a commons write verb returns, which carries its result path. The path is the one `find`
+  was given or `glob` listed, not normalized. An evaluation can now set a finding's `path` from
+  the handle it read, without listing files through `node:fs`. Inside `inspect` the AST still
+  uses the dialect's parse name, so read the path from the handle.
+- **Changed**: `path` joins the reserved handle names, so an op named `path` is refused when a
+  dialect is defined or composed, like an op named `read`.
+  Migration: rename any such op.
+
 ## 0.24.0
 
 ### A 64 MiB frame cap
