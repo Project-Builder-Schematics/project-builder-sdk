@@ -17,50 +17,67 @@
       "subtitle": "src/bounded-contexts/authoring",
       "domain": [
         { "id": "d-session", "name": "Session", "type": "aggregate", "note": "The pending-directive buffer and the flush policy; holds the EngineClient." },
-        { "id": "d-handle", "name": "DialectHandle", "type": "entity", "parentId": "d-session", "note": "Identity is the normalized path; the live AST is a cache. BaseHandle and HandleState sit beside it in entities/." },
-        { "id": "d-directive", "name": "Directive", "type": "valueObject", "note": "valueobjects/wire.ts, with Batch. Conformist to the IR wire's directive shape." },
+        { "id": "d-directive", "name": "Directive, Batch", "type": "valueObject", "parentId": "d-session", "note": "valueobjects/wire.ts. The IR wire's directive shape, kept as it is (conformist)." },
+        { "id": "d-handle", "name": "DialectHandle", "type": "entity", "note": "Identity is the normalized path; the live AST is a cache. BaseHandle and HandleState sit beside it in entities/." },
         { "id": "d-schema", "name": "SchemaModel", "type": "valueObject" },
-        { "id": "d-errors", "name": "AuthoringError, DialectError", "type": "valueObject" },
+        { "id": "d-findings", "name": "Findings", "type": "valueObject", "note": "valueobjects/findings.ts: the role names and the Findings result shape that the evaluation role imposes, read by both codegen and the run." },
+        { "id": "d-errors", "name": "AuthoringError, DialectError, invoke errors, ReadTooLargeError", "type": "valueObject", "note": "authoring-error.ts, dialect-error.ts, invoke-error.ts, read-error.ts" },
         { "id": "d-json", "name": "JsonValue", "type": "valueObject" },
         { "id": "d-factory", "name": "DirectiveFactory", "type": "domainService", "note": "Lowers author verbs to Directives." },
         { "id": "d-dialectkit", "name": "define-dialect", "type": "domainService", "note": "defineDialect, defineOpPack, withOps and the Dialect contract types, in one file of domain/services/." },
-        { "id": "d-schemasvc", "name": "schema/*", "type": "domainService", "note": "Parse, validate, sufficiency, locate, digest, input rejection." },
-        { "id": "d-names", "name": "filename-pipeline, identifier-names, reject-tail", "type": "domainService" },
+        { "id": "d-schemasvc", "name": "schema/*", "type": "domainService", "note": "Parse, validate, sufficiency, locate, digest, files, input rejection." },
+        { "id": "d-evaluation", "name": "evaluation, glob-match", "type": "domainService", "note": "scopeOf, receivedFindings, handedOnFindings; globMatcher matches paths as the engine's tree.list does." },
+        { "id": "d-repeatable", "name": "repeatable", "type": "domainService", "note": "Marks an op as repeatable; kept out of define-dialect.ts so op modules and the conformance kit stay light." },
+        { "id": "d-names", "name": "filename-pipeline, identifier-names, reject-tail, classify-content", "type": "domainService" },
         { "id": "d-runcontext", "name": "run-context", "type": "domainService" }
       ],
       "useCases": [
-        { "id": "uc-run", "name": "run-factory", "note": "defineFactory: opens the Session, runs the factory, flushes or discards. driving.ts offers what another context needs. There is no composition.ts: callers pass the adapters in." },
-        { "id": "uc-verbs", "name": "authoring-verbs", "note": "find, create, replaceContent, remove, rename, move, copy, pendingDirectives." },
+        { "id": "uc-run", "name": "run-factory", "placement": "sw", "note": "defineFactory: opens the Session, runs the factory, flushes or discards, and checks an evaluation's scope and Findings. driving.ts offers what another context needs." },
+        { "id": "uc-verbs", "name": "authoring-verbs", "note": "find, glob, invoke, create, replaceContent, remove, rename, move, copy, pendingDirectives." },
         { "id": "uc-scaffold", "name": "scaffold", "note": "copyIn, templateFile reads and the folder scaffold." },
-        { "id": "uc-pending", "name": "pending-directives" }
+        { "id": "uc-pending", "name": "pending-directives", "note": "Renders the buffered directives; it calls no driven port." }
       ],
       "ports": [
         { "id": "p-verbs", "name": "author verbs", "side": "driving", "wall": "w", "useCaseIds": ["uc-verbs", "uc-scaffold", "uc-pending"], "note": "Plain exported functions; no interface in front." },
         { "id": "p-run", "name": "defineFactory", "side": "driving", "wall": "sw", "useCaseId": "uc-run", "note": "The run-factory use case, called directly; Runner hosting reaches Authoring here." },
-        { "id": "p-schema", "name": "schema services", "side": "driving", "wall": "nw", "note": "Codegen calls the schema domain services directly; no use case sits between them." },
-        { "id": "p-engine", "name": "EngineClient", "side": "driven", "wall": "e", "useCaseIds": ["uc-run", "uc-verbs", "uc-scaffold"], "note": "domain/ports/engine-client.ts: emit a batch, read a path." },
+        { "id": "p-schema", "name": "schema services", "side": "driving", "wall": "nw", "note": "Codegen calls domain/services/schema/* and valueobjects/findings.ts directly; no use case sits between them." },
+        { "id": "p-conformance", "name": "testDialect, testOpPack", "side": "driving", "wall": "nw", "note": "The conformance kit runs a dialect pack against the Dialect contract; no use case sits between them." },
+        { "id": "p-engine", "name": "EngineClient", "side": "driven", "wall": "e", "useCaseIds": ["uc-run", "uc-verbs", "uc-scaffold"], "note": "domain/ports/engine-client.ts. The verbs and scaffold reach it through the Session that currentContext() returns." },
         { "id": "p-rejection", "name": "EmitRejection", "side": "driven", "wall": "ne", "useCaseId": "uc-run", "note": "domain/ports/emit-rejection.ts: the closed rejection shape every EngineClient rejects with." },
         { "id": "p-files", "name": "PackageFiles", "side": "driven", "wall": "se", "useCaseIds": ["uc-run", "uc-scaffold"], "note": "domain/ports/package-files.ts: reads under the factory package folder." },
-        { "id": "p-dialect", "name": "Dialect contract", "side": "driven", "wall": "ne", "useCaseId": "uc-verbs", "note": "Still in domain/services/define-dialect.ts, not domain/ports/." }
+        { "id": "p-dialect", "name": "Dialect contract", "side": "driven", "wall": "ne", "useCaseId": "uc-verbs", "note": "Still in domain/services/define-dialect.ts, not domain/ports/ (deferred, ADR-0083)." }
       ],
       "adapters": [
         { "id": "a-commons", "name": "in/commons facade", "portId": "p-verbs", "note": "Behind @pbuilder/sdk and @pbuilder/sdk/commons." },
         { "id": "a-codegen", "name": "in/codegen", "portId": "p-schema", "note": "cli.ts, emit-type.ts, project-codegen.ts; bin/pbuilder-codegen.ts runs runCli." },
+        { "id": "a-conformance", "name": "testing/conformance", "portId": "p-conformance", "note": "Behind @pbuilder/sdk/conformance; src/bin/pbuilder-conformance.ts runs it." },
         { "id": "a-harness", "name": "testing/harness runFactoryForTest", "portId": "p-run", "note": "The test kit behind @pbuilder/sdk/testing." },
-        { "id": "a-stdio", "name": "acl/irwire StdioEngineClient", "portId": "p-engine", "note": "JSON-RPC over stdio, with frame-reader.ts and the shared-kernel framing." },
+        { "id": "a-stdio", "name": "acl/irwire StdioEngineClient", "portId": "p-engine", "note": "JSON-RPC over stdio, one request in flight, with frame-reader.ts and the shared-kernel framing." },
         { "id": "a-fake", "name": "testing ContractFake", "portId": "p-engine", "note": "In-memory test copy of Execution's contract." },
         { "id": "a-rejection", "name": "acl/irwire rejection decoding", "portId": "p-rejection", "note": "StdioEngineClient turns a wire error into an EmitRejection." },
         { "id": "a-fs", "name": "out/fs nodePackageFiles", "portId": "p-files" },
-        { "id": "a-dialects", "name": "out/dialects packs", "portId": "p-dialect", "note": "typescript, react, angular, nestjs, json, yaml, css. Each folder's index.ts assembles its pack; ast.ts is the only parser importer." }
+        { "id": "a-d-ts", "name": "dialects typescript, react, angular, nestjs", "portId": "p-dialect", "note": "react, angular and nestjs reuse the typescript pack's helpers." },
+        { "id": "a-d-cs", "name": "dialects csharp, aspnet", "portId": "p-dialect", "note": "aspnet reuses the csharp pack; the C# grammar ships as a .wasm file." },
+        { "id": "a-d-msbuild", "name": "dialects msbuild", "portId": "p-dialect" },
+        { "id": "a-d-json", "name": "dialects json", "portId": "p-dialect" },
+        { "id": "a-d-yaml", "name": "dialects yaml", "portId": "p-dialect" },
+        { "id": "a-d-css", "name": "dialects css", "portId": "p-dialect" },
+        { "id": "a-d-author", "name": "authors' own dialects", "portId": "p-dialect", "note": "Outside this repository, built with @pbuilder/sdk/dialect (src/dialect/index.ts)." }
       ],
       "actors": [
         { "id": "act-author", "name": "Factory code", "adapterId": "a-commons" },
         { "id": "act-codegen", "name": "pbuilder-codegen", "adapterId": "a-codegen" },
+        { "id": "act-conformance", "name": "Dialect authors (pbuilder-conformance)", "adapterId": "a-conformance" },
         { "id": "act-tests", "name": "Factory tests", "adapterId": "a-harness" }
       ],
       "externals": [
         { "id": "ext-package", "name": "Factory package folder", "adapterId": "a-fs" },
-        { "id": "ext-ast", "name": "ts-morph, yaml, jsonc-parser, postcss", "adapterId": "a-dialects" }
+        { "id": "ext-tsmorph", "name": "ts-morph", "adapterId": "a-d-ts" },
+        { "id": "ext-treesitter", "name": "web-tree-sitter", "adapterId": "a-d-cs" },
+        { "id": "ext-saxes", "name": "saxes", "adapterId": "a-d-msbuild" },
+        { "id": "ext-jsonc", "name": "jsonc-parser", "adapterId": "a-d-json" },
+        { "id": "ext-yaml", "name": "yaml", "adapterId": "a-d-yaml" },
+        { "id": "ext-postcss", "name": "postcss", "adapterId": "a-d-css" }
       ]
     },
     {
@@ -74,12 +91,13 @@
       "ports": [
         { "id": "p-spawn", "name": "runRunner", "side": "driving", "wall": "w", "note": "The runner's single validation chokepoint, shared by both entries." },
         { "id": "p-bridge", "name": "enterBridge", "side": "driving", "wall": "sw", "note": "The versioned in-process entry, gated by BRIDGE_CONTRACT_VERSION." },
-        { "id": "p-rh-run", "name": "Authoring run-factory", "side": "driven", "wall": "e", "note": "No interface: runner.ts calls defineFactory and driving.ts directly, passing StdioEngineClient and nodePackageFiles." }
+        { "id": "p-rh-run", "name": "Authoring run-factory", "side": "driven", "wall": "e", "note": "No interface: runner.ts imports run-factory/context.ts and driving.ts directly." },
+        { "id": "p-rh-files", "name": "Authoring nodePackageFilesUnder", "side": "driven", "wall": "se", "note": "runner.ts imports authoring/infrastructure/out/fs directly: the one exception fit-49's crossContext rule names." }
       ],
       "adapters": [
-        { "id": "a-runner", "name": "runner", "portId": "p-spawn" },
+        { "id": "a-runner", "name": "runner", "portId": "p-spawn", "note": "Builds the StdioEngineClient and FrameReader and hands them, with nodePackageFilesUnder, to defineFactory. An uncaught ReadTooLargeError also writes a pbuilder-runner-fault JSON line on stderr." },
         { "id": "a-factorypointer", "name": "factory-pointer", "portId": "p-spawn", "note": "Parses and validates <url>#<export>." },
-        { "id": "a-probe", "name": "single-instance-probe", "portId": "p-spawn" },
+        { "id": "a-probe", "name": "single-instance-probe", "portId": "p-spawn", "note": "Checks the factory resolves the same @pbuilder/sdk, and probes its declared dialects." },
         { "id": "a-exitcodes", "name": "exit-codes", "portId": "p-spawn" },
         { "id": "a-bridge", "name": "bootstrap-bridge", "portId": "p-bridge", "note": "Never calls process.exit." }
       ],
@@ -87,7 +105,8 @@
         { "id": "act-engine-spawn", "name": "Engine (spawns src/bin/pbuilder-runner.ts)", "adapterId": "a-runner" },
         { "id": "act-engine-embed", "name": "Engine (imports the bridge)", "adapterId": "a-bridge" }
       ],
-      "externals": []
+      "externals": [],
+      "composition": { "name": "runner.ts", "note": "No composition.ts (deferred, ADR-0083). runner.ts is where the adapters are wired into the run use case." }
     },
     {
       "id": "h-execution",
@@ -98,7 +117,7 @@
       "domain": [],
       "useCases": [],
       "ports": [
-        { "id": "p-irwire", "name": "IR wire", "side": "driving", "wall": "w", "note": "The Published Language; Execution is the Open Host Service." }
+        { "id": "p-irwire", "name": "IR wire", "side": "driving", "wall": "w", "note": "The Published Language, versioned in shared-kernel/wire-protocol.ts; Execution is the Open Host Service." }
       ],
       "adapters": [],
       "actors": [],
@@ -115,7 +134,7 @@
       "id": "link2",
       "from": { "hexagonId": "h-authoring", "portId": "p-engine", "adapterId": "a-stdio" },
       "to": { "hexagonId": "h-execution", "portId": "p-irwire" },
-      "pattern": "acl"
+      "pattern": "conformist"
     }
   ]
 }
