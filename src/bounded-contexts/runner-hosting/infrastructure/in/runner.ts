@@ -24,6 +24,7 @@ import {
   StdioEngineClient,
   TransportFault,
   IntentRejectedError,
+  ReadTooLargeError,
   OverlappingRunError,
   type FrameChannel,
 } from "../../../../acl/irwire/stdio-engine-client.ts";
@@ -31,7 +32,6 @@ import { boundMessage, composeWithToken, scrubAbsolutePaths, toProjectRelativePa
 import { parseFactoryPointer, validateFactoryUrl, resolveFactoryExport } from "./factory-pointer.ts";
 import { probeDeclaredDialects, probeSingleInstance, type DeclaredDialect } from "./single-instance-probe.ts";
 import { classifyExitCode } from "./exit-codes.ts";
-import { ReadTooLargeError } from "../../../authoring/domain/valueobjects/read-error.ts";
 import { nodePackageFilesUnder } from "../../../authoring/infrastructure/out/fs/package-files.ts";
 
 export interface RunnerIo {

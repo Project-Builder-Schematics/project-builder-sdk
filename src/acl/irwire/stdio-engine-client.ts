@@ -27,6 +27,9 @@ import {
   UnknownSchematicError,
 } from "../../bounded-contexts/authoring/domain/valueobjects/invoke-error.ts";
 import { ReadTooLargeError } from "../../bounded-contexts/authoring/domain/valueobjects/read-error.ts";
+
+// The runner classifies it on exit and reaches Authoring only through this ACL (fit-49).
+export { ReadTooLargeError };
 import { type ReverseMethod, type ResponseFrame, type WireError } from "../../shared-kernel/wire-protocol.ts";
 import { encodeFrameBody, withPreserializedBody } from "../../shared-kernel/framing.ts";
 import { boundMessage } from "../../platform/error-text.ts";

@@ -10,8 +10,7 @@
 // preservation falls out of the classifier's own narrowness, not a special case.
 
 import { authoringOrigin } from "../../../authoring/application/usecases/run-factory/driving.ts";
-import { TransportFault, IntentRejectedError } from "../../../../acl/irwire/stdio-engine-client.ts";
-import { ReadTooLargeError } from "../../../authoring/domain/valueobjects/read-error.ts";
+import { TransportFault, IntentRejectedError, ReadTooLargeError } from "../../../../acl/irwire/stdio-engine-client.ts";
 
 export type ExitCode = 0 | 1 | 2 | 3 | 4;
 
