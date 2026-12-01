@@ -424,6 +424,38 @@ it, and a handle that is never awaited fails the factory when the run ends. Catc
 from a later `read()` or `inspect()` on the same handle covers that op too, since it is the same
 file and the same limit: its edit is dropped and the run goes on.
 
+An [evaluation schematic](../../README.md#evaluation-schematics) can turn the error into a
+finding of its own, so a large file shows up in its report instead of failing the evaluation:
+
+```ts
+import type { Input, Result } from "./schema.generated.ts";
+import { glob, ReadTooLargeError } from "@pbuilder/sdk/commons";
+
+export default async (input: Input): Promise<Result> => {
+  const items: Result["items"] = [];
+  for (const file of await glob("src/**/*.ts")) {
+    try {
+      if ((await file.read())?.includes("debugger")) {
+        items.push({ rule: "no-debugger", message: "remove the debugger statement", severity: "error", path: file.path });
+      }
+    } catch (error) {
+      if (!(error instanceof ReadTooLargeError)) throw error;
+      items.push({
+        rule: "file-too-large",
+        message: `${error.size} bytes, over the read limit of ${error.limit} bytes, so it was not checked`,
+        severity: "warning",
+        path: error.path,
+      });
+    }
+  }
+  return { items };
+};
+```
+
+When the error is not caught, the runner writes one machine-readable line to stderr before its
+failure note, so the engine can tell this failure from any other factory failure without
+parsing the note (see the [wire spec](../contracts/engine-sdk-wire-spec.md#exit-code-taxonomy-exc-01)).
+
 ## Many files at once: `glob(pattern, { ignore })`
 
 `find` opens one literal path. `glob` opens every file a pattern matches and resolves to their
