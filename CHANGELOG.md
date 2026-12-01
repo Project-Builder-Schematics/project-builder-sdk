@@ -6,7 +6,10 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## 0.26.0 (not yet released)
+## 0.26.0
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later. An engine that does
+not read the new fault line still reports the failure from the runner note, as before.
 
 ### A fault line for an uncaught read over the read limit
 
