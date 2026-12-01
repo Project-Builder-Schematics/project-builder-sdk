@@ -11,6 +11,7 @@ export { classifyContent } from "../../../domain/services/classify-content.ts";
 export type { ContentState } from "../../../domain/services/classify-content.ts";
 export { find, glob, invoke, replaceContent, remove, rename, move, copy, pendingDirectives } from "../../../application/usecases/authoring-verbs/index.ts";
 export { ChildFailedError, UndeclaredCollectionError, InvokeUnavailableError, FrameDepthExceededError, UnknownSchematicError } from "../../../domain/valueobjects/invoke-error.ts";
+export { ReadTooLargeError } from "../../../domain/valueobjects/read-error.ts";
 export type { ChildFailureReason } from "../../../domain/valueobjects/invoke-error.ts";
 /**
  * Options for the `create` author verb.
@@ -70,7 +71,7 @@ export interface CreateFromTemplateFileOptions {
  * explicit REQUEST to render one named file, unlike `scaffold`'s per-entry filename
  * processing. Because `templateFile` REQUESTS a render, it has no silent by-reference
  * fallback (REQ-FEH-02): a binary file (a null byte or invalid UTF-8 anywhere in the
- * whole file) or a file too large to render inline (over the 4 MiB limit) both reject
+ * whole file) or a file too large to render inline (over the 64 MiB limit) both reject
  * fail-loud with reason `invalid-input` — never a silent copy.
  *
  * @example

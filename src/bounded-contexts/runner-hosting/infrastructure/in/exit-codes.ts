@@ -10,7 +10,7 @@
 // preservation falls out of the classifier's own narrowness, not a special case.
 
 import { authoringOrigin } from "../../../authoring/application/usecases/run-factory/driving.ts";
-import { TransportFault, IntentRejectedError } from "../../../../acl/irwire/stdio-engine-client.ts";
+import { TransportFault, IntentRejectedError, ReadTooLargeError } from "../../../../acl/irwire/stdio-engine-client.ts";
 
 export type ExitCode = 0 | 1 | 2 | 3 | 4;
 
@@ -24,7 +24,8 @@ export function classifyExitCode(err: unknown): 1 | 2 | 3 | 4 {
   if (origin !== undefined) {
     return origin === "authoring-rejected" ? 1 : 2;
   }
-  if (err instanceof IntentRejectedError) {
+  // engine#382: a read over the limit is the host refusing a read, as it was before it had a type.
+  if (err instanceof IntentRejectedError || err instanceof ReadTooLargeError) {
     return 2;
   }
   if (err instanceof TransportFault) {

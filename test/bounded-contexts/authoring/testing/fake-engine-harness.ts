@@ -11,6 +11,7 @@ import type { ContractFake } from "../../../../src/bounded-contexts/authoring/te
 import type { Batch } from "../../../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
 import type { FrameHost } from "../../../support/frame-host.ts";
 import { EmitRejection } from "../../../../src/bounded-contexts/authoring/domain/ports/emit-rejection.ts";
+import { ReadTooLargeError } from "../../../../src/bounded-contexts/authoring/domain/valueobjects/read-error.ts";
 
 export interface HostRequestFrame {
   id: string;
@@ -22,7 +23,11 @@ export interface HostResponseFrame {
   type: "response";
   id: string;
   result?: unknown;
-  error?: { code: number; message: string; data?: { emitRejectionCode: string; failedIndex?: number; appliedCount: number } };
+  error?: {
+    code: number;
+    message: string;
+    data?: Record<string, unknown>;
+  };
 }
 
 // REQ-WPS-08: the wire's fixed JSON-RPC-style error code for an ir.emit rejection.
@@ -31,13 +36,27 @@ const EMIT_REJECTION_ERROR_CODE = -32001;
 /**
  * Answers ONE runner-issued reverse-callback request against the fake, per the WPS-10
  * per-method result shapes: `tree.read` → `null` | `{content}`; `ir.emit` →
- * `{appliedCount}` | `error{-32001,data}`; `ir.commit`/`ir.discard` → `{}`.
+ * `{appliedCount}` | `error{-32001,data}`; `ir.commit`/`ir.discard` → `{}`. A read over the
+ * fake's read limit answers `error{-32007,data}`.
  */
 export async function dispatchToFake(fake: ContractFake, request: HostRequestFrame): Promise<HostResponseFrame> {
   if (request.method === "tree.read") {
     const { path } = request.params as { path: string };
-    const content = await fake.read(path);
-    return { type: "response", id: request.id, result: content === undefined ? null : { content } };
+    try {
+      const content = await fake.read(path);
+      return { type: "response", id: request.id, result: content === undefined ? null : { content } };
+    } catch (err) {
+      if (!(err instanceof ReadTooLargeError)) throw err;
+      return {
+        type: "response",
+        id: request.id,
+        error: {
+          code: -32007,
+          message: `read of "${err.path}" exceeds MaxSourceReadBytes (8 MiB): ${err.size} bytes`,
+          data: { path: err.path, size: err.size, limit: err.limit },
+        },
+      };
+    }
   }
   if (request.method === "ir.emit") {
     const { batch } = request.params as { batch: Batch };

@@ -17,7 +17,7 @@ the two-source-of-truth bug the engine's flush-before-read model exists to kill.
 The SDK persists **no tree**. The engine (in tests, the contract fake) is the **sole source of
 truth** for workspace state. The SDK's complete in-memory state is exactly:
 
-1. `pending: Directive[]` — the write buffer, not yet flushed (bounded by the 4 MiB frame cap, which
+1. `pending: Directive[]` — the write buffer, not yet flushed (bounded by the frame cap, which
    forces a flush);
 2. transiently, **one file's AST** held by the coalescer during a single fluent chain (ADR-0006),
    set to `null` and **discarded at flush**;

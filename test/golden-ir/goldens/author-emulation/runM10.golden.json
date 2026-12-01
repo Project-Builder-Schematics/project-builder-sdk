@@ -8,7 +8,7 @@
           "op": "create",
           "create": {
             "pathTemplate": "m10-giant.txt",
-            "template": "<sha256:27221c65522b42c242a397517b334594ed84a2eec00c0099900b4e9f554289c2:4195191>",
+            "template": "<sha256:889a680ea5516f717d8d7b5643191de7b84060c05457f54e484a346c4fae9b57:67109751>",
             "options": {}
           }
         }

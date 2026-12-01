@@ -8,7 +8,7 @@
           "op": "create",
           "create": {
             "pathTemplate": "out/big-0.txt",
-            "template": "<sha256:6dc816db34e7afd1ac572ae61e5c016cbb93f89a548d3f34e0c79c0277014fcf:838860>",
+            "template": "<sha256:8c9bdb2fe5032d05f8ce79239e776019745db58909ea9c19a2f17bb6c7b66dc6:13421772>",
             "options": {}
           }
         },
@@ -16,7 +16,7 @@
           "op": "create",
           "create": {
             "pathTemplate": "out/big-1.txt",
-            "template": "<sha256:6dc816db34e7afd1ac572ae61e5c016cbb93f89a548d3f34e0c79c0277014fcf:838860>",
+            "template": "<sha256:8c9bdb2fe5032d05f8ce79239e776019745db58909ea9c19a2f17bb6c7b66dc6:13421772>",
             "options": {}
           }
         },
@@ -24,7 +24,7 @@
           "op": "create",
           "create": {
             "pathTemplate": "out/big-2.txt",
-            "template": "<sha256:6dc816db34e7afd1ac572ae61e5c016cbb93f89a548d3f34e0c79c0277014fcf:838860>",
+            "template": "<sha256:8c9bdb2fe5032d05f8ce79239e776019745db58909ea9c19a2f17bb6c7b66dc6:13421772>",
             "options": {}
           }
         },
@@ -32,7 +32,7 @@
           "op": "create",
           "create": {
             "pathTemplate": "out/big-3.txt",
-            "template": "<sha256:6dc816db34e7afd1ac572ae61e5c016cbb93f89a548d3f34e0c79c0277014fcf:838860>",
+            "template": "<sha256:8c9bdb2fe5032d05f8ce79239e776019745db58909ea9c19a2f17bb6c7b66dc6:13421772>",
             "options": {}
           }
         }
@@ -46,7 +46,7 @@
           "op": "create",
           "create": {
             "pathTemplate": "out/big-4.txt",
-            "template": "<sha256:6dc816db34e7afd1ac572ae61e5c016cbb93f89a548d3f34e0c79c0277014fcf:838860>",
+            "template": "<sha256:8c9bdb2fe5032d05f8ce79239e776019745db58909ea9c19a2f17bb6c7b66dc6:13421772>",
             "options": {}
           }
         },
@@ -54,7 +54,7 @@
           "op": "create",
           "create": {
             "pathTemplate": "out/big-5.txt",
-            "template": "<sha256:6dc816db34e7afd1ac572ae61e5c016cbb93f89a548d3f34e0c79c0277014fcf:838860>",
+            "template": "<sha256:8c9bdb2fe5032d05f8ce79239e776019745db58909ea9c19a2f17bb6c7b66dc6:13421772>",
             "options": {}
           }
         }

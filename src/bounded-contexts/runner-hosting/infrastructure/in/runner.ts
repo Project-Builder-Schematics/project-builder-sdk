@@ -24,6 +24,7 @@ import {
   StdioEngineClient,
   TransportFault,
   IntentRejectedError,
+  ReadTooLargeError,
   OverlappingRunError,
   type FrameChannel,
 } from "../../../../acl/irwire/stdio-engine-client.ts";
@@ -457,7 +458,10 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
     // of being swallowed into a generic "run failed".
     const label =
       err instanceof Error &&
-      (authoringOrigin(err) !== undefined || err instanceof TransportFault || err instanceof IntentRejectedError)
+      (authoringOrigin(err) !== undefined ||
+        err instanceof TransportFault ||
+        err instanceof IntentRejectedError ||
+        err instanceof ReadTooLargeError)
         ? err.message
         : err instanceof Error
           ? scrubAbsolutePaths(err.message, parsed.projectRoot)

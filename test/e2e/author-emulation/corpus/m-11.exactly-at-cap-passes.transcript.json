@@ -11,8 +11,8 @@
         "template": {
           "contentDigest": {
             "algo": "sha-256",
-            "bytes": 4194084,
-            "sha256": "a3127fa899657ffe461fd40c012191e42a25f7083f374cf69a540fc6db031940"
+            "bytes": 67108644,
+            "sha256": "6633e98f4fe7f051973750f2b64b12a4d36ace530abc688194f8b3977e6d8a5f"
           }
         },
         "options": {},

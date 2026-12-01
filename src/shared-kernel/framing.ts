@@ -9,7 +9,7 @@ export const LENGTH_PREFIX_BYTES = 4;
 
 // REQ-WPS-04.1 (owner ruling R2): the outbound cap is enforced on the ENCODED FRAME BODY, so
 // the emitting client must serialize the frame value BEFORE the writer does. To keep that a
-// single serialization (a Batch can be 4 MiB), the client attaches its already-encoded body
+// single serialization (a Batch can be 64 MiB), the client attaches its already-encoded body
 // to the frame value under this module-private symbol; `encodeFrame` below reuses those
 // exact bytes. Non-enumerable + symbol-keyed: invisible to JSON, to structural inspection,
 // and to every existing FrameChannel double.

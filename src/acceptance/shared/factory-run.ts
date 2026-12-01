@@ -156,7 +156,7 @@ export function endedRun(world: World): RunResult {
 }
 
 /** Committed writes only reach `tree`, so an unchanged file reads as its seed. */
-function contentOf(world: World, path: string, result: RunResult = endedRun(world)): string | undefined {
+export function contentOf(world: World, path: string, result: RunResult = endedRun(world)): string | undefined {
   return result.tree.get(path) ?? factoryRun(world).seed[path];
 }
 
@@ -178,6 +178,10 @@ export const FACTORY_RUN_STEPS: readonly StepDefinition[] = [
   {
     phrase: 'a workspace containing the file "{path}" with content "{text}"',
     run: (world, [path, text]) => void (factoryRun(world).seed[path as string] = text as string),
+  },
+  {
+    phrase: 'a workspace containing the file "{path}" with "{n}" bytes of content',
+    run: (world, [path, n]) => void (factoryRun(world).seed[path as string] = "a".repeat(Number(n))),
   },
   {
     phrase: 'a workspace containing the file "{path}" with the content:',

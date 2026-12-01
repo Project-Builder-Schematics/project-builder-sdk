@@ -1,8 +1,9 @@
 import { expect } from "bun:test";
 import type { FunctionDeclaration, SourceFile } from "ts-morph";
 import * as commons from "../../commons/index.ts";
+import { ReadTooLargeError } from "../../commons/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
-import { factoryRun, ranRun } from "../shared/factory-run.ts";
+import { endedRun, factoryRun, ranRun } from "../shared/factory-run.ts";
 
 /** A Dialect handle: thenable, with one method per op plus read, replaceContent and modify. */
 type DialectHandle = PromiseLike<unknown> & {
@@ -13,6 +14,17 @@ type DialectHandle = PromiseLike<unknown> & {
 };
 
 type Outcome = { readonly value: unknown } | { readonly rejection: unknown };
+
+/** E-41: the typed read-ceiling error, naming the path, the size when given, and the limit. */
+function expectReadCeiling(error: unknown, path: string, limit: string, size?: string): void {
+  expect(error).toBeInstanceOf(ReadTooLargeError);
+  const ceiling = error as ReadTooLargeError;
+  expect(ceiling.path).toBe(path);
+  expect(ceiling.limit).toBe(Number(limit));
+  expect(ceiling.message).toContain(`"${path}"`);
+  expect(ceiling.message).toContain(`${limit} bytes`);
+  if (size !== undefined) expect(ceiling.size).toBe(Number(size));
+}
 
 function handleIn(handles: Map<string, unknown>, name: string): DialectHandle {
   const handle = handles.get(name);
@@ -132,6 +144,33 @@ export const HANDLE_STEPS: readonly StepDefinition[] = [
   {
     phrase: 'the author reads the file "{path}" through the commons handle',
     run: (world, [path]) => void factoryRun(world).actions.push(() => commons.find(path as string).read()),
+  },
+  {
+    phrase: 'the author reads the file "{path}" through the commons handle and records the outcome',
+    run: (world, [path]) =>
+      void factoryRun(world).actions.push(async () => {
+        try {
+          world.outcome = { value: await commons.find(path as string).read() } satisfies Outcome;
+        } catch (rejection) {
+          world.outcome = { rejection } satisfies Outcome;
+        }
+      }),
+  },
+  {
+    phrase: 'the recorded outcome is a read-ceiling error naming the path "{path}", the size "{n}" bytes and the limit "{limit}" bytes',
+    run: async (world, [path, n, limit]) => {
+      await ranRun(world);
+      const outcome = world.outcome as Outcome | undefined;
+      if (outcome === undefined || !("rejection" in outcome)) throw new Error("no rejection was recorded");
+      expectReadCeiling(outcome.rejection, path as string, limit as string, n as string);
+    },
+  },
+  {
+    phrase: 'the factory fails with a read-ceiling error naming the path "{path}" and the limit "{limit}" bytes',
+    run: (world, [path, limit]) => {
+      factoryRun(world).failureExpected = true;
+      expectReadCeiling(endedRun(world).error, path as string, limit as string);
+    },
   },
   {
     phrase: 'the author replaces the content of the file "{path}" through the commons handle with "{text}"',

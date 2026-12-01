@@ -218,11 +218,11 @@ describe("e2e — create({ templateFile }) walking skeleton", () => {
 
   it("REQ-CCL-02.2 posture: raw bytes under budget but JSON-serialized form over budget rejects invalid-input (kills a raw-bytes-only measurer)", async () => {
     const dir = scratchDir();
-    // 3 MiB of "\n": raw size is under BATCH_CAP_BYTES (passes the stat gate and the
-    // sniff — newline is valid UTF-8, no null byte), but JSON.stringify escapes each
-    // to "\\n" (2 bytes), pushing the serialized form to ~6 MiB — over the cap. Only
+    // "\n" filling 3/4 of the cap: raw size is under BATCH_CAP_BYTES (passes the stat gate
+    // and the sniff — newline is valid UTF-8, no null byte), but JSON.stringify escapes each
+    // to "\\n" (2 bytes), pushing the serialized form to 1.5x the cap — over it. Only
     // the serialized-size branch can reject this fixture.
-    const rawSize = 3 * 1024 * 1024;
+    const rawSize = Math.floor(BATCH_CAP_BYTES * 0.75);
     expect(rawSize).toBeLessThan(BATCH_CAP_BYTES);
     writeFileSync(join(dir, "escapes.ts.template"), "\n".repeat(rawSize), "utf-8");
     const fake = new ContractFake({ seed: {} });
@@ -233,7 +233,7 @@ describe("e2e — create({ templateFile }) walking skeleton", () => {
 
     const err = expectAuthoringReason(caught, "invalid-input");
     expect(err.message).toEqual(
-      'invalid input: templateFile "escapes.ts.template" is too large to render inline (over the 4 MiB limit)'
+      'invalid input: templateFile "escapes.ts.template" is too large to render inline (over the 64 MiB limit)'
     );
     expect(fake.committedTree().size).toEqual(0);
   });

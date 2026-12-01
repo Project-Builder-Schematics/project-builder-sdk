@@ -240,7 +240,7 @@ describe("REQ-ATH-09 — emission-validity boundaries", () => {
   });
 
   // Cost note (QA-M4, spec Suite Cost Acknowledgement): these fixtures deliberately
-  // approach the ~4 MiB BATCH_CAP_BYTES boundary. Byte-precise, mirroring
+  // approach the BATCH_CAP_BYTES boundary. Byte-precise, mirroring
   // test/bounded-contexts/authoring/testing/batch-cap-fixtures.ts's technique but adapted to the `create` verb's wire
   // shape (extra `options` field) since the spec literal pins `create`, not `modify`.
   describe("REQ-ATH-09.2: batch-cap boundary (single `create`)", () => {

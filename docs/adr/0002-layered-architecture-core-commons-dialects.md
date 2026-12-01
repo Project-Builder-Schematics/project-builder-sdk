@@ -22,7 +22,7 @@ Three layers over a shared core:
   - `EngineClient` — the single transport port (`emit(batch)` + `read(path)`). The contract fake
     implements this same interface.
   - `Session` — the per-run runtime: the pending-directive buffer + the flush policy
-    (flush-before-read, schematic boundary, ~4 MiB cap — engine design.md §4); holds the
+    (flush-before-read, schematic boundary, frame cap — engine design.md §4); holds the
     `EngineClient`. **Flush-before-read lives in exactly one place.**
   - `DirectiveFactory` — the only thing that knows ADR-0028 shapes; pure `args → directive`; one
     factory, one method per wire op.

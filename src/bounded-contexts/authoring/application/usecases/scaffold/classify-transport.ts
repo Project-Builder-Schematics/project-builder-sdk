@@ -123,7 +123,7 @@ export function classifyTransport(params: ClassifyParams): ClassifyResult {
     throw invalidInput(
       failMessages?.oversized ??
         (isTemplateMarked
-          ? templateSniffFailMessage(relPath, "is too large to render inline (over the 4 MiB limit)")
+          ? templateSniffFailMessage(relPath, "is too large to render inline (over the 64 MiB limit)")
           : tooLargeMessage(relPath, size))
     );
   };

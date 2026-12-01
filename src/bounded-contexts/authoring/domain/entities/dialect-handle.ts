@@ -9,6 +9,7 @@
 
 import { currentRun, getSessionAls } from "../services/run-context.ts";
 import { dialectError, isContained } from "../valueobjects/dialect-error.ts";
+import { ReadTooLargeError } from "../valueobjects/read-error.ts";
 import type { DirectiveFactory } from "../services/directive-factory.ts";
 import type { OpPack, Handle, Query } from "../services/define-dialect.ts";
 import type { Session } from "../aggregates/session/session.ts";
@@ -128,6 +129,9 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   readonly #name: string | undefined;
   #live: Ast | undefined;
   #openDirective: Directive | undefined;
+  // engine#382: a read over the limit from a chainable op, which returns no promise of its own;
+  // the next `await` of the handle, or the run's end, throws it.
+  #undelivered: ReadTooLargeError | undefined;
   #registered = false;
   // Mutation-gate baseline (ADR-0037 clause 2), seeded from #ensureLive's own read — the
   // ORIGINAL file content, before any op runs. #ensureOpen compares a fresh print against
@@ -183,7 +187,11 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   // nothing ever commits. `ctx.sessionFailure` is consulted at step entry (never attempted as a
   // fresh operation) and set FIRST-WINS on catch (the earliest rejection in the Session is the
   // one every later op/read surfaces, unchanged).
-  #chain<T>(step: () => T | Promise<T>): Promise<T> {
+  //
+  // engine#382: a ReadTooLargeError does not fail the Session, so the author can catch it and
+  // continue; `delivers` says whether the author receives this step's promise. The handle's tail
+  // recovers from it, and a later op on the same file meets the same limit.
+  #chain<T>(step: () => T | Promise<T>, delivers = true): Promise<T> {
     const guardedStep = async (): Promise<T> => {
       const ctx = currentRun<HandleRun>();
       if (ctx.sessionFailure !== undefined) {
@@ -193,6 +201,10 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
         this.#assertDeclared(ctx);
         return await step();
       } catch (err) {
+        if (err instanceof ReadTooLargeError) {
+          this.#undelivered = delivers ? undefined : (this.#undelivered ?? err);
+          throw err;
+        }
         if (ctx.sessionFailure === undefined) {
           ctx.sessionFailure = { reason: err };
         }
@@ -200,7 +212,12 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
       }
     };
     const result = this.#tail.then(guardedStep);
-    this.#tail = result.then(() => undefined);
+    this.#tail = result.then(
+      () => undefined,
+      (err: unknown) => {
+        if (!(err instanceof ReadTooLargeError)) throw err;
+      }
+    );
     this.#tail.catch(() => {
       // Eager shadow-catch — intentionally empty. See module doc + ADR-0037.
     });
@@ -209,7 +226,13 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   }
 
   #enqueue(step: () => void | Promise<void>): void {
-    void this.#chain(step);
+    void this.#chain(step, false);
+  }
+
+  #throwUndelivered(): void {
+    const err = this.#undelivered;
+    this.#undelivered = undefined;
+    if (err !== undefined) throw err;
   }
 
   #bufferDirective(build: (factory: DirectiveFactory) => Directive): void {
@@ -499,6 +522,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   // surfaces here (at drain) rather than silently later.
   settle(): Promise<void> {
     return this.#tail.then(() => {
+      this.#throwUndelivered();
       if (this.#openDirective?.op === "modify") {
         // Trigger (and thereby memoize) the lazy getter now.
         void this.#openDirective.modify.content;
@@ -510,7 +534,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
     onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null
   ): PromiseLike<TResult1 | TResult2> {
-    return this.#tail.then(onfulfilled, onrejected);
+    return this.#tail.then(() => this.#throwUndelivered()).then(onfulfilled, onrejected);
   }
 }
 

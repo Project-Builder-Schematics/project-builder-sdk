@@ -105,6 +105,8 @@ additive, so `WIRE_PROTOCOL_VERSION` is unchanged.
 | `-32004` `invoke not available`, or `-32601` from an engine without `invoke` | none | `InvokeUnavailableError` |
 | any other, such as `-32000` `invoke failed` | none | `IntentRejectedError` with the host's message |
 
+`tree.read` (engine#382) answers a file larger than the engine's `MaxSourceReadBytes` (8 MiB) with `-32007` `read of "<path>" exceeds MaxSourceReadBytes (8 MiB): <size> bytes` and `data` `{path, size, limit}`, `limit` being `8388608`. The SDK rejects the read with `ReadTooLargeError` carrying the three fields; a `-32007` without that data, and any other `tree.read` error, rejects with `IntentRejectedError` carrying the host's message. The error does not fail the Session: a factory that catches it goes on, and its other writes commit.
+
 While a child runs, the engine refuses the parent's `ir.emit` with `emitRejectionCode` `child-running`. The SDK never sends one then, since every callback waits for the previous reply, and it would degrade to `unknown` like any code outside the allowlist.
 
 Every SUCCESS response, for any of the six methods, uses the field name `result` — never
@@ -232,7 +234,7 @@ it by a `../` chain or an absolute path:
 |---|---|
 | 0 | success — the factory run completed and its intent was accepted |
 | 1 | validation failure — bad argv, an invalid/mismatched greeting, a bridge contract version mismatch (`BridgeVersionMismatchError`, BRB-01.2), a rejected factory pointer, a rejected export, a failed single-instance probe, a malformed `--dialects`, `--role evaluation` without `--name`, a declared dialect resolving outside its pinned `root`, or a local dialect's base file outside its folder, an oversize/malformed `--input-file`, a factory module that cannot be FOUND OR LOADED (`ERR_MODULE_NOT_FOUND`, Bun's `ResolveMessage`/`BuildMessage` shapes, or a `SyntaxError` from the factory import — a module that never RAN, distinct from the module's own top-level code throwing during import, which is exit 4), or an `AuthoringError` whose `origin` **is** `"authoring-rejected"` (an SDK-side authoring misuse: `outside-session`, `invalid-input`, `reserved-name`, `invalid-result`, `source-*`) |
-| 2 | emit-rejection / host refusal — an `AuthoringError` whose `origin` is NOT `"authoring-rejected"`, or an `IntentRejectedError` (the host answered `ir.commit`/`ir.discard`/`tree.read` with an error envelope); the host's own rejection message surfaces in the runner's bounded stderr note |
+| 2 | emit-rejection / host refusal — an `AuthoringError` whose `origin` is NOT `"authoring-rejected"`, an `IntentRejectedError` (the host answered `ir.commit`/`ir.discard`/`tree.read` with an error envelope), or a `ReadTooLargeError` (`tree.read` answered `-32007`); the error's own message surfaces in the runner's bounded stderr note |
 | 3 | transport fault — a `TransportFault` (`kind`: `malformed`, `desync` (reserved: currently indistinguishable from and reported as `malformed`), `oversize`, `timeout`, or `eof`), including one at GREETING time (a malformed/oversize/EOF-truncated first frame), no greeting within `GREETING_TIMEOUT_MS`, or stdin closed before any frame |
 | 4 | crash — anything else: a non-`AuthoringError`/non-`TransportFault` thrown value, including the author's factory module throwing at its own top level during import |
 
@@ -280,9 +282,9 @@ moved in 0.15.0, so a host must not hard-code it.
 ## Frame-Cap Constant (WPS-06)
 
 ```ts
-const BATCH_CAP_BYTES = 4194304; // 4 MiB — the frame-body cap, both legs
+const BATCH_CAP_BYTES = 67108864; // 64 MiB — the frame-body cap, both legs
 const EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES = 82; // fixed ir.emit envelope allowance
-const EMIT_BATCH_BUDGET_BYTES = BATCH_CAP_BYTES - EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES; // 4194222
+const EMIT_BATCH_BUDGET_BYTES = BATCH_CAP_BYTES - EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES; // 67108782
 ```
 
 `BATCH_CAP_BYTES` (SDK, `src/shared-kernel/batch-cap.ts`) MUST equal the engine's `MaxMessageBytes` BY VALUE
@@ -307,7 +309,7 @@ legs:
   transport cannot diverge on the same batch.
 
 `fit-34` (`FEH-06`) fails the SDK's own test suite the moment `src/shared-kernel/batch-cap.ts`'s exported
-values drift from the `4194304` / `82` literals pinned here — a build/test-time failure, never
+values drift from the `67108864` / `82` literals pinned here — a build/test-time failure, never
 a runtime desync against a live engine.
 
 ## Cross-Repo Build Target
@@ -318,5 +320,5 @@ single-initiator model, and a `session.init` handshake, all superseded — see t
 `## Superseded (historical)` section). Conformance is measured by the Go side passing the same
 wire vectors this repo's fake-engine harness already encodes (`test/bounded-contexts/authoring/testing/harness.test.ts` +
 `test/bounded-contexts/authoring/testing/*.e2e.test.ts`) — a spawned-process, real-stdio proof requiring no Go toolchain on
-the SDK side. Engine `MaxMessageBytes` MUST equal SDK `BATCH_CAP_BYTES` (`4194304`, 4 MiB) per
+the SDK side. Engine `MaxMessageBytes` MUST equal SDK `BATCH_CAP_BYTES` (`67108864`, 64 MiB) per
 the Frame-Cap Constant clause above.

@@ -87,7 +87,7 @@ create("src/index.ts", {
 - `templateFile` is only usable inside a Session started with `packageDir` — there is no
   resolution anchor otherwise (`reason: "invalid-input"`, never a silent cwd fallback).
 - A `templateFile` that is binary (a null byte or invalid UTF-8 anywhere in the file) or
-  larger than the 4 MiB inline-render limit fails loud with `reason: "invalid-input"` — it
+  larger than the 64 MiB inline-render limit fails loud with `reason: "invalid-input"` — it
   never silently falls back to a by-reference copy.
 - A `templateFile` that is missing, is not a regular file, or can't be read surfaces
   `reason: "source-not-found" | "source-not-regular-file" | "source-unreadable"` — the
@@ -397,6 +397,32 @@ switch (classifyContent(content)) {
     break;
 }
 ```
+
+### A file over the read limit
+
+A read serves at most 8 MiB (8388608 bytes). Reading a larger file rejects with
+`ReadTooLargeError`, from `@pbuilder/sdk/commons`, which carries the file's `path`, its `size`
+and the `limit`, all in bytes. Catching it leaves the run usable, so an evaluation can skip
+the file or report it and go on; the run's other writes still commit. Uncaught, the factory
+fails with a message that names the path and the limit, and nothing is written.
+
+```ts
+import { find, ReadTooLargeError } from "@pbuilder/sdk/commons";
+
+let content: string | undefined;
+try {
+  content = await find("dist/bundle.js").read();
+} catch (error) {
+  if (!(error instanceof ReadTooLargeError)) throw error;
+  skipped.push(`${error.path} (${error.size} bytes)`);
+}
+```
+
+A dialect handle reads the same way. `read()` and `inspect()` reject with the error. A chainable
+op such as `.modify()` returns no promise of its own, so the next `await` of the handle throws
+it, and a handle that is never awaited fails the factory when the run ends. Catching the error
+from a later `read()` or `inspect()` on the same handle covers that op too, since it is the same
+file and the same limit: its edit is dropped and the run goes on.
 
 ## Many files at once: `glob(pattern, { ignore })`
 

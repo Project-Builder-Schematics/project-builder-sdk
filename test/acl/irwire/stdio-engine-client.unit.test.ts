@@ -6,7 +6,8 @@ import { describe, it, expect } from "bun:test";
 import type { EngineClient } from "../../../src/bounded-contexts/authoring/domain/ports/engine-client.ts";
 import { EmitRejection } from "../../../src/bounded-contexts/authoring/domain/ports/emit-rejection.ts";
 import { serializedBatchBytes, type Batch } from "../../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
-import { BATCH_CAP_BYTES, EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES } from "../../../src/shared-kernel/batch-cap.ts";
+import { BATCH_CAP_BYTES, EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES, SOURCE_READ_CAP_BYTES } from "../../../src/shared-kernel/batch-cap.ts";
+import { ReadTooLargeError } from "../../../src/commons/index.ts";
 import { ContractFake } from "../../../src/bounded-contexts/authoring/testing/contract-fake.ts";
 import {
   FIXTURE_PATH,
@@ -997,5 +998,52 @@ describe("invoke — running a child schematic (A-9, engine contract on sdk#94)"
 
     expect(caught).toBeInstanceOf(EmitRejection);
     expect((caught as EmitRejection).code).toBe("unknown");
+  });
+});
+
+describe("read — a file over the engine's read limit (-32007, engine#382)", () => {
+  const failing = (error: Record<string, unknown>) =>
+    new ScriptedChannel((req) => ({ type: "response", id: req.id, error }));
+  const OVER = SOURCE_READ_CAP_BYTES + 1;
+
+  it("-32007 rejects as ReadTooLargeError naming the path, the size and the limit", async () => {
+    const caught = await new StdioEngineClient(
+      failing({
+        code: -32007,
+        message: `read of "big.txt" exceeds MaxSourceReadBytes (8 MiB): ${OVER} bytes`,
+        data: { path: "big.txt", size: OVER, limit: SOURCE_READ_CAP_BYTES },
+      })
+    )
+      .read("big.txt")
+      .catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(ReadTooLargeError);
+    expect((caught as ReadTooLargeError).path).toBe("big.txt");
+    expect((caught as ReadTooLargeError).size).toBe(OVER);
+    expect((caught as ReadTooLargeError).limit).toBe(8388608);
+    expect((caught as Error).message).toBe(`the file "big.txt" is ${OVER} bytes, over the read limit of 8388608 bytes`);
+  });
+
+  it("a -32007 reply without its data stays an IntentRejectedError carrying the engine's message", async () => {
+    const caught = await new StdioEngineClient(failing({ code: -32007, message: "read too large" }))
+      .read("big.txt")
+      .catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(IntentRejectedError);
+    expect(caught).not.toBeInstanceOf(ReadTooLargeError);
+    expect((caught as Error).message).toBe("read too large");
+  });
+
+  it("ContractFake rejects a read over the limit the same way and serves a file exactly at it", async () => {
+    const atLimit = "a".repeat(SOURCE_READ_CAP_BYTES);
+    const fake = new ContractFake({ seed: { "big.txt": `${atLimit}a`, "edge.txt": atLimit } });
+
+    const caught = await fake.read("big.txt").catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(ReadTooLargeError);
+    expect((caught as ReadTooLargeError).path).toBe("big.txt");
+    expect((caught as ReadTooLargeError).size).toBe(OVER);
+    expect((caught as ReadTooLargeError).limit).toBe(SOURCE_READ_CAP_BYTES);
+    expect(await fake.read("edge.txt")).toBe(atLimit);
   });
 });

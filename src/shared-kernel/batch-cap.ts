@@ -2,11 +2,10 @@
 // runner bootstrap and Authoring's engine client. Kept free of any context's types: the cap
 // is compared on byte counts only.
 
-// ADR-0019: 4 MiB cap on Buffer.byteLength(JSON.stringify(batch), 'utf8') — the fake
-// (engine stand-in) enforces this at emit, never the SDK (ADR-0018). Provenance: an
-// SDK-chosen placeholder, not engine-confirmed; cheap to change until the Stage 6
-// semver freeze.
-export const BATCH_CAP_BYTES = 4 * 1024 * 1024;
+// ADR-0019: 64 MiB cap on Buffer.byteLength(JSON.stringify(batch), 'utf8') — the fake
+// (engine stand-in) enforces this at emit, never the SDK (ADR-0018). It mirrors the engine's
+// MaxMessageBytes by value (engine#382 raised both from 4 MiB).
+export const BATCH_CAP_BYTES = 64 * 1024 * 1024;
 
 // REQ-WPS-04 / fit-32 (cap-single-source): the ONE `> BATCH_CAP_BYTES` comparison in the
 // whole codebase. Both legs measure bytes: the OUTBOUND leg (a serialized Batch plus the
@@ -38,3 +37,7 @@ export const EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES =
 // The author-visible outbound batch budget: the largest serialized Batch that is
 // GUARANTEED to fit an ir.emit frame body within BATCH_CAP_BYTES for any request id.
 export const EMIT_BATCH_BUDGET_BYTES = BATCH_CAP_BYTES - EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES;
+
+// The engine's MaxSourceReadBytes (engine#382): the largest file one tree.read serves. A larger
+// file answers -32007; the ContractFake enforces the same limit on its reads.
+export const SOURCE_READ_CAP_BYTES = 8 * 1024 * 1024;

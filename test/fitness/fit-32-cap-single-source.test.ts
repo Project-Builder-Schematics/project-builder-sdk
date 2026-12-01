@@ -25,8 +25,8 @@ const HARNESS_DIR = join(PROJECT_ROOT, "test/bounded-contexts/authoring/testing"
 // position — a re-derived comparison, never the shared `exceedsBatchCap` call.
 const REDERIVED_COMPARISON_PATTERNS: readonly RegExp[] = [/>\s*BATCH_CAP_BYTES\b/, /\bBATCH_CAP_BYTES\s*</];
 // The cap's numeric value, spelled out instead of imported — matches the literal in either
-// its decimal or `4 * 1024 * 1024`-style multiplication form.
-const LITERAL_CAP_PATTERNS: readonly RegExp[] = [/\b4194304\b/, /4\s*\*\s*1024\s*\*\s*1024\b/];
+// its decimal or `64 * 1024 * 1024`-style multiplication form.
+const LITERAL_CAP_PATTERNS: readonly RegExp[] = [/\b67108864\b/, /\b64\s*\*\s*1024\s*\*\s*1024\b/];
 
 function capSourceViolations(source: string, relPath: string): string[] {
   const violations: string[] = [];
@@ -96,13 +96,13 @@ describe("fit-32 — cap-single-source (BATCH_CAP_BYTES imported, exceedsBatchCa
   });
 
   // RED-PROOF: a planted spelled-out literal (either form) is caught.
-  it("[red-proof] a planted literal 4194304 is flagged", () => {
-    const fixture = `export const LOCAL_CAP = 4194304;`;
+  it("[red-proof] a planted literal 67108864 is flagged", () => {
+    const fixture = `export const LOCAL_CAP = 67108864;`;
     expect(capSourceViolations(fixture, "src/transport/sneaky-literal.ts").length).toBeGreaterThan(0);
   });
 
-  it("[red-proof] a planted `4 * 1024 * 1024` literal is flagged", () => {
-    const fixture = `export const LOCAL_CAP = 4 * 1024 * 1024;`;
+  it("[red-proof] a planted `64 * 1024 * 1024` literal is flagged", () => {
+    const fixture = `export const LOCAL_CAP = 64 * 1024 * 1024;`;
     expect(capSourceViolations(fixture, "src/transport/sneaky-literal-2.ts").length).toBeGreaterThan(0);
   });
 
