@@ -69,6 +69,27 @@ export interface CreateFromTemplateFileOptions {
   force?: boolean;
 }
 
+const CREATE_OPTION_KEYS = new Set(["template", "templateFile", "options", "force"]);
+
+function createRejection(path: string, message: string): AuthoringError {
+  return new AuthoringError({ verb: "create", path, reason: "invalid-input", appliedCount: 0, message });
+}
+
+// Bun runs factories without a typecheck, so a mistyped key would otherwise reach the engine
+// and come back unclassified. Keys are named; values never are.
+function assertCreateOptionKeys(path: string, opts: unknown): void {
+  const call = `create(${JSON.stringify(path)})`;
+  const keys = typeof opts === "object" && opts !== null ? Object.keys(opts) : [];
+  const unknown = keys.filter((key) => !CREATE_OPTION_KEYS.has(key));
+  if (unknown.length > 0) {
+    const named = unknown.map((key) => `the option ${JSON.stringify(key)} is not one create accepts`).join("; ");
+    throw createRejection(path, `invalid input: ${call}: ${named}; it takes "template" or "templateFile", "options" and "force"`);
+  }
+  if (keys.includes("template") === keys.includes("templateFile")) {
+    throw createRejection(path, `invalid input: ${call}: create needs exactly one of "template" and "templateFile"`);
+  }
+}
+
 /**
  * Schedules a file-creation directive and returns a `WritableHandle` for chaining.
  * The file is written when the session flushes — on the next `read()` call (REQ-KIT-02)
@@ -84,7 +105,9 @@ export interface CreateFromTemplateFileOptions {
  *
  * `templateFile` is a THIRD overload (REQ-FEH-01): pass a package-local path instead of an
  * inline `template` string — its content is read at emission time and becomes the
- * directive's `template` field. `template` and `templateFile` are mutually exclusive forms;
+ * directive's `template` field. Any other option key, or neither or both of `template` and
+ * `templateFile`, throws an `invalid-input` `AuthoringError` at the call, naming the key (A-137).
+ * `template` and `templateFile` are mutually exclusive forms;
  * only usable inside a factory invocation started with packageDir (there is no resolution anchor
  * to read a package-local file against otherwise — `invalid-input`, never a cwd fallback).
  * `templateFile`'s VALUE is a literal package-relative path, read verbatim by CONTENT —
@@ -114,6 +137,7 @@ export function create<S>(
 export function create(path: string, opts: CreateOptions): WritableHandle;
 export function create(path: string, opts: CreateFromTemplateFileOptions): WritableHandle;
 export function create(path: string, opts: CreateOptions | CreateFromTemplateFileOptions): WritableHandle {
+  assertCreateOptionKeys(path, opts);
   return verbs.create(path, opts, (options) =>
     "templateFile" in opts ? readTemplateFile(opts.templateFile, path, options, opts.force) : opts.template
   );

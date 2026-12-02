@@ -8,6 +8,18 @@ for them, not a summary claiming no migration is needed.
 
 ## 0.27.0 (not yet released)
 
+### create checks its options when it is called
+
+- **Changed**: `create` rejects a call whose options it does not take, with an `invalid-input`
+  `AuthoringError` thrown at the call, before anything is staged (#306, A-137). Bun runs a
+  factory without a typecheck, so a typo such as `{ content: "..." }` used to reach the engine
+  and come back as `unknown — the SDK could not classify this failure`. Now the error names the
+  path and the key: `create("src/x.ts"): the option "content" is not one create accepts`. A call
+  with neither `template` nor `templateFile`, or with both, fails with `create needs exactly one
+  of "template" and "templateFile"`. **Migration**: a call that passed both used to keep
+  `templateFile` and drop `template` silently; pass only the one you mean. `options` is still
+  optional.
+
 ### A JSON Schema for schema.json
 
 - **Added**: the package ships `schemas/schematic-input.schema.json` (draft 2020-12), the
