@@ -10,6 +10,7 @@ export type { AuthoringVerb, AuthoringReason, AuthoringOrigin };
 export { classifyContent } from "../../../domain/services/classify-content.ts";
 export type { ContentState } from "../../../domain/services/classify-content.ts";
 export { find, glob, invoke, replaceContent, remove, rename, move, copy, pendingDirectives } from "../../../application/usecases/authoring-verbs/index.ts";
+export type { InvokeRegistry } from "../../../application/usecases/authoring-verbs/index.ts";
 export { ChildFailedError, UndeclaredCollectionError, InvokeUnavailableError, FrameDepthExceededError, UnknownSchematicError } from "../../../domain/valueobjects/invoke-error.ts";
 export { ReadTooLargeError } from "../../../domain/valueobjects/read-error.ts";
 export type { ChildFailureReason } from "../../../domain/valueobjects/invoke-error.ts";
@@ -62,7 +63,9 @@ export interface CreateFromTemplateFileOptions {
  *
  * `templateFile` is a THIRD overload (REQ-FEH-01): pass a package-local path instead of an
  * inline `template` string — its content is read at emission time and becomes the
- * directive's `template` field. `template` and `templateFile` are mutually exclusive forms;
+ * directive's `template` field. Any other option key, or neither or both of `template` and
+ * `templateFile`, throws an `invalid-input` `AuthoringError` at the call, naming the key (A-137).
+ * `template` and `templateFile` are mutually exclusive forms;
  * only usable inside a factory invocation started with packageDir (there is no resolution anchor
  * to read a package-local file against otherwise — `invalid-input`, never a cwd fallback).
  * `templateFile`'s VALUE is a literal package-relative path, read verbatim by CONTENT —

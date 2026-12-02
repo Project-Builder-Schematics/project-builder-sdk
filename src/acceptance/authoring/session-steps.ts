@@ -3,9 +3,18 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as commons from "../../commons/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
-import { expectSuccess, factoryRun, ranRun } from "../shared/factory-run.ts";
+import { endedRun, expectSuccess, factoryRun, ranRun } from "../shared/factory-run.ts";
 
 const PACKAGE_ROOT = join(import.meta.dir, "../../..");
+
+/** The message of the run's `invalid-input` rejection from `create`. */
+function createFailure(world: World): string {
+  factoryRun(world).failureExpected = true;
+  const error = endedRun(world).error;
+  expect(error).toBeInstanceOf(commons.AuthoringError);
+  expect((error as commons.AuthoringError).reason).toBe("invalid-input");
+  return (error as commons.AuthoringError).message;
+}
 
 /** CATALOG: a list is written `verb path`, separated by a comma and a space. */
 const listed = (entries: readonly string[]): string => entries.join(", ");
@@ -48,6 +57,23 @@ export const SESSION_STEPS: readonly StepDefinition[] = [
       void factoryRun(world).actions.push(() => {
         commons.create(path as string, { template: text as string, options: {} });
       }),
+  },
+  {
+    phrase: 'the author creates the file "{path}" with the options:',
+    run: (world, [path, table]) => {
+      const opts = Object.fromEntries((table as string[][]).slice(1).map(([option, value]) => [option!, JSON.parse(value!)]));
+      void factoryRun(world).actions.push(() => {
+        commons.create(path as string, opts as never);
+      });
+    },
+  },
+  {
+    phrase: 'the factory fails because the option "{option}" is not one create accepts',
+    run: (world, [option]) => void expect(createFailure(world)).toContain(`the option "${option as string}" is not one create accepts`),
+  },
+  {
+    phrase: 'the factory fails because create needs exactly one of "template" and "templateFile"',
+    run: (world) => void expect(createFailure(world)).toContain('create needs exactly one of "template" and "templateFile"'),
   },
   {
     phrase: 'the author removes the file "{path}"',
