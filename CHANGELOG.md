@@ -6,7 +6,11 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## 0.27.0 (not yet released)
+## 0.27.0
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later. The new
+`schemas/schematic-input.schema.json` ships in the package for a scaffold's `$schema` to
+point at.
 
 ### create checks its options when it is called
 
