@@ -184,7 +184,7 @@ export const HANDLE_STEPS: readonly StepDefinition[] = [
       writeFileSync(join(dir, "schema.json"), JSON.stringify({ properties: {} }));
       writeFileSync(
         join(dir, "factory.js"),
-        `import { find } from "@pbuilder/sdk/commons";\nexport default async () => { await find(${JSON.stringify(path)}).read(); };\n`
+        `import { find } from ${JSON.stringify(pathToFileURL(join(PROJECT_ROOT, "src/commons/index.ts")).href)};\nexport default async () => { await find(${JSON.stringify(path)}).read(); };\n`
       );
       try {
         const cap = Number(limit);
