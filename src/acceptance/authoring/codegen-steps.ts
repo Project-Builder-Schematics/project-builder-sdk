@@ -1,6 +1,7 @@
 import { expect } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import Ajv2020, { type ErrorObject } from "ajv/dist/2020";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { PROJECT_ROOT } from "../shared/runner-process.ts";
 import { scratchDirectory } from "../shared/scratch.ts";
@@ -14,9 +15,14 @@ function packages(world: World): Map<string, string> {
   return world.codegenPackages as Map<string, string>;
 }
 
-function declare(world: World, name: string, input: string, type: string, result: string | undefined): void {
+/** A-138: the JSON Schema the SDK publishes for `schema.json`. */
+const validateInputs = new Ajv2020({ allErrors: true }).compile(
+  JSON.parse(readFileSync(join(PROJECT_ROOT, "schemas/schematic-input.schema.json"), "utf-8")) as object
+);
+
+function declare(world: World, name: string, input: string, type: string, result: string | undefined, labelled = true): void {
   const dir = scratchDirectory("codegen-");
-  const schema = { properties: { [input]: { type, label: input } }, ...(result === undefined ? {} : { result: { type: result } }) };
+  const schema = { properties: { [input]: { type, ...(labelled ? { label: input } : {}) } }, ...(result === undefined ? {} : { result: { type: result } }) };
   writeFileSync(join(dir, "schema.json"), JSON.stringify(schema));
   packages(world).set(name, dir);
 }
@@ -66,6 +72,10 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
   {
     phrase: 'a schematic "{name}" declaring the input "{input}" of type "{type}" and no Result',
     run: (world, [name, input, type]) => declare(world, name as string, input as string, type as string, undefined),
+  },
+  {
+    phrase: 'a schematic "{name}" declaring the input "{input}" of type "{type}" without a label',
+    run: (world, [name, input, type]) => declare(world, name as string, input as string, type as string, undefined, false),
   },
   {
     phrase: 'the codegen runs for the schematic "{name}"',
@@ -121,10 +131,34 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
   {
     phrase: 'the codegen fails naming the input "{input}"',
     run: (world, [input]) => {
-      const diagnostic = failure(world);
-      expect(diagnostic).toContain("declares the input");
-      expect(diagnostic).toContain(input as string);
+      expect(failure(world)).toContain(input as string);
     },
+  },
+  {
+    phrase: 'the codegen failure names the missing key "{key}"',
+    run: (world, [key]) => void expect(failure(world)).toContain(`is missing a ${key as string}`),
+  },
+  {
+    phrase: 'the schema.json of the schematic "{name}" is validated against the JSON Schema the SDK publishes',
+    run: (world, [name]) => {
+      const dir = packages(world).get(name as string);
+      if (dir === undefined) throw new Error(`no schematic "${name as string}" was declared`);
+      validateInputs(JSON.parse(readFileSync(join(dir, "schema.json"), "utf-8")));
+      world.inputValidation = validateInputs.errors ?? [];
+    },
+  },
+  {
+    phrase: 'the validation fails naming the input "{input}" and the missing key "{key}"',
+    run: (world, [input, key]) =>
+      void expect(world.inputValidation as ErrorObject[]).toContainEqual(expect.objectContaining({
+        instancePath: `/properties/${input as string}`,
+        keyword: "required",
+        params: { missingProperty: key },
+      })),
+  },
+  {
+    phrase: "the schema.json is valid against the JSON Schema the SDK publishes",
+    run: (world) => void expect(world.inputValidation).toEqual([]),
   },
   {
     phrase: "the codegen fails because an evaluation schematic declares a Result",

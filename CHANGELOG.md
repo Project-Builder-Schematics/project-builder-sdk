@@ -6,6 +6,18 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.27.0 (not yet released)
+
+### A JSON Schema for schema.json
+
+- **Added**: the package ships `schemas/schematic-input.schema.json` (draft 2020-12), the
+  contract of a schematic's `schema.json` (#307, A-138). It runs the checks `pbuilder-codegen`
+  runs: every input declares a `type` (`string`, `number`, `boolean` or `enum`) and a `label`,
+  an enum lists its choices as strings, and no input is named `__proto__`, `constructor` or
+  `prototype`. Point `$schema` at `./node_modules/@pbuilder/sdk/schemas/schematic-input.schema.json`
+  and an editor flags a missing label while you write, instead of codegen refusing it later
+  with `property "path" is missing a label`. Codegen itself does not change.
+
 ## 0.26.0
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later. An engine that does

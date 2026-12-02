@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Project-Builder-Schematics/project-builder-sdk/schemas/schematic-input.schema.json",
+  "title": "schema.json",
+  "description": "The inputs of a schematic, and the Result it returns. pbuilder-codegen applies the same checks.",
+  "type": "object",
+  "required": [
+    "properties"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Path or URL of this schema."
+    },
+    "properties": {
+      "type": "object",
+      "description": "Inputs by name.",
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "__proto__",
+            "constructor",
+            "prototype"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/input"
+      }
+    },
+    "result": {
+      "type": "object",
+      "description": "The Result the factory returns. Without it, the factory returns nothing."
+    }
+  },
+  "$defs": {
+    "input": {
+      "type": "object",
+      "required": [
+        "type",
+        "label"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "string",
+            "number",
+            "boolean",
+            "enum"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "description": "The text a prompt shows for this input."
+        },
+        "description": {
+          "description": "What this input is for."
+        },
+        "choices": {
+          "description": "The values an enum input takes."
+        },
+        "default": {
+          "description": "The value used when the input is not given."
+        },
+        "required": {
+          "description": "true when the input must be given."
+        }
+      },
+      "if": {
+        "properties": {
+          "type": {
+            "const": "enum"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "choices"
+        ],
+        "properties": {
+          "choices": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
