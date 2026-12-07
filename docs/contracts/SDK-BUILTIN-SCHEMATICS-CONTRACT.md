@@ -33,7 +33,7 @@ where noted):
 
 | Input | Default | Meaning |
 |---|---|---|
-| `name` | workspace `package.json` `name` + `-schematics`, else the workspace directory name | Package name |
+| `name` | workspace `package.json` `name` + `-schematics`; required when that `package.json` declares no name | Package name |
 | `directory` | `library` | Library folder, relative to the workspace root |
 | `registry` | `github` | `npm`, `github`, `codeartifact` or `custom` |
 | `domain`, `domainOwner`, `region`, `repository` | none | Required when `registry` is `codeartifact` |

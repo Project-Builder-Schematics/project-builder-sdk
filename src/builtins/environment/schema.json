@@ -4,7 +4,7 @@
       "type": "string",
       "required": false,
       "label": "Package name",
-      "description": "Name of the published package. Defaults to the workspace package.json name plus \"-schematics\", else the workspace directory name."
+      "description": "Name of the published package. Defaults to the workspace package.json name plus \"-schematics\"; required when that package.json declares no name."
     },
     "directory": {
       "type": "string",

@@ -1,6 +1,5 @@
 /** CA-25/CA-26/CA-27: the `environment` built-in writes the library folder of the JS environment. */
 import { expect, it } from "bun:test";
-import { basename } from "node:path";
 import { runFactoryForTest } from "../../src/testing/index.ts";
 import environment from "../../src/builtins/environment/factory.ts";
 
@@ -41,9 +40,9 @@ it("defaults the name to the workspace package name plus -schematics", async () 
   expect(json("library/package.json").name).toBe("@acme/host-schematics");
 });
 
-it("defaults the name to the workspace directory when there is no package.json", async () => {
-  const { json } = await run({});
-  expect(json("library/package.json").name).toBe(basename(process.cwd()));
+it("refuses to guess a name when the workspace package.json declares none", async () => {
+  expect(await refused({})).toContain("the input name is required");
+  expect(await refused({}, { "package.json": "{}" })).toContain("the input name is required");
 });
 
 it("github is the default registry and .npmrc names the token through NPM_TOKEN", async () => {
@@ -104,7 +103,8 @@ it("leaves the bundler configuration of the project untouched", async () => {
 });
 
 
-const refused = async (input: Parameters<typeof environment>[0]) => String((await runFactoryForTest(environment, input, { packageDir })).error);
+const refused = async (input: Parameters<typeof environment>[0], seed: Record<string, string> = {}) =>
+  String((await runFactoryForTest(environment, input, { seed, packageDir })).error);
 
 it("refuses a custom url that carries a newline, credentials, a query or a hash", async () => {
   const urls = ["https://x.com/\nalways-auth=true\n//evil/:_authToken=abc", "https://tok:secret@x.com/", "https://x.com/?a=b", "https://x.com/#h", "not a url"];

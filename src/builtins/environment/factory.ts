@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { basename, posix } from "node:path";
+import { posix } from "node:path";
 import { create, find } from "../../index.ts";
 
 type Registry = "npm" | "github" | "codeartifact" | "custom";
@@ -23,7 +23,8 @@ async function defaultName(): Promise<string> {
     const name: unknown = JSON.parse(raw).name;
     if (typeof name === "string" && name !== "") return `${name}-schematics`;
   }
-  return basename(process.cwd());
+  // The runner does not run in the workspace directory, so its name is no fallback.
+  throw new Error("the input name is required when the workspace package.json declares no name");
 }
 
 function requireInputs(input: Input, registry: Registry, keys: (keyof Input)[]): void {
