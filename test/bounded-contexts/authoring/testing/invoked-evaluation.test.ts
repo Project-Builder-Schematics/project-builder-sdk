@@ -1,5 +1,5 @@
 /**
- * A-120/A-121 through invoke: an invoked evaluation schematic returns its Findings to the parent
+ * A-120/A-121 through invoke: an invoked evaluator returns its Findings to the parent
  * as its Result, an `error` finding is not a child failure, and a finding the parent passes on
  * keeps the `source` of the child that produced it. The child runs in a read-only Frame (E-24):
  * its edits never reach the parent.
@@ -15,7 +15,7 @@ const portCheck: ChildSchematic = { role: "evaluation", factory: () => ({ items:
 
 type Findings = { items: Array<{ [key: string]: unknown }> };
 
-describe("a generator invoking an evaluation schematic", () => {
+describe("a generator invoking an evaluator", () => {
   it("receives its Findings as the Result, each with the child's source, and no child failure", async () => {
     let received: unknown;
     const { error } = await runFactoryForTest(async () => void (received = await invoke("app:port-check")), undefined, {

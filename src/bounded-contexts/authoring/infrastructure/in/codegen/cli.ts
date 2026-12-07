@@ -64,11 +64,11 @@ export class RoleContractFailure extends Error {
 
 function checkEvaluationSchema(schema: Schema): void {
   if (schema.result !== undefined) {
-    throw new RoleContractFailure("an evaluation schematic declares a Result, which the role fixes as Findings");
+    throw new RoleContractFailure("an evaluator declares a Result, which the role fixes as Findings");
   }
   const imposed = schema.properties.find((property) => SCOPE_INPUTS.includes(property.key));
   if (imposed !== undefined) {
-    throw new RoleContractFailure(`an evaluation schematic declares the input ${JSON.stringify(imposed.key)}, which the role imposes`);
+    throw new RoleContractFailure(`an evaluator declares the input ${JSON.stringify(imposed.key)}, which the role imposes`);
   }
 }
 

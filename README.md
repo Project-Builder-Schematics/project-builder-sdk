@@ -258,13 +258,13 @@ cycles, `undefined` or non-finite numbers. Its JSON encoding may take at most 1 
 fails, the run fails with an `AuthoringError` whose reason is `invalid-result`, and nothing
 is written. A declared `null` is a Result and is returned as `null`.
 
-## Evaluation schematics
+## Evaluators
 
 A schematic whose Collection definition entry declares `"role": "evaluation"` reads the
 workspace and returns `Findings`, which the role fixes as its Result (A-120). It declares no
 `result` in `schema.json`, and no input named `include` or `exclude`; codegen refuses either.
 Codegen reads the role only in project mode (`pbuilder-codegen` or `--project`), since a single
-directory has no Collection definition entry. For an evaluation schematic it emits `Findings`
+directory has no Collection definition entry. For an evaluator it emits `Findings`
 as the `Result` type, and adds the scope inputs `include` and `exclude`, arrays of globs, to
 `Input` (A-122):
 
@@ -298,7 +298,7 @@ before the Result leaves the schematic (A-124). A finding without `path` is alwa
 is not narrowed, so a check can read the files it compares against (A-125). Every verb a
 generator has is offered as well; the engine discards an evaluation Frame's edits (A-126).
 
-Any factory may `invoke` an evaluation schematic, for example a generator checking what it
+Any factory may `invoke` an evaluator, for example a generator checking what it
 generated. The child's `Findings` come back as its Result, each finding sourced with the
 child's qualified name, and a finding with the severity `error` is not a child failure: the
 parent decides what to do with it. An evaluation that composes others may hand a child's
@@ -665,7 +665,7 @@ Three things to know:
   It is `undefined` when the factory declares none or the run failed.
 
 - `role: "evaluation"` with `name: "collection:schematic"` runs the factory as an
-  [evaluation schematic](#evaluation-schematics): `result.result` holds its Findings with their
+  [evaluator](#evaluators): `result.result` holds its Findings with their
   `source`, narrowed to the scope of the `include` and `exclude` inputs.
 
 - `result.reads` counts the reads the engine served for each path, so a test can check
