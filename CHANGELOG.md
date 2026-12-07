@@ -6,6 +6,19 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.27.1
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### pbuilder-codegen says "evaluator"
+
+- **Changed**: the `pbuilder-codegen` messages for a schematic with the role `evaluation` call it an
+  evaluator, the term the rules and the CLI now use (#328). They read `an evaluator declares a
+  Result, which the role fixes as Findings` and `an evaluator declares the input "include", which
+  the role imposes` (or `"exclude"`). Only the wording changed: the role value stays `evaluation`,
+  and the exit code and the failure are the same. **Migration**: a script that matches the old
+  text `an evaluation schematic declares` must match `an evaluator declares` instead.
+
 ## 0.27.0
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later. The new
