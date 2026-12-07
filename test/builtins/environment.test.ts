@@ -1,5 +1,8 @@
 /** CA-25/CA-26/CA-27: the `environment` built-in writes the library folder of the JS environment. */
 import { expect, it } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { runFactoryForTest } from "../../src/testing/index.ts";
 import environment from "../../src/builtins/environment/factory.ts";
 
@@ -144,3 +147,24 @@ it("writes only registry and token lines in every .npmrc", async () => {
     if (registry !== undefined) expect(registry).not.toMatch(/[\s@?#]/);
   }
 });
+
+it("builds the library as ESM whatever the workspace package.json declares", async () => {
+  const { file } = await run({ name: "acme-lib" });
+  const root = mkdtempSync(join(tmpdir(), "environment-esm-"));
+  mkdirSync(join(root, "library"));
+  mkdirSync(join(root, "schematics/s"), { recursive: true });
+  writeFileSync(join(root, "package.json"), '{"name":"host"}');
+  writeFileSync(join(root, "library/tsconfig.json"), file("library/tsconfig.json") as string);
+  writeFileSync(join(root, "schematics/s/helper.ts"), "export const answer = 42;\n");
+  writeFileSync(
+    join(root, "schematics/s/factory.ts"),
+    'import { answer } from "./helper.ts";\nexport default function factory(): number {\n  return answer;\n}\n',
+  );
+  const tsc = new URL("../../node_modules/.bin/tsc", import.meta.url).pathname;
+  const build = Bun.spawnSync([tsc, "-p", "tsconfig.json"], { cwd: join(root, "library") });
+  expect(build.stdout.toString() + build.stderr.toString()).toBe("");
+  const emitted = readFileSync(join(root, "library/dist/schematics/s/factory.js"), "utf8");
+  expect(emitted).toContain("export default function factory");
+  expect(emitted).toContain('from "./helper.js"');
+  expect(emitted).not.toMatch(/module\.exports|exports\.default/);
+}, 30_000);

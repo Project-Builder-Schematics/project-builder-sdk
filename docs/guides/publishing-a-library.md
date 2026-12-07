@@ -13,7 +13,7 @@ discovery contract are in [SDK built-in schematics](../contracts/SDK-BUILTIN-SCH
 | File | Purpose |
 |---|---|
 | `package.json` | Name, `version` `0.0.0`, the scripts below, `publishConfig`, a `pbuilder.manifest` reference to the root Manifest, and `@pbuilder/sdk` as dev and peer dependency |
-| `tsconfig.json` | Compiles `../schematics/**/*.ts` into `dist/` with `tsc` |
+| `tsconfig.json` | Compiles `../schematics/**/*.ts` into `dist/` with `tsc`, always as ES modules (`module: "ES2022"`), whatever `type` the workspace `package.json` declares |
 | `.npmrc` | The registry and the token, read from `${NPM_TOKEN}` (never a literal) |
 | `.gitignore` | `dist`, `node_modules` and the generated `project-builder.json` |
 

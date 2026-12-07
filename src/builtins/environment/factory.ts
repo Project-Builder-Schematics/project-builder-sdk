@@ -105,8 +105,10 @@ export default async function environment(input: Input): Promise<void> {
   const tsconfig = {
     compilerOptions: {
       target: "ES2022",
-      module: "NodeNext",
-      moduleResolution: "NodeNext",
+      // Not NodeNext: it picks CJS or ESM per file from the nearest package.json, and the sources
+      // sit under the workspace root, which may declare no "type".
+      module: "ES2022",
+      moduleResolution: "bundler",
       rewriteRelativeImportExtensions: true,
       rootDir: "..",
       outDir: "dist",
