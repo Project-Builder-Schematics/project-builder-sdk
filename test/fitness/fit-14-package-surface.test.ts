@@ -93,7 +93,7 @@ const SECRET_CONTENT_PATTERNS: Array<{ name: string; pattern: RegExp }> = [
   { name: "npm token", pattern: /\bnpm_[A-Za-z0-9]{36}\b/ },
   { name: "GitHub token", pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{80,255})\b/ },
   { name: "AWS access key", pattern: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/ },
-  { name: "npm _authToken line", pattern: /_authToken\s*=\s*(?!\\?\$\{)\S/ },
+  { name: "npm _authToken line", pattern: /_authToken\s*=\s*(?!\\?\$\{[A-Za-z_]\w*\}[`"\x27;,)\s]*$)\S/m },
 ];
 
 function scanContentForSecrets(files: Array<{ path: string; content: string }>): string[] {
@@ -217,6 +217,14 @@ describe("FIT-14 — package surface guard (baseline diff)", () => {
   // RED-PROOF: each credential shape in a simulated shipped file is caught, and the finding names
   // the file and the pattern, never the value. The fake values are built here, so no
   // credential-shaped literal sits in the repository.
+  it("an _authToken value is exempt only when it is a whole ${NAME} reference", () => {
+    const auth = `_auth${"Token"}`;
+    const flagged = (value: string) => scanContentForSecrets([{ path: "f", content: `//h/:${auth}=${value}\n` }]).length;
+    for (const value of ["${X}literal", "${", " ${", "${X", "abc${X}"]) expect(flagged(value)).toBe(1);
+    for (const value of ["${NPM_TOKEN}", "\\${NPM_TOKEN}"]) expect(flagged(value)).toBe(0);
+    expect(scanContentForSecrets([{ path: "f", content: `return `+"`//h/:"+`${auth}=\\${"$"}{NPM_TOKEN}`+"`;" }])).toEqual([]);
+  });
+
   it("[red-proof] REQ-FPS-07.4: credential-shaped content is caught without echoing it", () => {
     const fakes: Array<[string, string]> = [
       ["private key header", `-----BEGIN ${"RSA "}PRIVATE KEY-----\nMIIE`],

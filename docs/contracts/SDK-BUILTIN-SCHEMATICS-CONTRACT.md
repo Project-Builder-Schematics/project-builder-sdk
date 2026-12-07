@@ -41,8 +41,9 @@ where noted):
 
 It writes, in the library folder: `package.json`, `tsconfig.json`, `.gitignore` and, except for
 `codeartifact`, `.npmrc`. It never writes a Manifest and never reads or edits the bundler
-configuration of the project. A missing required input fails the run with a message naming the
-inputs.
+configuration of the project. A missing or invalid input (`name` against npm's name rules, `url` as an http(s) URL without
+credentials, query or hash, the CodeArtifact inputs as `[\w.-]+`) fails the run with a message naming
+the input, never its value.
 
 ## The build bin
 

@@ -17,6 +17,10 @@ discovery contract are in [SDK built-in schematics](../contracts/SDK-BUILTIN-SCH
 | `.npmrc` | The registry and the token, read from `${NPM_TOKEN}` (never a literal) |
 | `.gitignore` | `dist`, `node_modules` and the generated `project-builder.json` |
 
+The inputs `url`, `name`, `domain`, `domainOwner`, `region` and `repository` are validated: `url`
+must be an http(s) URL without credentials, query or hash, and the others take only the characters
+npm and AWS allow. A refused input never echoes its value.
+
 The compiler is always `tsc`. The SDK never detects the bundler the project already uses and
 never changes its configuration. If your collections live outside `schematics/`, widen the
 `include` of `tsconfig.json`.
@@ -59,10 +63,11 @@ It reads the Manifest named by `pbuilder.manifest` in `package.json` and writes
   `glob` or `sdk` object that ends up empty;
 - rebases the `path` of every collection to `./dist/<path>`, and copies the files `tsc` does not
   emit (`collection.json`, `schema.json`, templates; everything that is not `.ts`) next to the
-  compiled code. Factory pointers in a copied `collection.json` change from `.ts#` to `.js#`;
+  compiled code. Dotfiles and dot-directories (`.env`, `.npmrc`, `.secret/`) are never copied, and
+  a symlink that leaves the workspace is refused. Factory pointers in a copied `collection.json` change from `.ts#` to `.js#`;
 - never changes the workspace Manifest and never contacts a registry.
 
 It exits 1 with `pbuilder-build: <reason>` when `pbuilder.manifest` is missing, when a collection
-path leaves the workspace, or when the package Manifest would overwrite the workspace one.
+path leaves the workspace or names it whole, or when the package Manifest would overwrite the workspace one.
 
 Local dialect paths are copied as they are and are not compiled.

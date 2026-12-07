@@ -1,4 +1,4 @@
-import { cpSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, lstatSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isPlainObject } from "../../../domain/valueobjects/schema-model.ts";
 import { readObject } from "./project-codegen.ts";
@@ -30,11 +30,18 @@ export function buildPackage(packageRoot: string): void {
   dropKey(manifest, "glob", "exclude");
   dropKey(manifest, "sdk", "root");
 
-  // Copies what tsc does not emit (everything but .ts) next to the compiled code, and returns the rebased path.
+  const real = realpathSync(workspace);
+  const leaves = (path: string): boolean => {
+    const inside = relative(real, realpathSync(path));
+    return inside.startsWith("..") || isAbsolute(inside);
+  };
+
+  // Copies what tsc does not emit (everything but .ts and dotfiles) next to the compiled code, and returns the rebased path.
   const rebase = (path: string): string => {
     const absolute = resolve(workspace, path);
     const inside = relative(workspace, absolute);
-    if (inside.startsWith("..") || isAbsolute(inside)) throw new Error(`a path leaves the workspace: ${JSON.stringify(path)}`);
+    if (inside === "" || inside.startsWith("..") || isAbsolute(inside)) throw new Error(`a path must name a file or directory inside the workspace: ${JSON.stringify(path)}`);
+    if (leaves(absolute)) throw new Error(`a path leaves the workspace through a symlink: ${JSON.stringify(path)}`);
     const assets = statSync(absolute).isDirectory() ? absolute : dirname(absolute);
     const copied = join(packageRoot, PACKAGE_OUT_DIR, relative(workspace, assets));
     cpSync(assets, copied, {
@@ -42,6 +49,8 @@ export function buildPackage(packageRoot: string): void {
       filter: (src) => {
         const here = resolve(src);
         if (here === packageRoot || ["node_modules", ".git"].includes(basename(here))) return false;
+        if (here !== assets && basename(here).startsWith(".")) return false;
+        if (lstatSync(here).isSymbolicLink() && leaves(here)) throw new Error(`a symlink leaves the workspace: ${JSON.stringify(relative(workspace, here))}`);
         return statSync(here).isDirectory() || !here.endsWith(".ts");
       },
     });

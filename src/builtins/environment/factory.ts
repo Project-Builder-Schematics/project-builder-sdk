@@ -31,6 +31,22 @@ function requireInputs(input: Input, registry: Registry, keys: (keyof Input)[]):
   if (missing.length > 0) throw new Error(`the registry "${registry}" requires the inputs: ${missing.join(", ")}`);
 }
 
+const PACKAGE_NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
+const IDENTIFIER = /^[\w.-]+$/;
+
+// The URL ends up in .npmrc and package.json, so anything that could add a line, a key or a
+// credential is refused; the error never repeats the value.
+function registryUrl(raw: string): string {
+  let url: URL | undefined;
+  try {
+    url = /[\s\x00-\x1f@]/.test(raw) ? undefined : new URL(raw);
+  } catch {}
+  if (url === undefined || !/^https?:$/.test(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new Error("the input url must be an http(s) URL without whitespace, credentials, query or hash");
+  }
+  return url.origin + url.pathname;
+}
+
 // npm keys a token by the registry's host and path, with a trailing slash.
 function tokenLine(registryUrl: string): string {
   const { host, pathname } = new URL(registryUrl);
@@ -41,6 +57,7 @@ export default async function environment(input: Input): Promise<void> {
   const directory = input.directory || "library";
   const registry = input.registry ?? "github";
   const name = input.name || (await defaultName());
+  if (name.length > 214 || !PACKAGE_NAME.test(name)) throw new Error("the input name is not a valid npm package name; pass a valid name");
   const scope = name.startsWith("@") ? name.slice(0, name.indexOf("/")) : undefined;
 
   let publishConfig: Record<string, string> | undefined;
@@ -59,11 +76,15 @@ export default async function environment(input: Input): Promise<void> {
     npmrc = [...(scope ? [`${scope}:registry=${GITHUB_REGISTRY}`] : []), tokenLine(GITHUB_REGISTRY)];
   } else if (registry === "custom") {
     requireInputs(input, registry, ["url"]);
-    const url = input.url as string;
+    const url = registryUrl(input.url as string);
     publishConfig = { registry: url };
     npmrc = [...(scope ? [`${scope}:registry=${url}`] : []), tokenLine(url)];
   } else {
-    requireInputs(input, registry, ["domain", "domainOwner", "region", "repository"]);
+    const keys = ["domain", "domainOwner", "region", "repository"] as const;
+    requireInputs(input, registry, [...keys]);
+    for (const key of keys) {
+      if (!IDENTIFIER.test(input[key] as string)) throw new Error(`the input ${key} may only hold letters, digits, "_", "." and "-"`);
+    }
     scripts.login = `aws codeartifact login --tool npm --domain ${input.domain} --domain-owner ${input.domainOwner} --region ${input.region} --repository ${input.repository}`;
     scripts.release = "npm run login && npm publish";
   }

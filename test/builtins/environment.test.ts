@@ -103,3 +103,44 @@ it("leaves the bundler configuration of the project untouched", async () => {
   expect(file("vite.config.ts")).toBeUndefined();
 });
 
+
+const refused = async (input: Parameters<typeof environment>[0]) => String((await runFactoryForTest(environment, input, { packageDir })).error);
+
+it("refuses a custom url that carries a newline, credentials, a query or a hash", async () => {
+  const urls = ["https://x.com/\nalways-auth=true\n//evil/:_authToken=abc", "https://tok:secret@x.com/", "https://x.com/?a=b", "https://x.com/#h", "not a url"];
+  for (const url of urls) {
+    const error = await refused({ name: "@a/b", registry: "custom", url });
+    expect(error).toContain("url");
+    expect(error).not.toContain("secret");
+  }
+});
+
+it("refuses a package name that is not a valid npm name", async () => {
+  for (const name of ["@a\nregistry=https://evil/b", "@a\nregistry=https://evil/b/c", "UPPER", "@/x", "a b"]) {
+    expect(await refused({ name, registry: "github" })).toContain("name");
+  }
+});
+
+it("refuses codeartifact inputs that are not plain identifiers", async () => {
+  const base = { name: "x", registry: "codeartifact", domain: "d", domainOwner: "1", region: "r", repository: "q" } as const;
+  for (const key of ["domain", "domainOwner", "region", "repository"] as const) {
+    expect(await refused({ ...base, [key]: "d; curl evil|sh" })).toContain(key);
+  }
+});
+
+it("writes only registry and token lines in every .npmrc", async () => {
+  const line = /^(@[\w.~-]+:registry=https?:\/\/[^\s@?#]+|\/\/[^\s]+:_authToken=\$\{NPM_TOKEN\})$/;
+  const inputs = [
+    { name: "@a/b", registry: "npm" },
+    { name: "@a/b", registry: "github" },
+    { name: "@a/b", registry: "custom", url: "https://npm.example.com/repo" },
+    { name: "@a/b", registry: "codeartifact", domain: "d", domainOwner: "1", region: "r", repository: "q" },
+  ] as const;
+  for (const input of inputs) {
+    const { file, json } = await run(input);
+    const npmrc = file("library/.npmrc");
+    if (npmrc !== undefined) for (const l of npmrc.trimEnd().split("\n")) expect(l).toMatch(line);
+    const registry = json("library/package.json").publishConfig?.registry;
+    if (registry !== undefined) expect(registry).not.toMatch(/[\s@?#]/);
+  }
+});

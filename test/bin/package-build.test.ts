@@ -1,6 +1,6 @@
 /** CA-28: pbuilder-build copies the workspace Manifest into the package, rebased and stripped. */
 import { afterEach, expect, it } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { buildPackage } from "../../src/bounded-contexts/authoring/infrastructure/in/codegen/package-build.ts";
@@ -93,13 +93,43 @@ it("refuses a package that does not reference a Manifest", () => {
 
 it("refuses a collection path that leaves the workspace", () => {
   const { library } = workspace({ collections: { app: { path: "../outside/collection.json" } } });
-  expect(() => buildPackage(library)).toThrow("leaves the workspace");
+  expect(() => buildPackage(library)).toThrow("inside the workspace");
 });
 
 it("refuses to overwrite the workspace Manifest when the package is the workspace root", () => {
   const { root } = workspace();
   write(join(root, "package.json"), JSON.stringify({ pbuilder: { manifest: "./project-builder.json" } }));
   expect(() => buildPackage(root)).toThrow("overwrite");
+});
+
+it("never copies dotfiles or dot-directories into dist", () => {
+  const { root, library } = workspace();
+  write(join(root, "schematics/app/.env"), "SECRET=1");
+  write(join(root, "schematics/app/.npmrc"), "x");
+  write(join(root, "schematics/app/.secret/key.json"), "{}");
+  buildPackage(library);
+  for (const hidden of [".env", ".npmrc", ".secret"]) expect(existsSync(join(library, "dist/schematics/app", hidden))).toBe(false);
+  expect(existsSync(join(library, "dist/schematics/app/page/schema.json"))).toBe(true);
+});
+
+it("refuses a symlink that leaves the workspace, as a collection directory or inside one", () => {
+  const outside = mkdtempSync(join(tmpdir(), "pbuilder-outside-"));
+  roots.push(outside);
+  write(join(outside, "data.txt"), "outside");
+  const direct = workspace({ collections: { c: { x: { path: "schematics/lnk" } } } });
+  symlinkSync(outside, join(direct.root, "schematics/lnk"));
+  expect(() => buildPackage(direct.library)).toThrow("leaves the workspace");
+  expect(existsSync(join(direct.library, "dist/schematics/lnk"))).toBe(false);
+
+  const inner = workspace();
+  symlinkSync(outside, join(inner.root, "schematics/app/lnk"));
+  expect(() => buildPackage(inner.library)).toThrow("leaves the workspace");
+  expect(existsSync(join(inner.library, "dist/schematics/app/lnk/data.txt"))).toBe(false);
+});
+
+it("refuses a path that names the workspace itself with a clean error", () => {
+  const { library } = workspace({ collections: { app: { path: "." } } });
+  expect(() => buildPackage(library)).toThrow("inside the workspace");
 });
 
 it("runs as the pbuilder-build bin from the library folder", () => {
