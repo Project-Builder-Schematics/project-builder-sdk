@@ -90,6 +90,7 @@
     "schemas"
   ],
   "bin": {
+    "pbuilder-build": "dist/bin/pbuilder-build.js",
     "pbuilder-codegen": "dist/bin/pbuilder-codegen.js",
     "pbuilder-conformance": "dist/bin/pbuilder-conformance.js"
   },
@@ -101,6 +102,7 @@
     "dist/acl/irwire/frame-reader.js",
     "dist/acl/irwire/stdio-engine-client.d.ts",
     "dist/acl/irwire/stdio-engine-client.js",
+    "dist/bin/pbuilder-build.js",
     "dist/bin/pbuilder-codegen.js",
     "dist/bin/pbuilder-conformance.d.ts",
     "dist/bin/pbuilder-conformance.js",
@@ -194,6 +196,8 @@
     "dist/bounded-contexts/authoring/infrastructure/in/codegen/cli.js",
     "dist/bounded-contexts/authoring/infrastructure/in/codegen/emit-type.d.ts",
     "dist/bounded-contexts/authoring/infrastructure/in/codegen/emit-type.js",
+    "dist/bounded-contexts/authoring/infrastructure/in/codegen/package-build.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/in/codegen/package-build.js",
     "dist/bounded-contexts/authoring/infrastructure/in/codegen/project-codegen.d.ts",
     "dist/bounded-contexts/authoring/infrastructure/in/codegen/project-codegen.js",
     "dist/bounded-contexts/authoring/infrastructure/in/commons/index.d.ts",
@@ -306,6 +310,9 @@
     "dist/bounded-contexts/runner-hosting/infrastructure/in/runner.js",
     "dist/bounded-contexts/runner-hosting/infrastructure/in/single-instance-probe.d.ts",
     "dist/bounded-contexts/runner-hosting/infrastructure/in/single-instance-probe.js",
+    "dist/builtins/environment/factory.d.ts",
+    "dist/builtins/environment/factory.js",
+    "dist/builtins/environment/schema.json",
     "dist/commons/index.d.ts",
     "dist/commons/index.js",
     "dist/conformance/index.d.ts",

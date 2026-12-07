@@ -94,7 +94,8 @@ export function classify(path: string, entries: Entries): Classified {
   if (entries.publicEntries.has(path)) {
     return { kind: "public-entry", testKit: entries.testKitEntries.has(path), ...unitOf(path) };
   }
-  if (entries.processEntries.has(path)) return { kind: "process-entry" };
+  // SDK built-in schematics (CA-27) are entered by the CLI like a bin, never imported.
+  if (entries.processEntries.has(path) || path.startsWith("src/builtins/")) return { kind: "process-entry" };
   const target = classifyTarget(path);
   if (target !== undefined) return { ...target, ...unitOf(path) };
   throw new ClassificationError(

@@ -1,0 +1,55 @@
+{
+  "properties": {
+    "name": {
+      "type": "string",
+      "required": false,
+      "label": "Package name",
+      "description": "Name of the published package. Defaults to the workspace package.json name plus \"-schematics\", else the workspace directory name."
+    },
+    "directory": {
+      "type": "string",
+      "required": false,
+      "label": "Library folder",
+      "description": "Folder, relative to the workspace root, that receives the library's package.json and registry configuration.",
+      "default": "library"
+    },
+    "registry": {
+      "type": "enum",
+      "required": false,
+      "label": "Registry",
+      "description": "Where the library is published: npmjs with public access, GitHub Packages, AWS CodeArtifact or a custom registry.",
+      "choices": ["npm", "github", "codeartifact", "custom"],
+      "default": "github"
+    },
+    "domain": {
+      "type": "string",
+      "required": false,
+      "label": "CodeArtifact domain",
+      "description": "The CodeArtifact domain. Required when the registry is codeartifact."
+    },
+    "domainOwner": {
+      "type": "string",
+      "required": false,
+      "label": "CodeArtifact domain owner",
+      "description": "The account id that owns the CodeArtifact domain. Required when the registry is codeartifact."
+    },
+    "region": {
+      "type": "string",
+      "required": false,
+      "label": "CodeArtifact region",
+      "description": "The AWS region of the CodeArtifact domain. Required when the registry is codeartifact."
+    },
+    "repository": {
+      "type": "string",
+      "required": false,
+      "label": "CodeArtifact repository",
+      "description": "The CodeArtifact repository to publish to. Required when the registry is codeartifact."
+    },
+    "url": {
+      "type": "string",
+      "required": false,
+      "label": "Registry URL",
+      "description": "The registry URL. Required when the registry is custom."
+    }
+  }
+}

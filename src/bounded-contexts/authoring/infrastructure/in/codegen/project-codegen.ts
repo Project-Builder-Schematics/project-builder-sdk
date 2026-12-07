@@ -10,7 +10,7 @@ type ProjectEntry = { kind: "target"; label: string; name: string; directory: st
 type ProjectDiscovery = { ok: true; root: string; entries: ProjectEntry[] }
   | { ok: false; diagnostic: string };
 
-function readObject(path: string): { [key: string]: unknown } {
+export function readObject(path: string): { [key: string]: unknown } {
   // Static nonregular inputs must not reach a blocking JSON read.
   if (!statSync(path).isFile()) throw new Error("nonregular input");
   const value: unknown = JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));

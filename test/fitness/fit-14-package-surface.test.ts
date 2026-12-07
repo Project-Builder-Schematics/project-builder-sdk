@@ -93,7 +93,7 @@ const SECRET_CONTENT_PATTERNS: Array<{ name: string; pattern: RegExp }> = [
   { name: "npm token", pattern: /\bnpm_[A-Za-z0-9]{36}\b/ },
   { name: "GitHub token", pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{80,255})\b/ },
   { name: "AWS access key", pattern: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/ },
-  { name: "npm _authToken line", pattern: /_authToken\s*=\s*\S/ },
+  { name: "npm _authToken line", pattern: /_authToken\s*=\s*(?!\\?\$\{)\S/ },
 ];
 
 function scanContentForSecrets(files: Array<{ path: string; content: string }>): string[] {

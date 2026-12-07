@@ -34,8 +34,15 @@
     "schemas"
   ],
   "bin": {
+    "pbuilder-build": "dist/bin/pbuilder-build.js",
     "pbuilder-codegen": "dist/bin/pbuilder-codegen.js",
     "pbuilder-conformance": "dist/bin/pbuilder-conformance.js"
+  },
+  "pbuilder": {
+    "environment": "js",
+    "builtins": {
+      "environment": "./dist/builtins/environment"
+    }
   },
   "main": "./dist/index.js",
   "exports": {
@@ -120,9 +127,10 @@
     "typecheck": "tsc --noEmit",
     "typecheck:permissive-proof": "tsc --noEmit -p tsconfig.permissive-proof.json",
     "prebuild": "rm -rf dist",
-    "build": "tsc -p tsconfig.build.json && bun run build:assets && bun run build:codegen && bun run build:manifest",
+    "build": "tsc -p tsconfig.build.json && bun run build:assets && bun run build:codegen && bun run build:package && bun run build:manifest",
     "build:assets": "bun scripts/copy-dist-assets.ts",
     "build:codegen": "bun build bin/pbuilder-codegen.ts --outfile dist/bin/pbuilder-codegen.js --target node --banner \"#!/usr/bin/env node\"",
+    "build:package": "bun build bin/pbuilder-build.ts --outfile dist/bin/pbuilder-build.js --target node --banner \"#!/usr/bin/env node\"",
     "build:manifest": "bun scripts/generate-runner-manifest.ts",
     "regen:closure-baseline": "bun scripts/regen-closure-baseline.ts",
     "prepublishOnly": "bun run build",
