@@ -6,6 +6,20 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.28.1
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### A publishable library builds to ESM
+
+- **Fixed**: the `environment` built-in wrote a library `tsconfig.json` with `module: "NodeNext"`.
+  NodeNext picks the module format from the `package.json` nearest each source file, and the
+  sources sit under the workspace root, which may declare no `"type"`. The build then emitted
+  CommonJS into a package marked `"type": "module"`, and a project that installed the library
+  could not load it. The `tsconfig.json` now sets `module: "ES2022"` and
+  `moduleResolution: "bundler"` (#332). A library created with 0.28.0 keeps the old
+  `tsconfig.json`: change those two options in it by hand.
+
 ## 0.28.0
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later. `builder init --publishable`,
