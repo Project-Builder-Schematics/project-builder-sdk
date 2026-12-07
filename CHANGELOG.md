@@ -6,6 +6,28 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.28.0
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later. `builder init --publishable`,
+the CLI command that runs the new `environment` built-in, needs a CLI release that ships it.
+
+### A publishable library folder
+
+- **Added**: an internal `environment` built-in schematic that writes the library folder of a
+  publishable workspace: its `package.json` with the `build`, `prepublishOnly` and `release`
+  scripts (plus `login` for CodeArtifact), its `tsconfig.json` and an `.npmrc` that only
+  references `${NPM_TOKEN}`. The SDK declares it under `pbuilder.builtins.environment` in its
+  `package.json`, so the CLI can run it from the SDK root. It is not part of the runner manifest.
+  The inputs are validated: a registry `url` with whitespace, credentials, a query or a hash is
+  refused, as is a `name` that is not a valid npm package name and CodeArtifact identifiers with
+  characters outside `[\w.-]`. The `name` is required when the workspace declares none (#330).
+- **Added**: the `pbuilder-build` bin. It copies the root Manifest into the package, rebases the
+  collection and schematic paths, and drops the workspace-only settings. It skips dotfiles and
+  refuses symlinks that leave the workspace (#330). The package build now runs `build:package`
+  to produce it.
+- **Added**: the guide `docs/guides/publishing-a-library.md` and the contract
+  `docs/contracts/SDK-BUILTIN-SCHEMATICS-CONTRACT.md` (#330).
+
 ## 0.27.1
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.
