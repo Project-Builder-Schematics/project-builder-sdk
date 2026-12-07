@@ -204,7 +204,7 @@ it("refuses a directory at the registry path and leaves it in place", () => {
   expect(fs.statSync(f.registry).isDirectory()).toBe(true);
 }, 30_000);
 
-it("keys a scoped collection by its declared name and types an evaluation schematic's Findings", () => {
+it("keys a scoped collection by its declared name and types an evaluator's Findings", () => {
   const f = fixture();
   schematic(f.project, "lint", { properties: {} });
   fs.writeFileSync(join(f.project, "auth.json"), JSON.stringify({

@@ -60,18 +60,18 @@ it("A-120 / A-122: emits the Findings Result and the scope inputs for the role e
   expect(ran.generated).toContain("export type Result = Findings;");
 }, 30_000);
 
-it("A-120: refuses an evaluation schematic whose schema.json declares a Result", () => {
+it("A-120: refuses an evaluator whose schema.json declares a Result", () => {
   const ran = project({ ...STRICT, result: { type: "string" } }, { role: "evaluation" });
   expect(ran.code).toBe(1);
-  expect(ran.stderr).toContain("an evaluation schematic declares a Result, which the role fixes as Findings");
+  expect(ran.stderr).toContain("an evaluator declares a Result, which the role fixes as Findings");
   expect(ran.generated).toBeUndefined();
 }, 30_000);
 
 for (const input of ["include", "exclude"]) {
-  it(`A-122: refuses an evaluation schematic that declares the input ${input}`, () => {
+  it(`A-122: refuses an evaluator that declares the input ${input}`, () => {
     const ran = project({ properties: { [input]: { type: "string", label: input } } }, { role: "evaluation" });
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toContain(`an evaluation schematic declares the input \\"${input}\\", which the role imposes`);
+    expect(ran.stderr).toContain(`an evaluator declares the input \\"${input}\\", which the role imposes`);
     expect(ran.generated).toBeUndefined();
   }, 30_000);
 }

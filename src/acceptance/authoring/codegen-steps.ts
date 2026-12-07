@@ -162,6 +162,6 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
   },
   {
     phrase: "the codegen fails because an evaluator declares a Result",
-    run: (world) => void expect(failure(world)).toContain("an evaluation schematic declares a Result"),
+    run: (world) => void expect(failure(world)).toContain("an evaluator declares a Result"),
   },
 ];
