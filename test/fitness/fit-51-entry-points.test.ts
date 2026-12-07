@@ -18,7 +18,7 @@ describe("fit-51 — P-PACK: exports, main and bin are unchanged", () => {
   it("the baseline covers every public subpath, main and the codegen and conformance bins (non-vacuous)", () => {
     expect(Object.keys(baseline.exports as object).length).toBe(15);
     expect(baseline.main).toBe("./dist/index.js");
-    expect(Object.keys(baseline.bin as object)).toEqual(["pbuilder-codegen", "pbuilder-conformance"]);
+    expect(Object.keys(baseline.bin as object)).toEqual(["pbuilder-build", "pbuilder-codegen", "pbuilder-conformance"]);
   });
 
   it("package.json exports, main and bin serialize byte-identical to the baseline", () => {

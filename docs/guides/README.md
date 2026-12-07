@@ -20,6 +20,8 @@ quickstart; the rest is reference, read in whatever order you need it.
    above aren't enough. The [JSON](./json-dialect.md) and [YAML](./yaml-dialect.md) guides
    cover the path-based dialects, and the [NestJS](./nestjs-dialect.md) guide covers `@Module` ops. The [Angular](./angular-dialect.md) guide covers component, root-provider, and route ops. The [CSS](./css-dialect.md) guide covers declaration ops. The [C#](./csharp-dialect.md), [ASP.NET](./aspnet-dialect.md) and [MSBuild](./msbuild-dialect.md) guides cover the .NET dialects. This SDK ships that content only once — this index links it rather
    than repeating it.
+7. **[Publishing a library](./publishing-a-library.md)** — the library folder, its scripts and
+   registries, and the `pbuilder-build` step that copies the Manifest into the package.
 
 ## Contributor notes
 
