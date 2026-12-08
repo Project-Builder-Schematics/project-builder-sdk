@@ -185,6 +185,26 @@ any other author-defined dialect fails the factory when it ends, naming the dial
 is written (exit 4, as every dialect rejection). The bridge carries the same list as
 `BridgeParams.dialects` and converts it to the same flag.
 
+## SDK Imports and Factory Load Failures (R-13, R-14)
+
+Before the factory import, the single-instance probe resolves `@pbuilder/sdk` and every subpath the
+`exports` of the runner's own `package.json` lists, from the factory's location, as the factory's
+own import does. Bun's resolution follows the `paths` of a `tsconfig.json`, so a mapping there
+counts. Every specifier that resolves must land in the package the runner runs from. Otherwise
+the runner exits 1 with `the factory does not start because the import "<specifier>" resolves to
+a copy of the SDK other than the one the runner runs from (version <v>)`, followed by the two
+exits: point that resolution at the SDK that runs, or give the copy it reaches as the SDK root.
+The message gives versions, never a path. A subpath that resolves to no file is skipped; a
+factory that imports it fails at the import. The bare `@pbuilder/sdk` still has to resolve, as
+before.
+
+When the factory import fails, the note carries the cause after a colon:
+`factory module could not be resolved or loaded: <message>` (exit 1) holds the module loader's
+message, such as `Cannot find module` or `Export named '<name>' not found`, and
+`factory module's top-level code threw during import: <message>` (exit 4) holds what the module
+threw. Known roots in the message become `<project-root>` and `<sdk>`, any other path outside
+the project root becomes `<outside-project>`, and the note is bounded like every other.
+
 ## Dialect Settings (`--dialect-settings`, A-163 to A-167 / CA-35 / CA-40)
 
 `--dialect-settings <json>` is optional: a JSON object with the settings layers of the Frame. An
@@ -270,8 +290,8 @@ Frame is read-only (E-24). The bridge carries the same values as
 
 `--project-root <path>` is optional and takes an absolute path, the workspace the Run reads and
 writes. Every path the runner names in a message is relative to it: the `<dir>` of a runtime
-warning or error, the `--input-file` error, the single-instance probe's split message and the
-paths scrubbed from a factory's error. A runner started in an empty temporary directory (engine
+warning or error, the `--input-file` error, the cause of a factory that cannot be loaded and
+the paths scrubbed from a factory's error. A runner started in an empty temporary directory (engine
 rule R-1) therefore writes the same text as one started in the workspace. An empty or relative
 value fails as bad argv (exit 1) before the handshake.
 

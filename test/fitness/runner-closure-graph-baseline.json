@@ -318,11 +318,6 @@
       "specifier": "../../../../shared-kernel/wire-protocol.js"
     },
     {
-      "from": "bounded-contexts/runner-hosting/infrastructure/in/single-instance-probe.js",
-      "to": "platform/error-text.js",
-      "specifier": "../../../../platform/error-text.js"
-    },
-    {
       "from": "shared-kernel/framing.js",
       "to": "shared-kernel/batch-cap.js",
       "specifier": "./batch-cap.js"

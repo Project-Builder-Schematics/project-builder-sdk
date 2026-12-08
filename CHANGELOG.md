@@ -6,6 +6,32 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.33.0
+
+No wire frame changes in this release. Architecture rules pinned at v0.26.116.
+
+### A factory runs only on the SDK the runner runs from (R-13)
+
+- **Changed**: before the factory starts, the runner resolves `@pbuilder/sdk` and every subpath it
+  exports from the factory's location, with the resolution the factory's own import gets, which
+  follows the `paths` of a `tsconfig.json`. A specifier that lands in another copy of the SDK stops
+  the factory (exit 1). The message names the import and the version of that copy, gives the
+  version of the SDK that runs, and tells the author to point the resolution at it or to give that
+  copy as the SDK root. It names no path. Until now only the bare `@pbuilder/sdk` was checked, so a
+  `tsconfig.json` that mapped `@pbuilder/sdk/*` to an older SDK ran the factory against it.
+- **Migration**: a manifest root whose `tsconfig.json` maps `@pbuilder/sdk/*` must map it to the
+  SDK the launch runs, or the launch must give that SDK as its root. The single-instance probe's
+  split message changed to the R-13 text above and names no path.
+
+### A factory that cannot be loaded says why (R-14)
+
+- **Fixed**: `factory module could not be resolved or loaded` and `factory module's top-level code
+  threw during import` now carry the cause after a colon: the module loader's message (for example
+  `Export named 'DialectParseError' not found`) or what the module threw. Paths in it are scrubbed;
+  a path outside the project root becomes `<outside-project>`.
+- **Fixed**: the path scrubber no longer reads a relative path such as `./missing.js` as an absolute
+  one, so the import a loader names survives scrubbing.
+
 ## 0.32.4
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.

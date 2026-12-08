@@ -9,6 +9,7 @@ import type { StepDefinition, World } from "../runner/steps.ts";
 import { AUTHOR_DIALECTS, factoryRun } from "../shared/factory-run.ts";
 import { scratchDirectory } from "../shared/scratch.ts";
 import { greeting, PROJECT_ROOT, RUNNER } from "../shared/runner-process.ts";
+import { hasImportingFactory, writeImportingFactory } from "../runner-hosting/sdk-import-steps.ts";
 import { dialectFailure } from "./dialect-ops.ts";
 
 /**
@@ -189,13 +190,13 @@ export const AUTHOR_DIALECT_STEPS: readonly StepDefinition[] = [
     // The runner process, given the Frame's declared dialect, as the engine starts it.
     phrase: "the factory is started",
     run: (world) => {
-      const pin = world.pin as Pin;
+      const pin: Pin & { env?: Record<string, string> } = hasImportingFactory(world) ? writeImportingFactory(world) : (world.pin as Pin);
       try {
         const started = Bun.spawnSync(
           ["bun", RUNNER, "--factory", pathToFileURL(pin.factory).href, "--input", "{}", "--dialects", pin.dialects],
-          { stdin: greeting(), stdout: "pipe", stderr: "pipe" }
+          { stdin: greeting(), stdout: "pipe", stderr: "pipe", timeout: 30_000, env: { ...process.env, ...pin.env } }
         );
-        expect(started.exitCode).toBe(1);
+        world.runnerExit = started.exitCode;
         const message = started.stderr.toString().trim().replace(/^pbuilder-runner: /, "");
         factoryRun(world).result = { error: new Error(message), tree: new Map(), emitted: [], reads: new Map() } as never;
       } finally {
@@ -209,6 +210,7 @@ export const AUTHOR_DIALECT_STEPS: readonly StepDefinition[] = [
       const run = factoryRun(world);
       run.failureExpected = true;
       expect(run.ran).toBe(0);
+      expect(world.runnerExit).toBe(1);
       expect((run.result?.error as Error).message).toBe(
         `the factory does not start because the dialect "${name as string}" resolves outside ${place}`
       );
