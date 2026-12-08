@@ -19,14 +19,20 @@ function collect(root: XmlElement, name: string): Placed[] {
   return found;
 }
 
-function place(text: string, offset: number): { line: number; column: number } {
-  let line = 1;
-  let lineStart = 0;
-  for (let at = text.indexOf("\n"); at !== -1 && at < offset; at = text.indexOf("\n", at + 1)) {
-    line++;
-    lineStart = at + 1;
-  }
-  return { line, column: offset - lineStart + 1 };
+// Line starts are found once per query, so placing every entry of a file stays linear in its size.
+function placer(text: string): (offset: number) => { line: number; column: number } {
+  const starts = [0];
+  for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
+  return (offset) => {
+    let low = 0;
+    let high = starts.length - 1;
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      if (starts[middle]! <= offset) low = middle;
+      else high = middle - 1;
+    }
+    return { line: low + 1, column: offset - starts[low]! + 1 };
+  };
 }
 
 const isConditional = ({ element, parent }: Placed): boolean =>
@@ -49,10 +55,11 @@ function versionOf(text: string, element: XmlElement): string | undefined {
 export function getProjectReferences(doc: MsbuildDocument): ProjectReferenceEntry[] {
   const root = readElements(doc.text);
   if (root?.name !== "Project") return [];
+  const place = placer(doc.text);
   return collect(root, "ProjectReference").flatMap((item) => {
     const path = item.element.attributes.get("Include");
     if (path === undefined) return [];
-    return [{ path, conditional: isConditional(item), ...place(doc.text, item.element.start) }];
+    return [{ path, conditional: isConditional(item), ...place(item.element.start) }];
   });
 }
 
@@ -64,11 +71,12 @@ export function getProjectReferences(doc: MsbuildDocument): ProjectReferenceEntr
 export function getPackageReferences(doc: MsbuildDocument): PackageReferenceEntry[] {
   const root = readElements(doc.text);
   if (root?.name !== "Project") return [];
+  const place = placer(doc.text);
   return collect(root, "PackageReference").flatMap((item) => {
     const name = item.element.attributes.get("Include");
     if (name === undefined) return [];
     const version = versionOf(doc.text, item.element);
-    return [{ name, ...(version === undefined ? {} : { version }), conditional: isConditional(item), ...place(doc.text, item.element.start) }];
+    return [{ name, ...(version === undefined ? {} : { version }), conditional: isConditional(item), ...place(item.element.start) }];
   });
 }
 
@@ -76,9 +84,10 @@ export function getPackageReferences(doc: MsbuildDocument): PackageReferenceEntr
 export function getProjects(doc: MsbuildDocument): SolutionProjectEntry[] {
   const root = readElements(doc.text);
   if (root?.name !== "Solution") return [];
+  const place = placer(doc.text);
   return collect(root, "Project").flatMap(({ element, folder }) => {
     const path = element.attributes.get("Path");
     if (path === undefined) return [];
-    return [{ path, ...(folder === undefined ? {} : { folder }), ...place(doc.text, element.start) }];
+    return [{ path, ...(folder === undefined ? {} : { folder }), ...place(element.start) }];
   });
 }

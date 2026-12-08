@@ -6,6 +6,18 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.32.3
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### MSBuild queries are linear in large files
+
+- **Fixed**: `getProjectReferences`, `getPackageReferences` and `getProjects` of the MSBuild dialect
+  found the line and column of each entry by scanning the file from its start, once per entry,
+  so a file with many entries took time quadratic in their number. The line starts are now found
+  once per query. A file of 40000 package references drops from 6 s to 30 ms, with the same
+  results.
+
 ## 0.32.2
 
 No wire frame changes in this release.
