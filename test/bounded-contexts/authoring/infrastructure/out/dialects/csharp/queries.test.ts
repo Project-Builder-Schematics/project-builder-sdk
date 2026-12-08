@@ -34,6 +34,15 @@ describe("calls (A-150, A-151)", () => {
     ]);
   });
 
+  it("reads `this` and `base` passed as arguments, positional or named", () => {
+    const source = "Raise(new Verified(this, id));\nInit(base, owner: this);\n";
+    expect(json(calls(parse(source)).map((call) => call.args))).toEqual([
+      [{ text: "new Verified(this, id)", constant: false }],
+      [{ text: "this", constant: false }, { text: "id", constant: false }],
+      [{ text: "base", constant: false }, { name: "owner", text: "this", constant: false }],
+    ]);
+  });
+
   it("filters by the callee as written and returns [] when none matches", () => {
     const source = "var a = MD5.Create();\nvar b = SHA1.Create();\n";
     expect(calls(parse(source), "MD5.Create")).toHaveLength(1);

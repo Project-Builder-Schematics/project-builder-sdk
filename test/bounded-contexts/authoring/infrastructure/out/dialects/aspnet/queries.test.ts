@@ -34,6 +34,11 @@ describe("getServices (A-154)", () => {
     expect(found[0]).not.toHaveProperty("service");
   });
 
+  it("reads `this` passed to a registration", () => {
+    const [service] = json(getServices(parse("services.AddSingleton<IClock>(this);\n")));
+    expect([service!.lifetime, service!.args]).toEqual(["Singleton", [{ text: "this", constant: false }]]);
+  });
+
   it("returns [] when nothing is registered and leaves the file as it is", () => {
     const doc = parse("class A {}\n");
     expect(getServices(doc)).toEqual([]);
