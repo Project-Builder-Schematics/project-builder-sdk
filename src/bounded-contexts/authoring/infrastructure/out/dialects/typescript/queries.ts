@@ -46,14 +46,14 @@ const VAR_CARRIERS = new Set<SyntaxKind>([
   SyntaxKind.VariableDeclarationList,
 ]);
 
-function declare(names: Names, name: string, declaration: Node): void {
+function addName(names: Names, name: string, declaration: Node): void {
   const list = names.get(name);
   if (list === undefined) names.set(name, [declaration]);
   else list.push(declaration);
 }
 
 function declareBinding(names: Names, binding: Node, declaration: Node): void {
-  if (Node.isIdentifier(binding)) declare(names, binding.getText(), declaration);
+  if (Node.isIdentifier(binding)) addName(names, binding.getText(), declaration);
   else if (Node.isObjectBindingPattern(binding) || Node.isArrayBindingPattern(binding)) {
     for (const element of binding.getElements()) if (Node.isBindingElement(element)) declareBinding(names, element.getNameNode(), element);
   }
@@ -77,14 +77,14 @@ function declareStatements(names: Names, statements: Node[]): void {
     if (Node.isVariableStatement(statement)) declareVariables(names, statement.getDeclarationList(), true);
     else if (Node.isFunctionDeclaration(statement) || Node.isClassDeclaration(statement) || Node.isEnumDeclaration(statement)) {
       const name = statement.getName();
-      if (name !== undefined) declare(names, name, statement);
-    } else if (Node.isModuleDeclaration(statement)) declare(names, statement.getName(), statement);
-    else if (Node.isImportEqualsDeclaration(statement)) declare(names, statement.getName(), statement);
+      if (name !== undefined) addName(names, name, statement);
+    } else if (Node.isModuleDeclaration(statement)) addName(names, statement.getName(), statement);
+    else if (Node.isImportEqualsDeclaration(statement)) addName(names, statement.getName(), statement);
     else if (Node.isImportDeclaration(statement)) {
       const clause = statement.getImportClause();
       const bound = [clause?.getDefaultImport(), clause?.getNamespaceImport()];
-      for (const binding of bound) if (binding !== undefined) declare(names, binding.getText(), statement);
-      for (const specifier of clause?.getNamedImports() ?? []) declare(names, (specifier.getAliasNode() ?? specifier.getNameNode()).getText(), statement);
+      for (const binding of bound) if (binding !== undefined) addName(names, binding.getText(), statement);
+      for (const specifier of clause?.getNamedImports() ?? []) addName(names, (specifier.getAliasNode() ?? specifier.getNameNode()).getText(), statement);
     }
   }
 }
@@ -108,14 +108,14 @@ function declaredIn(scope: Node, parametersOnly: boolean): Names | undefined {
     if (variable !== undefined) declareBinding(names, variable.getNameNode(), variable);
   } else if (Node.isClassDeclaration(scope) || Node.isClassExpression(scope)) {
     const name = scope.getName();
-    if (name !== undefined) declare(names, name, scope);
+    if (name !== undefined) addName(names, name, scope);
   } else if (Node.isEnumDeclaration(scope)) {
-    for (const member of scope.getMembers()) declare(names, member.getName(), member);
+    for (const member of scope.getMembers()) addName(names, member.getName(), member);
   } else if (FUNCTION_SCOPES.has(kind)) {
     const fn = scope as Node & { getParameters(): Node[]; getBody?(): Node | undefined };
     if (Node.isFunctionExpression(scope)) {
       const name = scope.getName();
-      if (name !== undefined) declare(names, name, scope);
+      if (name !== undefined) addName(names, name, scope);
     }
     for (const parameter of fn.getParameters()) {
       if (Node.isParameterDeclaration(parameter)) declareBinding(names, parameter.getNameNode(), parameter);
