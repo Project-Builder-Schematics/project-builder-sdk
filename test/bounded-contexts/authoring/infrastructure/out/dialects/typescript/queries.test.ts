@@ -196,3 +196,12 @@ describe("queries through a handle", () => {
     expect(print(ast)).toBe(source);
   });
 });
+
+describe("the program behind a file", () => {
+  it("holds the file alone, without the lib declarations, and still resolves a same-file const", () => {
+    for (const ast of [parse('const alg = "md5";\ncrypto.createHash(alg);\n'), parseJs('const alg = "md5";\ncrypto.createHash(alg);\n')]) {
+      expect(calls(ast, "crypto.createHash")[0]!.args[0]).toEqual({ text: "alg", constant: true, value: "md5" });
+      expect(ast.getProject().getProgram().compilerObject.getSourceFiles().map((file) => file.fileName)).toEqual([ast.getFilePath()]);
+    }
+  });
+});

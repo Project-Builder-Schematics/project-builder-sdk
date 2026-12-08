@@ -87,9 +87,12 @@ export function parse(source: string, extension: ".ts" | ".js" | ".tsx" | ".jsx"
   const body = startsWithBom ? source.slice(BOM.length) : source;
   const project = new Project({
     useInMemoryFileSystem: true,
+    // Names resolve within the file only, so the lib declarations are never needed; loading them
+    // costs tens of milliseconds on the first symbol lookup of every file.
+    skipLoadingLibFiles: true,
     // Without allowJs a JavaScript file stays out of the program, so its identifiers get no
     // symbol and the queries cannot follow a const to its initializer.
-    compilerOptions: { allowJs: true },
+    compilerOptions: { allowJs: true, noLib: true },
     manipulationSettings: {
       indentationText: IndentationText.TwoSpaces,
       quoteKind: QuoteKind.Double,

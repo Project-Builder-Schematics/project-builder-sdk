@@ -6,6 +6,23 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.30.1
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### Queries no longer load the lib declarations for every file
+
+- **Fixed**: the TypeScript and React dialects built a program with every lib declaration the
+  first time a query or `.inspect()` looked up a symbol in a file, and each file paid that cost
+  again. Names resolve within the file only and no dialect reads types, so the dialects no
+  longer load the lib declarations. A query over a 60-line file drops from about 59 ms to 2 ms,
+  and an evaluator that reads every file of a project through `glob()` runs that much faster.
+  Query results are unchanged.
+- **Changed**: the AST that `.inspect()` and `.modify()` hand to a callback no longer carries the
+  lib declarations, so `getType()` there no longer resolves the global types of the language,
+  such as `String` or `Array`. Types from imports never resolved, since each file is parsed on
+  its own.
+
 ## 0.30.0
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.
