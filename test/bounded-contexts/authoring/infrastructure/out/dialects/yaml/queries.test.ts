@@ -70,6 +70,30 @@ describe("getValue (A-159)", () => {
     expect(result?.comment).toBe("one\ntwo");
   });
 
+  it("sees an op that moves a node after an earlier read of the same file", async () => {
+    const results: (YamlNodeInfo | undefined)[] = [];
+    const outcome = await apply("a: 1\nb: 2\n", async (h) => {
+      results.push(await h.getValue(["b"]));
+      results.push(await h.removeKey(["a"]).getValue(["b"]));
+      results.push(await h.getValue(["a"]));
+    });
+    expect(results).toEqual([{ value: 2, line: 2, column: 4 }, { value: 2, line: 1, column: 4 }, undefined]);
+    expect(outcome.content).toBe("b: 2\n");
+  });
+
+  it("reads a mapping of 30000 keys in time linear in its size", async () => {
+    const source = Array.from({ length: 30000 }, (_, i) => `key${i}: value ${i}`).join("\n") + "\n";
+    let result: YamlNodeInfo | undefined;
+    const start = performance.now();
+    const outcome = await apply(source, async (h) => {
+      result = await h.getValue(["key29999"]);
+    });
+    const elapsed = performance.now() - start;
+    expect(outcome.error).toBeUndefined();
+    expect(result).toEqual({ value: "value 29999", line: 30000, column: 11 });
+    expect(elapsed).toBeLessThan(2000);
+  });
+
   it("sees the ops chained before it and commits them", async () => {
     let result: YamlNodeInfo | undefined;
     const outcome = await apply("a: 1\n", async (h) => {

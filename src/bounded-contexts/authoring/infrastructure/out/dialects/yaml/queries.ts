@@ -88,6 +88,17 @@ function propsStart(text: string, node: Node): { start: number; tag?: string } {
 const uncomment = (text: string | null | undefined): string | undefined =>
   text ? text.split("\n").map((line) => (line.startsWith(" ") ? line.slice(1) : line)).join("\n") : undefined;
 
+// The stream as it would print now, parsed again so positions match the printed text. Reused while
+// the print stays the same, so reads with no op between them parse the file once.
+const reparses = new WeakMap<YamlStream, { printed: string; fresh: YamlStream }>();
+function reparsed(ast: YamlStream, printed: string): YamlStream {
+  const cached = reparses.get(ast);
+  if (cached !== undefined && cached.printed === printed) return cached.fresh;
+  const fresh = parse(printed, readingAs(ast));
+  reparses.set(ast, { printed, fresh });
+  return fresh;
+}
+
 /**
  * The node at `path` with its data, 1-based position, comments, anchor, and tag; `undefined`
  * when the path holds none. Positions are read from the stream as it would print now, so the
@@ -100,7 +111,7 @@ export function getValue(ast: YamlStream, path: YamlPath, options?: DocumentOpti
     return undefined;
   }
   const printed = print(ast);
-  const fresh = parse(printed, readingAs(ast));
+  const fresh = reparsed(ast, printed);
   const document = selectDocument("getValue", fresh, options);
   const located = locate(document, path);
   if (located === undefined) return undefined;

@@ -76,6 +76,20 @@ describe("REQ-YMD-07 — format preservation", () => {
     expect(outcome.modifies).toBe(0);
   });
 
+  it.each([
+    ["a block mapping", "a: 1\nb: 2\na: 3\n"],
+    ["a nested mapping", "top:\n  x: 1\n  y: 2\n  x: 3\n"],
+    ["a flow mapping", "m: { k: 1, j: 2, k: 3 }\n"],
+  ])("a key repeated in %s fails parse", async (_, source) => {
+    const outcome = await apply(source, (h) => h.setValue(["z"], 1));
+    expect(outcome.error!.message).toBe('dialect operation failed: could not parse "config.yaml"');
+    expect(outcome.modifies).toBe(0);
+  });
+
+  it("two .nan keys parse, since NaN never equals NaN", async () => {
+    await expectFile(".nan: 1\n.nan: 2\n", (h) => h.setValue(["z"], 1), ".nan: 1\n.nan: 2\nz: 1\n");
+  });
+
   it("an alias to an undefined anchor fails parse", async () => {
     const outcome = await apply("a: *nowhere\n", (h) => h.setValue(["b"], 1));
     expect(outcome.error!.message).toBe('dialect operation failed: could not parse "config.yaml"');

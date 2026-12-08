@@ -59,6 +59,29 @@ function inferOptions(source: string): ToStringOptions {
   return { indent, indentSeq, flowCollectionPadding: flow === null || flow[1] !== "", lineWidth: 0 };
 }
 
+// The library checks each key of a mapping against every earlier key, which is quadratic in the
+// size of the mapping, so the stream is parsed without that check. This linear scan flags every
+// key the check would reject (and NaN, which it would not); a flagged stream is parsed again with
+// the check so its error is the library's own.
+function mayRepeatKey(document: Document): boolean {
+  let repeated = false;
+  visit(document, {
+    Map(_, map) {
+      const seen = new Set<unknown>();
+      for (const pair of map.items) {
+        if (!isScalar(pair.key)) continue;
+        if (seen.has(pair.key.value)) {
+          repeated = true;
+          return visit.BREAK;
+        }
+        seen.add(pair.key.value);
+      }
+      return undefined;
+    },
+  });
+  return repeated;
+}
+
 // The library accepts an alias to an undefined anchor at parse time and only fails later.
 function assertAliasesDefined(document: Document): void {
   const anchors = new Set<string>();
@@ -132,8 +155,11 @@ export function parse(source: string, options?: { readonly settings: Readonly<Re
   const bom = source.startsWith(BOM);
   const body = bom ? source.slice(BOM.length) : source;
   const version = options?.settings.version;
-  const parsed = parseAllDocuments(body, version === "1.1" || version === "1.2" ? { ...DOCUMENT_OPTIONS, version } : DOCUMENT_OPTIONS);
-  const documents = [...parsed];
+  const parseOptions: typeof DOCUMENT_OPTIONS = version === "1.1" || version === "1.2" ? { ...DOCUMENT_OPTIONS, version } : DOCUMENT_OPTIONS;
+  let documents = [...parseAllDocuments(body, { ...parseOptions, uniqueKeys: false })];
+  if (documents.some((document) => document.errors.length > 0 || mayRepeatKey(document))) {
+    documents = [...parseAllDocuments(body, parseOptions)];
+  }
   for (const document of documents) {
     if (document.errors.length > 0) throw new Error(`invalid YAML: ${document.errors[0]!.message}`);
     assertAliasesDefined(document);
