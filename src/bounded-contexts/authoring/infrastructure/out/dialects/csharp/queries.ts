@@ -149,7 +149,8 @@ export function argumentsOf(node: Node, read: Reader): ReadValue[] {
     .filter((argument) => argument.type === "argument")
     .map((argument) => {
       const name = argument.childForFieldName("name");
-      const value = argument.namedChildren.filter((child) => child.id !== name?.id).at(-1)!;
+      // `this` and `base` are anonymous nodes, so an argument holding one has no named value child.
+      const value = argument.namedChildren.filter((child) => child.id !== name?.id).at(-1) ?? argument.children.at(-1)!;
       return { ...(name !== null && { name: name.text }), ...read(value) };
     });
 }
