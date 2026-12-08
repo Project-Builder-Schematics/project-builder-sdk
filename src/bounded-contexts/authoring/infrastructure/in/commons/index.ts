@@ -31,6 +31,7 @@ export type { InvokeRegistry } from "../../../application/usecases/authoring-ver
 // A-9: what a parent catches when invoke returns no Result.
 export { ChildFailedError, UndeclaredCollectionError, InvokeUnavailableError, FrameDepthExceededError, UnknownSchematicError } from "../../../domain/valueobjects/invoke-error.ts";
 export { ReadTooLargeError } from "../../../domain/valueobjects/read-error.ts";
+export { DialectParseError } from "../../../domain/valueobjects/parse-error.ts";
 export type { ChildFailureReason } from "../../../domain/valueobjects/invoke-error.ts";
 
 /**

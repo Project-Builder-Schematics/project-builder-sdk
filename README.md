@@ -450,6 +450,9 @@ Rules that save you real debugging time — each one is a mistake we've watched 
   `find().read()` or a dialect handle's `read`, `inspect` or `modify`, rejects with
   `ReadTooLargeError` (`path`, `size`, `limit`). Catch it to skip the file: the run goes on
   and its other writes commit. Uncaught, the factory fails and nothing is written.
+- **A file the dialect cannot parse rejects with `DialectParseError`** (`path`). Catch it to
+  skip the file: the run goes on, its other handles keep working and its writes commit.
+  Uncaught, the factory fails and nothing is written.
 - **Make mutations idempotent.** Factories re-run against already-generated projects; check
   whether your marker/import/entry is already present before inserting it. The step-5
   example shows the read-back mechanics — a production factory would also skip the append

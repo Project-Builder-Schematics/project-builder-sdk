@@ -9,6 +9,8 @@
 // prefix would misclassify. The WeakSet is unforgeable, non-enumerable, and carries no class
 // name into the error (leak budget).
 
+import { DialectParseError } from "./parse-error.ts";
+
 const ERROR_PREFIX = "dialect operation failed: ";
 
 const contained = new WeakSet<Error>();
@@ -20,6 +22,12 @@ const contained = new WeakSet<Error>();
  */
 export function dialectError(tail: string): Error {
   const err = new Error(ERROR_PREFIX + tail);
+  contained.add(err);
+  return err;
+}
+
+export function dialectParseError(path: string): DialectParseError {
+  const err = new DialectParseError(path, `${ERROR_PREFIX}could not parse "${path}"`);
   contained.add(err);
   return err;
 }
