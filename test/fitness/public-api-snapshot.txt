@@ -336,6 +336,7 @@
   .module: DialectModule<Library>
   .expectedAstLibrary: Library
   .libraryExercise: { path: string; seed: string; expect: string; modify: (ast: unknown, library: Library) => void; }
+  .settingEffects?: Readonly<Record<string, SettingEffect>> | undefined
   .staleNode?: { seed: string; keep: (ast: unknown) => unknown; use: (node: unknown) => void; } | undefined
 ./conformance DialectModule interface: DialectModule<Library>
   .find: (path: string) => Handle<"found", unknown, {}>
@@ -353,6 +354,10 @@
   .opPack: OpPack
   .baseDialect: Dialect<any, OpPack<any>>
   .exercises: readonly OpExercise[]
+./conformance SettingEffect interface: SettingEffect
+  .sample: string
+  .values: readonly [unknown, unknown]
+  .read: (ast: unknown) => unknown
 ./conformance testDialect function: <Library extends object>(fixture: DialectFixture<Library>) => Promise<void>
 ./conformance testOpPack function: (fixture: OpPackFixture) => Promise<void>
 ./dialect byExtension function: <M extends DialectsByExtension>(dialects: M) => ExtensionRouter<M>
@@ -363,10 +368,11 @@
   .extensions: readonly string[]
   .ast: DialectAst<Ast>
   .ops: Ops
+  .settings?: DialectSettings | undefined
   .find: (path: string) => Handle<"found", Ast, Ops>
   .glob: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", Ast, Ops>[]>
 ./dialect DialectAst interface: DialectAst<Ast>
-  .parse: (source: string) => Ast
+  .parse: (source: string, options?: { readonly path: string; readonly settings: ResolvedSettings; }) => Ast
   .print: (ast: Ast) => string
   .retire?: ((ast: Ast) => void) | undefined
 ./dialect DialectDescriptor interface: DialectDescriptor<Ast, Ops>
@@ -374,6 +380,11 @@
   .extensions: string[]
   .ast: DialectAst<Ast>
   .ops: Ops
+  .settings?: DialectSettings | undefined
+./dialect DialectSettings interface: DialectSettings
+  .dialect?: string | undefined
+  .schema: Readonly<Record<string, SettingDeclaration>>
+  .fromFile?: ((setting: string, path: string, read: ReadWorkspaceFile) => Promise<Readonly<Record<string, SettingValue>>>) | undefined
 ./dialect ExtensionRouter interface: ExtensionRouter<M>
   .extensions: readonly (keyof M & string)[]
   .find: <P extends string>(path: P) => RoutedHandle<M, P>
@@ -397,6 +408,12 @@
 ./dialect Query type: ((ast: Ast, ...args: A) => R) & { readonly [QUERY]: true; }
   call (ast: Ast, ...args: A): R
   .[Symbol.QUERY]: true
+./dialect SettingDeclaration interface: SettingDeclaration
+  .values?: readonly string[] | undefined
+  .type?: "string" | "number" | "boolean" | undefined
+  .default?: SettingValue | undefined
+  .workspaceFile?: boolean | undefined
+./dialect SettingsSchema type: { readonly [x: string]: SettingDeclaration; }
 ./dialect withOps function: <Ast, B extends OpPack<Ast>, P extends OpPack<Ast>[]>(base: Dialect<Ast, B>, ...packs: P) => Dialect<Ast, B & UnionToIntersection<P[number]>>
 ./dialect withoutOps function: <Ast, Ops extends OpPack<Ast>>(dialect: Dialect<Ast, Ops>, names: readonly (keyof Ops & string)[], reason: string) => Dialect<Ast, Ops>
 ./testing Batch type: { protocolVersion: 1; force: boolean; instructions: Directive[]; }
@@ -409,7 +426,7 @@
   .role?: Role | undefined
 ./testing Directive type: { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; force?: boolean; }; } | { op: "modify"; modify: { path: string; content: string; }; } | { op: "delete"; delete: { path: string; }; } | { op: "rename"; rename: { path: string; newName: string; force?: boolean; }; } | { op: "move"; move: { path: string; toDir: string; force?: boolean; }; } | { op: "copy"; copy: { from: string; to: string; force?: boolean; }; } | { op: "copyIn"; copyIn: { from: string; to: string; force?: boolean; }; }
   .op: "create" | "modify" | "rename" | "move" | "copy" | "copyIn" | "delete"
-./testing runFactoryForTest function: <O, R = void>(fn: (input: O) => R | Promise<R>, input: O, options?: { seed?: Record<string, string>; packageDir?: string | URL; declaredDialects?: readonly string[]; role?: Role; name?: string; children?: Readonly<Record<string, ChildSchematic>>; }) => Promise<RunResult<R>>
+./testing runFactoryForTest function: <O, R = void>(fn: (input: O) => R | Promise<R>, input: O, options?: { seed?: Record<string, string>; packageDir?: string | URL; declaredDialects?: readonly string[]; role?: Role; name?: string; children?: Readonly<Record<string, ChildSchematic>>; dialectSettings?: RunDialectSettings; }) => Promise<RunResult<R>>
 ./testing RunResult interface: RunResult<R>
   .tree: ReadonlyMap<string, string>
   .emitted: Batch[]
@@ -769,10 +786,11 @@ reachable Dialect@define-dialect interface: Dialect<Ast, Ops>
   .extensions: readonly string[]
   .ast: DialectAst<Ast>
   .ops: Ops
+  .settings?: DialectSettings | undefined
   .find: (path: string) => Handle<"found", Ast, Ops>
   .glob: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", Ast, Ops>[]>
 reachable DialectAst@define-dialect interface: DialectAst<Ast>
-  .parse: (source: string) => Ast
+  .parse: (source: string, options?: { readonly path: string; readonly settings: ResolvedSettings; }) => Ast
   .print: (ast: Ast) => string
   .retire?: ((ast: Ast) => void) | undefined
 reachable DialectDescriptor@define-dialect interface: DialectDescriptor<Ast, Ops>
@@ -780,12 +798,14 @@ reachable DialectDescriptor@define-dialect interface: DialectDescriptor<Ast, Ops
   .extensions: string[]
   .ast: DialectAst<Ast>
   .ops: Ops
+  .settings?: DialectSettings | undefined
 reachable DialectFixture@index interface: DialectFixture<Library>
   .dialect: Dialect<any, OpPack<any>>
   .samples: string[]
   .module: DialectModule<Library>
   .expectedAstLibrary: Library
   .libraryExercise: { path: string; seed: string; expect: string; modify: (ast: unknown, library: Library) => void; }
+  .settingEffects?: Readonly<Record<string, SettingEffect>> | undefined
   .staleNode?: { seed: string; keep: (ast: unknown) => unknown; use: (node: unknown) => void; } | undefined
 reachable DialectModule@index interface: DialectModule<Library>
   .find: (path: string) => Handle<"found", unknown, {}>
@@ -796,6 +816,10 @@ reachable DialectParseError@parse-error class: DialectParseError
   .message: string
   .stack?: string | undefined
   .cause?: unknown
+reachable DialectSettings@dialect-settings interface: DialectSettings
+  .dialect?: string | undefined
+  .schema: Readonly<Record<string, SettingDeclaration>>
+  .fromFile?: ((setting: string, path: string, read: ReadWorkspaceFile) => Promise<Readonly<Record<string, SettingValue>>>) | undefined
 reachable DialectWriteOps@define-dialect type: { replaceContent(content: string): Edited<Ast, Ops>; rename(newName: string, opts?: { force?: boolean; }): Edited<Ast, Ops>; move(toDir: string, opts?: { force?: boolean; }): Edited<Ast, Ops>; copy(to: string, opts?: { force?: boolean; }): Edited<Ast, Ops>; }
   .replaceContent: (content: string) => Edited<Ast, Ops>
   .rename: (newName: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
@@ -1305,6 +1329,8 @@ reachable ReadValue@queries type: Omit<ReadProperty, "name"> & { properties?: Re
   .value?: string | number | undefined
   .properties?: ReadProperty[] | undefined
   .spread?: boolean | undefined
+reachable ReadWorkspaceFile@dialect-settings type: (path: string) => Promise<string | undefined>
+  call (path: string): Promise<string | undefined>
 reachable Role@findings type: "generator" | "setup" | "teardown" | "evaluation"
 reachable RouteEntry@queries type: { path?: string; component?: string; loadComponent?: Loader; loadChildren?: Loader; guards: (PlacedValue & { kind: GuardKind; })[]; line: number; column: number; }
   .path?: string | undefined
@@ -1342,6 +1368,10 @@ reachable RoutedHandle@define-dialect type: string extends P ? RouteHandle<M, ke
   .remove: () => void
   .then: <TResult1, TResult2>(onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null | undefined, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null | undefined) => PromiseLike<TResult1 | TResult2>
   .extension: (keyof M & string) | LongestKey<MatchingKey<M, P>>
+reachable RunDialectSettings@dialect-settings interface: RunDialectSettings
+  .workspace?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined
+  .overrides?: readonly { readonly files: readonly string[]; readonly dialects: SettingsLayer; }[] | undefined
+  .schematic?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined
 reachable RunResult@index interface: RunResult<R>
   .tree: ReadonlyMap<string, string>
   .emitted: Batch[]
@@ -1373,6 +1403,16 @@ reachable ServiceOptions@ops interface: ServiceOptions
   .serviceFrom?: string | undefined
   .implementationFrom?: string | undefined
   .method?: string | undefined
+reachable SettingDeclaration@dialect-settings interface: SettingDeclaration
+  .values?: readonly string[] | undefined
+  .type?: "string" | "number" | "boolean" | undefined
+  .default?: SettingValue | undefined
+  .workspaceFile?: boolean | undefined
+reachable SettingEffect@index interface: SettingEffect
+  .sample: string
+  .values: readonly [unknown, unknown]
+  .read: (ast: unknown) => unknown
+reachable SettingValue@dialect-settings type: string | number | boolean
 reachable SolutionProjectEntry@queries type: { path: string; folder?: string; line: number; column: number; }
   .path: string
   .folder?: string | undefined

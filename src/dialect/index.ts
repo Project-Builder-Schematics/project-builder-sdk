@@ -14,9 +14,12 @@ export type {
   Dialect,
   DialectAst,
   DialectDescriptor,
+  DialectSettings,
   ExtensionRouter,
   Handle,
   Op,
   OpPack,
   Query,
+  SettingDeclaration,
+  SettingsSchema,
 } from "../bounded-contexts/authoring/domain/services/define-dialect.ts";

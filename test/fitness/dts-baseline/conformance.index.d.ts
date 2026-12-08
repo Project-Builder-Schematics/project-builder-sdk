@@ -59,6 +59,38 @@ export interface DialectFixture<Library extends object = object> {
         expect: string;
         modify: (ast: unknown, library: Library) => void;
     };
+    /**
+     * A-167, for a dialect that declares settings: for each declared setting that does not name a
+     * file, a `sample` that two of its `values` make `read` return differently. A declared setting
+     * the fixture does not prove, or one that changes nothing `read` can see, is rejected.
+     */
+    settingEffects?: Readonly<Record<string, SettingEffect>>;
+    /**
+     * A-11 stale nodes, for a dialect whose AST hands out nodes: `keep` takes a node from a tree
+     * parsed from `seed`, and `use` edits through it. After the tree is re-parsed and retired,
+     * `use` must throw.
+     */
+    staleNode?: {
+        seed: string;
+        keep: (ast: unknown) => unknown;
+        use: (node: unknown) => void;
+    };
+}
+/**
+ * What one declared setting changes about how a file is read (A-167): the dialect parses `sample`
+ * with each of two `values` of the setting, and `read` must return something different for the two.
+ *
+ * @example
+ * const effect: SettingEffect = {
+ *   sample: "enabled: yes\n",
+ *   values: ["1.1", "1.2"],
+ *   read: (ast) => (ast as { documents: { toJS(): unknown }[] }).documents[0]!.toJS(),
+ * };
+ */
+export interface SettingEffect {
+    sample: string;
+    values: readonly [unknown, unknown];
+    read: (ast: unknown) => unknown;
 }
 /**
  * One op-invocation recipe `testOpPack` applies to a seeded target: seed the file, run the
@@ -117,18 +149,6 @@ export interface OpPackFixture {
     /** The op-invocation recipes `testOpPack` applies — REQUIRED (rev 5, ADR-0012 amendment). */
     exercises: readonly OpExercise[];
 }
-/**
- * Runs the conformance suite for a dialect: asserts parse/print no-op round-trip fidelity
- * (REQ-DC-01) — `print(parse(sample)) === sample` BYTE-EXACT, never AST-equal, for every
- * sample in `fixture.samples` PLUS the four mandatory adversarial samples the kit injects on
- * every run (REQ-DC-06 — additive, not opt-out-able). Before each round-trip check, verifies
- * `fixture.dialect.ast.parse` is a REAL parser, not an identity/stub function (REQ-DC-08): a
- * `parse` returning `null`/`undefined`, or the input string unchanged, fails BEFORE the
- * round-trip assertion could vacuously pass.
- *
- * Requires runtime library exports matching independent adapter evidence, then exercises
- * the actual module's `find().modify()` through a real run with byte-exact emitted output.
- */
 export declare function testDialect<Library extends object>(fixture: DialectFixture<Library>): Promise<void>;
 /**
  * Runs the conformance suite for an op-pack against a REAL base dialect (never a mock,

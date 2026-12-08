@@ -15,6 +15,9 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { publishedSettings } from "../src/bounded-contexts/authoring/domain/services/dialect-settings.ts";
+import { TYPESCRIPT_SETTINGS } from "../src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/settings.ts";
+import { YAML_SETTINGS } from "../src/bounded-contexts/authoring/infrastructure/out/dialects/yaml/settings.ts";
 import {
   comparePaths,
   deriveRunnerClosure,
@@ -135,13 +138,18 @@ function generate(): void {
     fail([{ rule: "manifest-version-invalid", file: "package.json", line: null, found }]);
   }
 
-  const manifest: RunnerManifest = {
+  // CA-34: the schemas of the dialect settings, so the CLI checks the Manifest before the Run. A
+  // key beside `dialects`, which keeps its shape.
+  const manifest: RunnerManifest & { readonly dialectSettings: Record<string, ReturnType<typeof publishedSettings>> } = {
     manifestVersion: 1,
     algorithm: "sha256",
     entry: `${DIST_DIR_NAME}/${ENTRY_RELATIVE_PATH}`,
     packageVersion,
     files,
     dialects: sdkDialects(rootPackage.exports),
+    dialectSettings: Object.fromEntries(
+      [TYPESCRIPT_SETTINGS, YAML_SETTINGS].map((declaration) => [declaration.dialect, publishedSettings(declaration)])
+    ),
   };
 
   writeFileSync(tempManifestPath, serialiseManifest(manifest));

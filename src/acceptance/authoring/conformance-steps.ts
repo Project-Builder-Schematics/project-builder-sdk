@@ -4,7 +4,7 @@ import * as jsonc from "jsonc-parser";
 import * as tsMorph from "ts-morph";
 // Until sdk#103 makes the dialect kit public, these three internal modules are the only way to
 // build a `Dialect`; fit-49 allows acceptance/ exactly these.
-import { defineDialect, defineOpPack, withOps } from "../../bounded-contexts/authoring/domain/services/define-dialect.ts";
+import { defineDialect, defineOpPack, withOps, type DialectSettings } from "../../bounded-contexts/authoring/domain/services/define-dialect.ts";
 import { parse, print, type JsonDocument } from "../../bounded-contexts/authoring/infrastructure/out/dialects/json/ast.ts";
 import * as jsonOps from "../../bounded-contexts/authoring/infrastructure/out/dialects/json/ops.ts";
 import { testDialect, testOpPack, type DialectFixture, type OpExercise, type OpPackFixture } from "../../conformance/index.ts";
@@ -22,13 +22,21 @@ interface Subject {
 
 const SUBJECT = "conformanceSubject";
 
-const jsonDialect = defineDialect({ extensions: [".json", ".jsonc"], ast: { parse, print }, ops: {} });
+// A dialect that declares one reading setting, `mode`, and tags the tree it parsed with it, so the
+// fixture can see whether the setting reached the parse (A-165, A-167).
+const modeSettings: DialectSettings = { dialect: "json", schema: { mode: { values: ["a", "b"], default: "a" } } };
+type ModeDocument = JsonDocument & { mode?: unknown };
+const taggingParse = (source: string, options?: { readonly settings: Readonly<Record<string, unknown>> }): ModeDocument =>
+  Object.assign(parse(source), { mode: options?.settings.mode });
+
+const jsonDialect = defineDialect({ extensions: [".json", ".jsonc"], ast: { parse: taggingParse, print }, ops: {}, settings: modeSettings });
 
 const dialectFixture: DialectFixture<typeof jsonc> = {
   dialect: jsonDialect,
   samples: ['{\n  // comment\n  "a": [1, 2,],\n}\n', '{\r\n  "crlf": true\r\n}\r\n', "{}"],
   module: json,
   expectedAstLibrary: jsonc,
+  settingEffects: { mode: { sample: "{}", values: ["a", "b"], read: (ast) => (ast as ModeDocument).mode } },
   libraryExercise: {
     path: "library.json",
     seed: '{\n  "name": "app"\n}\n',
@@ -119,6 +127,24 @@ const staleNodeFixture: DialectFixture<typeof tsMorph> = {
 const realOpFixture = opFixture({ setValue: jsonOps.setValue }, [setTwice]);
 
 const PLANTED: Record<string, () => Subject> = {
+  "round trip with a declared setting turned on does not give back the bytes of an unedited file": () => ({
+    run: () =>
+      testDialect({
+        ...dialectFixture,
+        dialect: defineDialect({
+          extensions: [".json"],
+          ast: { parse: taggingParse, print: (doc: ModeDocument) => (doc.mode === "b" ? `${print(doc)} ` : print(doc)) },
+          ops: {},
+          settings: modeSettings,
+        }),
+      }),
+    rejection: /REQ-DC-01 round-trip fidelity/,
+  }),
+  "declared setting changes nothing about how a file is read": () => ({
+    run: () =>
+      testDialect({ ...dialectFixture, dialect: defineDialect({ extensions: [".json"], ast: { parse, print }, ops: {}, settings: modeSettings }) }),
+    rejection: /A-167/,
+  }),
   "print changes the bytes of an unedited file": () => ({
     run: () => testDialect({ ...dialectFixture, dialect: defineDialect({ extensions: [".json"], ast: { parse, print: (doc) => `${print(doc)} ` }, ops: {} }) }),
     rejection: /REQ-DC-01/,

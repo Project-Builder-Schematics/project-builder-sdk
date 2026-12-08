@@ -15,6 +15,7 @@ import { addClassProperty } from "./class-property.ts";
 import { parse, parseJs, print, retire } from "./ast.ts";
 import type { assignments, calls, getImports } from "./queries.ts";
 import { typescriptOps } from "./pack.ts";
+import { TYPESCRIPT_SETTINGS } from "./settings.ts";
 
 export * as astLibrary from "ts-morph";
 
@@ -52,6 +53,7 @@ const baseDialect = defineDialect({
   extensions: [".ts", ".mts", ".cts"],
   ast: { parse, print, retire },
   ops: {},
+  settings: TYPESCRIPT_SETTINGS,
 });
 
 const tsDialect = withOps(baseDialect, opsPack);
@@ -60,7 +62,7 @@ const tsDialect = withOps(baseDialect, opsPack);
 // React dialect refuses them on a `.jsx` file.
 const jsDialect = overrideOps(
   withoutOps(
-    defineDialect({ extensions: [".js", ".mjs", ".cjs"], ast: { parse: parseJs, print, retire }, ops: tsDialect.ops }),
+    defineDialect({ extensions: [".js", ".mjs", ".cjs"], ast: { parse: parseJs, print, retire }, ops: tsDialect.ops, settings: TYPESCRIPT_SETTINGS }),
     ["addTypeImport"],
     "it writes TypeScript type syntax, which a JavaScript file cannot hold"
   ),

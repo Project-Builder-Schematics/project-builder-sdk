@@ -7,6 +7,7 @@
 // per source.
 
 import { Project, NewLineKind, QuoteKind, IndentationText, type SourceFile } from "ts-morph";
+import { compilerOptionsOf } from "../typescript/settings.ts";
 
 // In-memory-only path fed to ts-morph's virtual file system — never a real disk path. The
 // `.tsx` extension is what engages `ScriptKind.Tsx` (ts-morph infers script kind from the
@@ -68,16 +69,21 @@ function detectQuoteKind(sourceFile: SourceFile): QuoteKind {
  * function with the frozen contained-error prefix; this function's own thrown message is
  * never surfaced directly to the author.
  */
-export function parse(source: string): SourceFile {
-  return parseAs(source, TSX_PATH);
+export function parse(source: string, options?: FileOptions): SourceFile {
+  return parseAs(source, TSX_PATH, options);
 }
 
 /** `parse` for `.jsx` files: `ScriptKind.JSX`, so `<div>` is always JSX, never a cast. */
-export function parseJsx(source: string): SourceFile {
-  return parseAs(source, JSX_PATH);
+export function parseJsx(source: string, options?: FileOptions): SourceFile {
+  return parseAs(source, JSX_PATH, options);
 }
 
-function parseAs(source: string, virtualPath: string): SourceFile {
+/** What a handle hands `parse`: the settings resolved for the file, which the TypeScript dialect owns (A-163). */
+interface FileOptions {
+  readonly settings?: Readonly<Record<string, unknown>>;
+}
+
+function parseAs(source: string, virtualPath: string, options: FileOptions | undefined): SourceFile {
   const startsWithBom = source.startsWith(BOM);
   const body = startsWithBom ? source.slice(BOM.length) : source;
   const project = new Project({
@@ -86,7 +92,7 @@ function parseAs(source: string, virtualPath: string): SourceFile {
     // costs tens of milliseconds on the first symbol lookup of every file.
     skipLoadingLibFiles: true,
     // Without allowJs a .jsx file stays out of the program and its identifiers get no symbol.
-    compilerOptions: { allowJs: true, noLib: true },
+    compilerOptions: { allowJs: true, noLib: true, ...compilerOptionsOf(options?.settings) },
     manipulationSettings: {
       indentationText: IndentationText.TwoSpaces,
       quoteKind: QuoteKind.Double,
@@ -98,21 +104,20 @@ function parseAs(source: string, virtualPath: string): SourceFile {
   project.manipulationSettings.set({ quoteKind: detectQuoteKind(sourceFile) });
   if (startsWithBom) hadBom.set(sourceFile, true);
 
-  if (hasSyntaxErrors(virtualPath, body)) {
+  if (hasSyntaxErrors(project, sourceFile)) {
     throw new Error("syntactically invalid JSX source");
   }
   return sourceFile;
 }
 
 
-// Syntax errors are read in a separate Project without the lib declarations: a Program over them
-// costs tens of milliseconds per file, and syntactic diagnostics never depend on them. It is still
-// a Program, not the file's own parse diagnostics, because type syntax in a .jsx file is reported
-// only through the Program.
-function hasSyntaxErrors(fileName: string, body: string): boolean {
-  const check = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true, compilerOptions: { noLib: true } });
-  const sourceFile = check.createSourceFile(fileName, body);
-  return check.getProgram().getSyntacticDiagnostics(sourceFile).length > 0;
+// The file's own parse diagnostics are its syntax errors, read with the settings it was parsed
+// with. Type syntax in a .jsx file is the exception: the parser accepts it and only the Program
+// reports it, so a .jsx file asks the Project's own Program.
+function hasSyntaxErrors(project: Project, sourceFile: SourceFile): boolean {
+  const node = sourceFile.compilerNode as unknown as { parseDiagnostics: readonly unknown[] };
+  if (node.parseDiagnostics.length > 0) return true;
+  return sourceFile.getFilePath().endsWith(".jsx") && project.getProgram().getSyntacticDiagnostics(sourceFile).length > 0;
 }
 
 /**

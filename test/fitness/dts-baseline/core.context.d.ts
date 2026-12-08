@@ -2,6 +2,8 @@ import type { EngineClient } from "../../../domain/ports/engine-client.ts";
 import { type PackageFiles } from "../../../domain/ports/package-files.ts";
 import { DirectiveFactory } from "../../../domain/services/directive-factory.ts";
 import { Session } from "../../../domain/aggregates/session/session.ts";
+import type { RunDialectSettings } from "../../../domain/services/dialect-settings.ts";
+export type { RunDialectSettings, SettingsLayer } from "../../../domain/services/dialect-settings.ts";
 interface RegisteredHandle {
     readonly settle: () => Promise<void>;
     readonly idle: () => Promise<void>;
@@ -13,6 +15,9 @@ export interface DialectRegistry {
 }
 export interface SessionContext {
     session: Session;
+    receivedFindings: Array<{
+        [key: string]: unknown;
+    }>;
     factory: DirectiveFactory;
     dialects: DialectRegistry;
     sessionFailure?: {
@@ -23,6 +28,7 @@ export interface SessionContext {
     };
     packageFiles?: PackageFiles;
     declaredDialects?: ReadonlySet<string>;
+    dialectSettings?: RunDialectSettings;
 }
 export declare function isDefineFactoryWrapped(value: unknown): boolean;
 export declare function currentContext(): SessionContext;
@@ -30,6 +36,17 @@ export declare function requirePackageAnchors(missingAnchorMessage: string): {
     packageDir: string;
     files: PackageFiles;
 };
+type PackageRun = {
+    files: PackageFiles;
+    dir: string;
+    name?: string;
+};
+/**
+ * How runtime warnings and errors name a factory without leaking a path: by its folder relative
+ * to the project root when the package lies inside it, else by its qualified name, else by no
+ * name at all.
+ */
+export declare function describeFactory({ files, dir, name }: PackageRun): string;
 /** What a run of a wrapped factory receives besides its input. */
 export interface RunDeps {
     client: EngineClient;
@@ -37,6 +54,8 @@ export interface RunDeps {
     role?: string;
     /** The qualified name `collection:schematic` of the schematic, as the runner received it. */
     name?: string;
+    /** The dialect settings layers the runner received (CA-40); absent means every dialect reads with its defaults. */
+    dialectSettings?: RunDialectSettings;
 }
 /**
  * Builds a SessionContext and runs the factory inside it, flushing buffered
@@ -109,4 +128,3 @@ export declare function defineFactory<O, R = void>(fn: (o: O) => R | Promise<R>,
 }) & {
     declaredDialects?: readonly string[];
 }): (o: O, deps: RunDeps) => Promise<R>;
-export {};

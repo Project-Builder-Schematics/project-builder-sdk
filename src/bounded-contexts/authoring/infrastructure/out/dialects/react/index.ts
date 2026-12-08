@@ -12,6 +12,7 @@ import { addClassProperty } from "../typescript/class-property.ts";
 import { typescriptOps } from "../typescript/pack.ts";
 import { jsxAttributes } from "./queries.ts";
 import { parse, parseJsx, print, retire } from "./ast.ts";
+import { TYPESCRIPT_SETTINGS } from "../typescript/settings.ts";
 import {
   addComponentProp,
   addHookCall,
@@ -41,11 +42,11 @@ type ReactOps = typeof typescriptOps & JsxOps;
 
 const jsxOps = defineOpPack<SourceFile, JsxOps>({ setJsxProp, removeJsxProp, addJsxChild, wrapJsxElement, addHookCall, addComponentProp, renameJsxElement, jsxAttributes: query(jsxAttributes) });
 
-const tsxDialect = withOps(defineDialect({ extensions: [".tsx"], ast: { parse, print, retire }, ops: {} }), typescriptOps, jsxOps);
+const tsxDialect = withOps(defineDialect({ extensions: [".tsx"], ast: { parse, print, retire }, ops: {}, settings: TYPESCRIPT_SETTINGS }), typescriptOps, jsxOps);
 
 const jsxDialect = overrideOps(
   withoutOps(
-    defineDialect({ extensions: [".jsx"], ast: { parse: parseJsx, print, retire }, ops: tsxDialect.ops }),
+    defineDialect({ extensions: [".jsx"], ast: { parse: parseJsx, print, retire }, ops: tsxDialect.ops, settings: TYPESCRIPT_SETTINGS }),
     ["addTypeImport", "addComponentProp"],
     "they write TypeScript type syntax, which a .jsx file cannot hold"
   ),

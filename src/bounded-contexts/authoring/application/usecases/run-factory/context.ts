@@ -21,6 +21,9 @@ import {
 import { handedOnFindings, scopeOf, type InScope } from "../../../domain/services/evaluation.ts";
 import { SCOPE_INPUTS, SOURCED_FINDINGS } from "../../../domain/valueobjects/findings.ts";
 import type { ResultSchema, Schema } from "../../../domain/valueobjects/schema-model.ts";
+import type { RunDialectSettings } from "../../../domain/services/dialect-settings.ts";
+
+export type { RunDialectSettings, SettingsLayer } from "../../../domain/services/dialect-settings.ts";
 
 // ADR-0037: the run-boundary join registry. A dialect handle self-registers here at its
 // first op; `defineFactory` drains it (awaits every registered `settle()`) BEFORE
@@ -99,6 +102,8 @@ export interface SessionContext {
   packageFiles?: PackageFiles;
   // A-16: the author-defined dialects the running schematic's library declares (CA-5).
   declaredDialects?: ReadonlySet<string>;
+  // CA-40: the dialect settings the runner received, resolved per file when a handle opens it.
+  dialectSettings?: RunDialectSettings;
 }
 
 // ADR-04 (stdio-engine-client, REQ-RUN-06): a non-enumerable, non-configurable brand
@@ -273,6 +278,8 @@ export interface RunDeps {
   role?: string;
   /** The qualified name `collection:schematic` of the schematic, as the runner received it. */
   name?: string;
+  /** The dialect settings layers the runner received (CA-40); absent means every dialect reads with its defaults. */
+  dialectSettings?: RunDialectSettings;
 }
 
 /**
@@ -343,7 +350,7 @@ export function defineFactory<O, R = void>(
     declaredDialects?: readonly string[];
   }
 ): (o: O, deps: RunDeps) => Promise<R> {
-  const wrapped = async (o: O, { client, role, name }: RunDeps): Promise<R> => {
+  const wrapped = async (o: O, { client, role, name, dialectSettings }: RunDeps): Promise<R> => {
     if (role === "evaluation" && name === undefined) {
       throw new Error("defineFactory: an evaluation factory needs the qualified name collection:schematic of the schematic");
     }
@@ -374,6 +381,7 @@ export function defineFactory<O, R = void>(
       packageAnchors,
       packageFiles,
       declaredDialects: new Set(options?.declaredDialects),
+      dialectSettings,
       receivedFindings: [],
     };
     // ADR-01: no `finally` — success (commit) and failure (discard) are distinct paths.

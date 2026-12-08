@@ -15,6 +15,8 @@ import * as postcss from "postcss";
 import * as webTreeSitter from "web-tree-sitter";
 import * as saxes from "saxes";
 import { defineDialect } from "../../src/bounded-contexts/authoring/domain/services/define-dialect.ts";
+import { TYPESCRIPT_SETTINGS } from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/settings.ts";
+import { YAML_SETTINGS } from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/yaml/settings.ts";
 import * as typescriptAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/ast.ts";
 import * as reactAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/react/ast.ts";
 import * as jsonAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/json/ast.ts";
@@ -29,6 +31,20 @@ const TS_SYNTAX_SAMPLES = [
   "// just a comment, no statements\n",
   'import { a } from "m";\nimport { b } from "m";\n',
 ];
+
+// A-167: what each declared reading setting changes, seen through the library's own tree.
+type Probe = { sample: string; values: readonly [unknown, unknown]; read: (ast: unknown) => unknown };
+const typescriptEffects: Record<string, Probe> = {
+  jsx: {
+    sample: "const x = 1;\n",
+    values: ["preserve", "react-jsx"],
+    read: (ast) => (ast as import("ts-morph").SourceFile).getProject().getCompilerOptions().jsx,
+  },
+  target: { sample: "const x = 1;\n", values: ["es5", "esnext"], read: (ast) => (ast as import("ts-morph").SourceFile).getLanguageVersion() },
+};
+const yamlEffects: Record<string, Probe> = {
+  version: { sample: "enabled: yes\n", values: ["1.1", "1.2"], read: (ast) => (ast as yaml.YamlStream).documents[0]!.toJS() },
+};
 
 const libraryExercise = {
   seed: "let answer = 1;\n",
@@ -68,7 +84,8 @@ export const DIALECT_MODULES = [
     entrypoint: "src/dialects/typescript/index.ts", specifier: "ts-morph",
     adapter: new URL("../../src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/ast.ts", import.meta.url),
     module: typescript, expectedAstLibrary,
-    dialect: defineDialect({ extensions: [".ts"], ast: typescriptAst, ops: {} }),
+    dialect: defineDialect({ extensions: [".ts"], ast: typescriptAst, ops: {}, settings: TYPESCRIPT_SETTINGS }),
+    settingEffects: typescriptEffects,
     samples: ["const x = 1;\n", ...TS_SYNTAX_SAMPLES, `/*${"a".repeat(4 * 1024 * 1024)}*/\nconst x = 1;\n`],
     libraryExercise: { ...libraryExercise, path: "library.ts" }, staleNode,
   },
@@ -76,14 +93,16 @@ export const DIALECT_MODULES = [
     entrypoint: "src/dialects/react/index.ts", specifier: "ts-morph",
     adapter: new URL("../../src/bounded-contexts/authoring/infrastructure/out/dialects/react/ast.ts", import.meta.url),
     module: react, expectedAstLibrary,
-    dialect: defineDialect({ extensions: [".tsx"], ast: reactAst, ops: {} }),
+    dialect: defineDialect({ extensions: [".tsx"], ast: reactAst, ops: {}, settings: TYPESCRIPT_SETTINGS }),
+    settingEffects: typescriptEffects,
     samples: ["const el = <Button />;\n", ...TS_SYNTAX_SAMPLES], libraryExercise: { ...libraryExercise, path: "library.tsx" }, staleNode,
   },
   {
     entrypoint: "src/dialects/nestjs/index.ts", specifier: "ts-morph",
     adapter: new URL("../../src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/ast.ts", import.meta.url),
     module: nestjs, expectedAstLibrary,
-    dialect: defineDialect({ extensions: [".ts"], ast: typescriptAst, ops: {} }),
+    dialect: defineDialect({ extensions: [".ts"], ast: typescriptAst, ops: {}, settings: TYPESCRIPT_SETTINGS }),
+    settingEffects: typescriptEffects,
     samples: ["@Module({ providers: [A] })\nexport class M {}\n", ...TS_SYNTAX_SAMPLES],
     libraryExercise: { ...libraryExercise, path: "library.ts" }, staleNode,
   },
@@ -91,7 +110,8 @@ export const DIALECT_MODULES = [
     entrypoint: "src/dialects/angular/index.ts", specifier: "ts-morph",
     adapter: new URL("../../src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/ast.ts", import.meta.url),
     module: angular, expectedAstLibrary,
-    dialect: defineDialect({ extensions: [".ts"], ast: typescriptAst, ops: {} }),
+    dialect: defineDialect({ extensions: [".ts"], ast: typescriptAst, ops: {}, settings: TYPESCRIPT_SETTINGS }),
+    settingEffects: typescriptEffects,
     samples: ["@Component({ imports: [A] })\nexport class C {}\n", ...TS_SYNTAX_SAMPLES],
     libraryExercise: { ...libraryExercise, path: "library.ts" }, staleNode,
   },
@@ -114,7 +134,8 @@ export const DIALECT_MODULES = [
     entrypoint: "src/dialects/yaml/index.ts", specifier: "yaml",
     adapter: new URL("../../src/bounded-contexts/authoring/infrastructure/out/dialects/yaml/ast.ts", import.meta.url),
     module: yaml, expectedAstLibrary: yamlLibrary,
-    dialect: defineDialect({ extensions: [".yaml"], ast: yamlAst, ops: {} }),
+    dialect: defineDialect({ extensions: [".yaml"], ast: yamlAst, ops: {}, settings: YAML_SETTINGS }),
+    settingEffects: yamlEffects,
     samples: ["a:\n  - 1\n"],
     libraryExercise: {
       path: "library.yaml", seed: "answer: 1\n", expect: "answer: 2\n",

@@ -1,5 +1,7 @@
 import type { ReadOps } from "../entities/base-handle.ts";
-export { query } from "../entities/dialect-handle.ts";
+import { type DialectSettings, type ResolvedSettings } from "./dialect-settings.ts";
+export { query, settingsReadBy } from "../entities/dialect-handle.ts";
+export type { DialectSettings, ResolvedSettings, SettingDeclaration, SettingsSchema } from "./dialect-settings.ts";
 export type Op<Ast = any> = (ast: Ast, ...args: never[]) => void;
 declare const QUERY: unique symbol;
 export type Query<Ast = any, A extends unknown[] = any[], R = unknown> = ((ast: Ast, ...args: A) => R) & {
@@ -12,7 +14,14 @@ export type OpPack<Ast = any> = Record<string, Op<Ast>>;
  * from before the re-parse never edits a tree no file reflects.
  */
 export interface DialectAst<Ast = any> {
-    parse(source: string): Ast;
+    /**
+     * `options` carries the workspace path of the file and the settings that resolved for it. A
+     * dialect that declares no settings ignores it.
+     */
+    parse(source: string, options?: {
+        readonly path: string;
+        readonly settings: ResolvedSettings;
+    }): Ast;
     print(ast: Ast): string;
     retire?(ast: Ast): void;
 }
@@ -25,6 +34,11 @@ export interface DialectDescriptor<Ast = any, Ops extends OpPack<Ast> = OpPack<A
     extensions: string[];
     ast: DialectAst<Ast>;
     ops: Ops;
+    /**
+     * The settings that change how the dialect reads a file, each with its default (A-165). A
+     * dialect that declares none takes none (CA-34).
+     */
+    settings?: DialectSettings;
 }
 type Bound<Ast, F> = F extends (ast: Ast, ...rest: infer R) => void ? (...rest: R) => void : never;
 type Edited<Ast, Ops extends OpPack<Ast>> = Handle<"writable", Ast, Ops>;
@@ -73,6 +87,7 @@ export interface Dialect<Ast = any, Ops extends OpPack<Ast> = OpPack<Ast>> {
     readonly extensions: readonly string[];
     readonly ast: DialectAst<Ast>;
     readonly ops: Ops;
+    readonly settings?: DialectSettings;
     find(path: string): Handle<"found", Ast, Ops>;
     /**
      * Opens every file `pattern` matches whose extension the dialect declares, ordered by path; a

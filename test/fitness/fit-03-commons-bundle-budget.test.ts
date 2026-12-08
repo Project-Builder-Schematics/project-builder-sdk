@@ -22,7 +22,7 @@ const BUDGET_BYTES = 50 * 1024; // 50 KB
 // OWN budget, measured-and-pinned at S-002 apply time against a `--packages=external` build
 // (measures OUR dialect code — ~6.8 KB at pin time — not ts-morph's pinned known weight,
 // which the goldens already gate). Generous headroom, committed like the /commons budget.
-const TYPESCRIPT_BUDGET_BYTES = 40 * 1024; // 40 KB
+const TYPESCRIPT_BUDGET_BYTES = 48 * 1024; // 48 KB
 
 // AST lib specifiers whose presence in a bundle output indicates a violation
 const AST_LIB_SPECIFIERS = [

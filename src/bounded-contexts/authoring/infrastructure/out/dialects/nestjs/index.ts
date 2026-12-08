@@ -1,6 +1,7 @@
 import type { SourceFile } from "ts-morph";
 import { defineDialect, defineOpPack, query, withOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { parse, print, retire } from "../typescript/ast.ts";
+import { TYPESCRIPT_SETTINGS } from "../typescript/settings.ts";
 import { typescriptOps } from "../typescript/pack.ts";
 import { addController, addExport, addModuleImport, addProvider } from "./ops.ts";
 import { getModules } from "./queries.ts";
@@ -23,6 +24,7 @@ const baseDialect = defineDialect({
   extensions: [".ts"],
   ast: { parse, print, retire },
   ops: {},
+  settings: TYPESCRIPT_SETTINGS,
 });
 
 const nestjsDialect = withOps(baseDialect, typescriptOps, moduleOps);
