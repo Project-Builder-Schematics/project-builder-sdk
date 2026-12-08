@@ -6,6 +6,22 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.30.0
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### A file the dialect cannot parse no longer fails the whole run
+
+- **Added**: when a dialect cannot parse a file, the op, query or callback that needed the parse
+  rejects with `DialectParseError`, exported from `@pbuilder/sdk/commons`, which carries the
+  file's `path`. The message is unchanged: `dialect operation failed: could not parse "<path>"`.
+- **Changed**: that rejection no longer fails the Session (A-162). Before, it failed every later
+  op and read of the run, through every handle, even when the factory caught it, so one file a
+  dialect refused turned a whole evaluation into an error (#344). Now a factory that catches it
+  goes on: its other handles keep working and its writes commit, as with `ReadTooLargeError`.
+  This holds in every role and for every dialect. A factory that does not catch it fails and
+  writes nothing, as before, so a factory that never caught a parse failure behaves the same.
+
 ## 0.29.1
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.
