@@ -7,11 +7,11 @@ file type. A dialect bundles three things — file extensions, a parse/print pai
 This document covers exactly the dialect-authoring surface this SDK ships today: the generic
 contract (`defineDialect`/`defineOpPack`/`withOps`), the universal `.modify()` escape hatch and its read counterpart `.inspect()`, and
 the two dialects currently shipped — `@pbuilder/sdk/typescript`, whose op-pack has widened past
-its original thin starter shape (`addImport`) to sixteen named ops: `addImport`,
+its original thin starter shape (`addImport`) to sixteen named ops and three queries (`calls`, `assignments`, `getImports`; see [reading code with queries](./typescript-queries.md)). It opens `.ts`, `.mts`, `.cts`, `.js`, `.mjs` and `.cjs` files. The ops are: `addImport`,
 `addDefaultImport`, `addNamespaceImport`, `addTypeImport`, `addSideEffectImport`, `addReExport`,
 `addExportAll`, `addFunction`, `addVariable`, `addClass`, `removeImport`, `removeExport`,
 `removeExportAll`, `addArrayElement`, `addClassProperty`, `sortImports`; and `@pbuilder/sdk/react`, a deliberately minimal v1
-pair for `.tsx`/JSX authoring: `setJsxProp` and `addImport`.
+pair for `.tsx`/JSX authoring: `setJsxProp` and `addImport`, plus the TypeScript queries and `jsxAttributes`.
 
 ## Two audiences
 

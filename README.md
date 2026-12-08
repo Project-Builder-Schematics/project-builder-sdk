@@ -729,8 +729,20 @@ await ts.find("src/index.ts")
 | `addFunction(name, source, opts?)` | Appends a top-level function. `source` **includes** the braces (`"(): void {}"`). A no-op when the same declaration exists; another binding of `name` rejects. |
 | `addVariable(name, initializer, opts?)` | Appends a top-level variable (`kind` defaults to `const`). A no-op when the same declaration exists; another binding of `name` rejects. |
 | `addClass(name, source, opts?)` | Appends a top-level class. `source` **excludes** the braces — the op adds them. A no-op when the same declaration exists; another binding of `name` rejects. |
+| `calls(callee?)` | Query. Resolves to `[{ callee, line, column, args }]` for every call and `new` expression whose callee is written as `callee` (every one when omitted). Each argument is a read value `{ text, constant, value? }`. |
+| `assignments(property)` | Query. Resolves to `[{ target, operator, line, column, value }]` for every assignment to a property of that name, with any operator. `el["x"]` is not a property access and is not returned. |
+| `getImports()` | Query. Resolves to `[{ from, typeOnly, line, column, bindings }]` for every import declaration; each binding is `{ kind, name, local }`. A `type` modifier on one named binding is not reported. |
 | `.modify(fn)` | The universal escape hatch: direct [ts-morph](https://ts-morph.com) access to the file's AST for anything the named ops don't cover. |
 | `.inspect(fn)` | The read escape hatch: hands `fn` the same live AST and resolves to what `fn` returns. Ends the chain; a callback that changes the file fails the factory. |
+
+The dialect opens `.ts`, `.mts`, `.cts`, `.js`, `.mjs` and `.cjs` files. On a JavaScript file
+(`.js`, `.mjs`, `.cjs`), `addTypeImport` and `addClassProperty`'s `scope`/`readonly` reject, because
+they write TypeScript syntax; every other op works.
+
+The queries (`calls`, `assignments`, `getImports`) read instead of write: they resolve to plain
+data, place every entry by 1-based `line` and `column`, and resolve to `[]` when nothing matches.
+Values are resolved inside the file only. See [reading code with queries](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/typescript-queries.md) for the shapes, the
+examples and the limits.
 
 The `add*` ops fail loud on a name collision with an existing value declaration or import
 binding (two value declarations sharing a name is invalid TypeScript); a `type`/`interface`
@@ -768,6 +780,7 @@ await react
 | `addHookCall(component, statement)` | Inserts one statement (emitted verbatim) into the body of the component named `component` — a top-level `function` or a `const` arrow/function expression — after its leading hook calls. An identical statement already there is a no-op. |
 | `addComponentProp(component, name, type, options?)` | Adds `name: type` (`name?:` with `{ optional: true }`) to the component's props type — inline, or an `interface`/`type` literal in the same file — and to its destructured parameter. Same name and type is a no-op; a different type rejects. |
 | `renameJsxElement(target, tag)` | Renames **the one** element `target` names, opening and closing tag together. Imports are not touched. |
+| `jsxAttributes(name)` | Query. Resolves to `[{ element, line, column, value? }]` for every JSX attribute of that name, on any element. `value` is the read value of the string or of the expression inside the braces; an attribute with no value has none, and a spread attribute is never returned. |
 
 `setJsxProp`'s `value` is emitted verbatim into executable code — same trust boundary as
 the TypeScript `source` strings. One React-specific subtlety: an inserted prop lands after

@@ -29,7 +29,7 @@ async function opKeys(find: (path: string) => object): Promise<string[]> {
   const { client } = makeSpyClient({ "a.ts": "" });
   let keys: string[] = [];
   await defineFactory<void>(async () => {
-    keys = Object.keys(find("a.ts")).filter((k) => !BASE_HANDLE_KEYS.has(k));
+    keys = Object.keys(find("a.ts")).filter((k) => !BASE_HANDLE_KEYS.has(k) && k !== "extension");
   })(undefined, { client });
   return keys.sort();
 }

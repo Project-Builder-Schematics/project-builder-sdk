@@ -27,13 +27,40 @@ import { makeSpyClient, collectModifies } from "../../../../../../support/spy-cl
 import { golden } from "../../../../../../support/golden.ts";
 
 describe("TypeScript dialect — find rejects undeclared extensions (A-11)", () => {
-  for (const path of ["a.js", "a.tsx", "src/a", ".ts", "a."]) {
-    it(`rejects ${JSON.stringify(path)} synchronously, naming the file and the declared extension`, () => {
+  for (const path of ["a.jsx", "a.tsx", "src/a", ".ts", "a."]) {
+    it(`rejects ${JSON.stringify(path)} synchronously, naming the file and the declared extensions`, () => {
       expect(() => ts.find(path)).toThrow(
-        `dialect operation failed: find(${JSON.stringify(path)}) — the file's extension is not one this dialect declares (.ts).`
+        `dialect operation failed: find(${JSON.stringify(path)}) — the file's extension is not one this dialect declares (.ts, .mts, .cts, .js, .mjs, .cjs).`
       );
     });
   }
+
+  for (const path of ["src/a.mts", "src/a.cts", "src/a.js", "src/a.mjs", "src/a.cjs"]) {
+    it(`edits ${path} (A-54)`, async () => {
+      const spy = makeSpyClient({ [path]: "const x = 1;\n" });
+      const run = defineFactory<void>(async () => {
+        await ts.find(path).addImport("join", "node:path");
+      });
+      await run(undefined, { client: spy.client });
+      expect(collectModifies(spy.emitted).map((d) => d.modify.path)).toEqual([path]);
+    });
+  }
+
+  it("refuses addTypeImport on a JavaScript file, which cannot hold type syntax", async () => {
+    const spy = makeSpyClient({ "a.js": "const x = 1;\n" });
+    const run = defineFactory<void>(async () => {
+      await (ts.find("a.js") as unknown as { addTypeImport(name: string, from: string): Promise<unknown> }).addTypeImport("T", "m");
+    });
+    await expect(run(undefined, { client: spy.client })).rejects.toThrow("addTypeImport");
+  });
+
+  it("refuses a JavaScript file that holds type syntax", async () => {
+    const spy = makeSpyClient({ "a.js": "const x: number = 1;\n" });
+    const run = defineFactory<void>(async () => {
+      await ts.find("a.js").addImport("join", "node:path");
+    });
+    await expect(run(undefined, { client: spy.client })).rejects.toThrow("dialect operation failed");
+  });
 
   it("accepts a declared extension and edits the file", async () => {
     const spy = makeSpyClient({ "src/a.ts": "const x = 1;\n" });

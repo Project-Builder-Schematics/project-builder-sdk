@@ -30,7 +30,8 @@ describe("REQ-TSD-01.1 — exact shipped op-set", () => {
     const run = defineFactory<void>(async () => {
       const handle = ts.find("a.ts");
       opKeys = Object.keys(handle)
-        .filter((k) => !BASE_HANDLE_KEYS.has(k))
+        // `extension` is the routing key every handle of a routed dialect carries (A-134), not an op.
+        .filter((k) => !BASE_HANDLE_KEYS.has(k) && k !== "extension")
         .sort();
     });
     await run(undefined, { client });
@@ -48,6 +49,9 @@ describe("REQ-TSD-01.1 — exact shipped op-set", () => {
       "addSideEffectImport",
       "addTypeImport",
       "addVariable",
+      "assignments",
+      "calls",
+      "getImports",
       "removeExport",
       "removeExportAll",
       "removeImport",

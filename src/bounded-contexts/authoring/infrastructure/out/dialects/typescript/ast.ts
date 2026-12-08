@@ -82,7 +82,7 @@ function detectQuoteKind(sourceFile: SourceFile): QuoteKind {
  * error's own-enumerable-properties or call-stack shape. Verified already in this shape; no
  * heuristic-based classification exists in this function to sweep out.
  */
-export function parse(source: string, extension: ".ts" | ".tsx" | ".jsx" = ".ts"): SourceFile {
+export function parse(source: string, extension: ".ts" | ".js" | ".tsx" | ".jsx" = ".ts"): SourceFile {
   const startsWithBom = source.startsWith(BOM);
   const body = startsWithBom ? source.slice(BOM.length) : source;
   const project = new Project({
@@ -113,6 +113,11 @@ function hasSyntaxErrors(fileName: string, body: string): boolean {
   const check = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true, compilerOptions: { noLib: true } });
   const sourceFile = check.createSourceFile(fileName, body);
   return check.getProgram().getSyntacticDiagnostics(sourceFile).length > 0;
+}
+
+/** `parse` for `.js`, `.mjs` and `.cjs` files: `ScriptKind.JS`, which rejects type syntax. */
+export function parseJs(source: string): SourceFile {
+  return parse(source, ".js");
 }
 
 /**

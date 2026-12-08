@@ -7,10 +7,13 @@
 // then `ts.find(path)`.
 
 import type { SourceFile } from "ts-morph";
-import { defineDialect, defineOpPack, withOps, type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { byExtension, defineDialect, defineOpPack, overrideOps, withOps, withoutOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
+import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import type { ArrayElement, ArrayLocator } from "./array-element.ts";
 import type { ClassPropertyOptions } from "./class-property.ts";
-import { parse, print, retire } from "./ast.ts";
+import { addClassProperty } from "./class-property.ts";
+import { parse, parseJs, print, retire } from "./ast.ts";
+import type { assignments, calls, getImports } from "./queries.ts";
 import { typescriptOps } from "./pack.ts";
 
 export * as astLibrary from "ts-morph";
@@ -38,17 +41,50 @@ type TypeScriptOps = {
   addArrayElement: (ast: SourceFile, locator: ArrayLocator, element: ArrayElement) => void;
   addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: ClassPropertyOptions) => void;
   sortImports: (ast: SourceFile) => void;
+  calls: Query<SourceFile, [callee?: string], ReturnType<typeof calls>>;
+  assignments: Query<SourceFile, [property: string], ReturnType<typeof assignments>>;
+  getImports: Query<SourceFile, [], ReturnType<typeof getImports>>;
 };
 
 const opsPack = defineOpPack<SourceFile, TypeScriptOps>(typescriptOps);
 
 const baseDialect = defineDialect({
-  extensions: [".ts"],
+  extensions: [".ts", ".mts", ".cts"],
   ast: { parse, print, retire },
   ops: {},
 });
 
-const typescriptDialect = withOps(baseDialect, opsPack);
+const tsDialect = withOps(baseDialect, opsPack);
+
+// A JavaScript file cannot hold type syntax, so the ops that write it are refused there, as the
+// React dialect refuses them on a `.jsx` file.
+const jsDialect = overrideOps(
+  withoutOps(
+    defineDialect({ extensions: [".js", ".mjs", ".cjs"], ast: { parse: parseJs, print, retire }, ops: tsDialect.ops }),
+    ["addTypeImport"],
+    "it writes TypeScript type syntax, which a JavaScript file cannot hold"
+  ),
+  {
+    addClassProperty: (ast, className, name, initializer, options) => {
+      if (options?.scope !== undefined || options?.readonly !== undefined) {
+        throw dialectError(
+          "addClassProperty's `scope` and `readonly` are TypeScript modifiers, which a JavaScript file cannot hold — " +
+            "omit them, or use .modify() to make this edit directly."
+        );
+      }
+      addClassProperty(ast, className, name, initializer);
+    },
+  }
+);
+
+const typescriptDialect = byExtension({
+  ".ts": tsDialect,
+  ".mts": tsDialect,
+  ".cts": tsDialect,
+  ".js": jsDialect,
+  ".mjs": jsDialect,
+  ".cjs": jsDialect,
+});
 
 /**
  * Opens a TypeScript file for dialect-aware editing — the dialect's entry verb into a Session
@@ -56,7 +92,8 @@ const typescriptDialect = withOps(baseDialect, opsPack);
  * escape hatch plus the dialect's named ops (`addImport`, `addDefaultImport`,
  * `addNamespaceImport`, `addTypeImport`, `addSideEffectImport`, `addReExport`, `addExportAll`,
  * `addFunction`, `addVariable`, `addClass`, `removeImport`, `removeExport`, `removeExportAll`,
- * `addArrayElement`, `addClassProperty`). Reads route through `Session.read` only (REQ-MC-03); edits
+ * `addArrayElement`, `addClassProperty`) and the queries `calls`, `assignments` and `getImports`, which
+ * resolve to plain data with 1-based `line`/`column`. Reads route through `Session.read` only (REQ-MC-03); edits
  * coalesce into a single `modify` at flush (REQ-MC-01/02).
  *
  * @example
@@ -67,7 +104,7 @@ const typescriptDialect = withOps(baseDialect, opsPack);
  * };
  */
 export function find(path: string): Handle<"found", SourceFile, TypeScriptOps> {
-  return typescriptDialect.find(path);
+  return typescriptDialect.find(path) as Handle<"found", SourceFile, TypeScriptOps>;
 }
 
 /**
@@ -83,5 +120,5 @@ export function find(path: string): Handle<"found", SourceFile, TypeScriptOps> {
  * };
  */
 export function glob(pattern: string, options?: GlobOptions): Promise<Handle<"found", SourceFile, TypeScriptOps>[]> {
-  return typescriptDialect.glob(pattern, options);
+  return typescriptDialect.glob(pattern, options) as Promise<Handle<"found", SourceFile, TypeScriptOps>[]>;
 }
