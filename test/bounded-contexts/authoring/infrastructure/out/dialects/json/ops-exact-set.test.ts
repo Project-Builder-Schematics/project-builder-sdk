@@ -7,7 +7,7 @@ import { RESERVED_HANDLE_NAMES } from "../../../../../../../src/bounded-contexts
 const BASE_HANDLE_KEYS: ReadonlySet<string> = new Set(RESERVED_HANDLE_NAMES);
 
 describe("REQ-JSD-01.1 — subpath resolves with the exact op-set", () => {
-  it("the handle exposes exactly the fifteen named ops plus the base handle verbs", async () => {
+  it("the handle exposes exactly the fifteen named ops and the getValue query plus the base handle verbs", async () => {
     const { client } = makeSpyClient({ "package.json": "{}" });
     let opKeys: string[] = [];
     let baseKeys: string[] = [];
@@ -21,6 +21,7 @@ describe("REQ-JSD-01.1 — subpath resolves with the exact op-set", () => {
     expect(opKeys).toEqual(
       [
         "addKey",
+        "getValue",
         "appendItem",
         "copyValue",
         "insertItem",

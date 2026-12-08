@@ -1,4 +1,6 @@
-import { parseTree, type ParseError } from "jsonc-parser";
+import { parseTree, type Node, type ParseError } from "jsonc-parser";
+import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
+import type { JsonPath } from "../../../../domain/valueobjects/json-value.ts";
 
 const BOM = "﻿";
 
@@ -38,4 +40,24 @@ export function parse(source: string): JsonDocument {
 
 export function print(doc: JsonDocument): string {
   return hadBom.has(doc) ? BOM + doc.text : doc.text;
+}
+
+export function assertPath(op: string, path: unknown): asserts path is JsonPath {
+  const valid =
+    Array.isArray(path) &&
+    path.every((segment) => typeof segment === "string" || (Number.isInteger(segment) && segment >= 0));
+  if (!valid) {
+    throw dialectError(`${op} — a path must be an array of string keys and non-negative integer indices.`);
+  }
+}
+
+const PARSE_OPTIONS = { allowTrailingComma: true, disallowComments: false, allowEmptyContent: true } as const;
+
+// jsonc-parser is fault-tolerant and only reports syntax errors through `errors`, so every op
+// checks them before trusting the tree. Comments and trailing commas are allowed (JSONC).
+export function readTree(op: string, text: string): Node | undefined {
+  const errors: ParseError[] = [];
+  const root = parseTree(text, errors, PARSE_OPTIONS);
+  if (errors.length > 0) throw dialectError(`${op} — the document is not valid JSON.`);
+  return root;
 }

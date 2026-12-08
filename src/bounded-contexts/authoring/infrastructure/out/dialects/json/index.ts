@@ -1,4 +1,4 @@
-import { defineDialect, defineOpPack, withOps, type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { defineDialect, defineOpPack, query, withOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import type { JsonPath, JsonValue } from "../../../../domain/valueobjects/json-value.ts";
 import { parse, print, type JsonDocument } from "./ast.ts";
 import {
@@ -21,6 +21,7 @@ import {
   type KeyPosition,
   type SortOptions,
 } from "./ops.ts";
+import { getValue } from "./queries.ts";
 
 export * as astLibrary from "jsonc-parser";
 export type { JsonDocument, JsonPath, JsonValue, KeyPosition, AppendOptions, SortOptions };
@@ -41,6 +42,7 @@ type JsonOps = {
   moveValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void;
   copyValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void;
   sortKeys: (ast: JsonDocument, path: JsonPath, options?: SortOptions) => void;
+  getValue: Query<JsonDocument, [path: JsonPath], ReturnType<typeof getValue>>;
 };
 
 const opsPack = defineOpPack<JsonDocument, JsonOps>({
@@ -59,6 +61,7 @@ const opsPack = defineOpPack<JsonDocument, JsonOps>({
   moveValue,
   copyValue,
   sortKeys,
+  getValue: query(getValue),
 });
 
 const jsonDialect = withOps(defineDialect({ extensions: [".json", ".jsonc"], ast: { parse, print }, ops: {} }), opsPack);

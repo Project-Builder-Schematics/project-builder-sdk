@@ -7,7 +7,7 @@ import { RESERVED_HANDLE_NAMES } from "../../../../../../../src/bounded-contexts
 const BASE_HANDLE_KEYS: ReadonlySet<string> = new Set(RESERVED_HANDLE_NAMES);
 
 describe("Scenario REQ-YMD-01.1 — subpath resolves with the exact op-set", () => {
-  it("the handle exposes exactly the twenty-five named ops plus the base handle verbs", async () => {
+  it("the handle exposes exactly the twenty-six named ops plus the base handle verbs", async () => {
     const { client } = makeSpyClient({ "config.yml": "" });
 
     let opKeys: string[] = [];
@@ -24,7 +24,7 @@ describe("Scenario REQ-YMD-01.1 — subpath resolves with the exact op-set", () 
         "setValue", "addKey", "removeKey", "renameKey", "insertItem", "appendItem", "removeItem",
         "removeValue", "replaceItem", "moveItem", "merge", "updateValue", "setComment",
         "removeComment", "setAnchor", "removeAnchor", "setAlias", "addMergeKey", "setStyle",
-        "addDocument", "removeDocument", "moveValue", "copyValue", "sortKeys", "setTag",
+        "addDocument", "removeDocument", "moveValue", "copyValue", "sortKeys", "setTag", "getValue",
       ].sort()
     );
   });

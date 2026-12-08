@@ -803,7 +803,8 @@ await json
 
 Named ops: `setValue`, `addKey`, `removeKey`, `renameKey`, `insertItem`, `appendItem`,
 `removeItem`, `removeValue`, `replaceItem`, `moveItem`, `merge`, `updateValue`, `moveValue`,
-`copyValue`, `sortKeys`. `.modify(fn)` exposes [jsonc-parser](https://github.com/microsoft/node-jsonc-parser).
+`copyValue`, `sortKeys`. The query `getValue(path)` resolves to `{ value, line, column }`, or to
+`undefined` when the path holds no value. `.modify(fn)` exposes [jsonc-parser](https://github.com/microsoft/node-jsonc-parser).
 See [the JSON dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/json-dialect.md).
 
 ### `@pbuilder/sdk/yaml`
@@ -822,7 +823,9 @@ await yaml
 ```
 
 Extra named ops: `setComment`, `removeComment`, `setAnchor`, `removeAnchor`, `setAlias`,
-`addMergeKey`, `setStyle`, `setTag`, `addDocument`, `removeDocument`. `.modify(fn)` exposes
+`addMergeKey`, `setStyle`, `setTag`, `addDocument`, `removeDocument`. The query `getValue(path)`
+reads through aliases and merge keys, and also returns the node's comments, anchor and tag.
+`.modify(fn)` exposes
 [yaml](https://eemeli.org/yaml/). See [the YAML dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/yaml-dialect.md).
 
 ### `@pbuilder/sdk/css`
@@ -842,7 +845,8 @@ await css
 
 Named ops: `setDeclaration`, `removeDeclaration`, and the query `getDeclaration(target, property)`,
 which ends the chain and resolves to `{ value, important }` (also exported as
-`getDeclaration(root, target, property)` for use inside `.modify(fn)`). `.modify(fn)` exposes
+`getDeclaration(root, target, property)` for use inside `.modify(fn)`), and the query `getRules()`,
+which resolves to every block that holds declarations, with its declarations. `.modify(fn)` exposes
 [postcss](https://postcss.org/). See [the CSS dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/css-dialect.md).
 
 ### `@pbuilder/sdk/csharp`

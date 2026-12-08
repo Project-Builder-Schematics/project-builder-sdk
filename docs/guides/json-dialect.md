@@ -206,6 +206,31 @@ non-object rejects.
 { "b": 1, "a": 2 }   // sortKeys([]) -> { "a": 2, "b": 1 }
 ```
 
+## Queries
+
+A query reads the file and changes nothing. It ends the chain and returns a promise, so it is
+the last call on a handle. It sees every op chained before it, and those ops are still
+committed.
+
+### `getValue(path)`
+
+Use it to branch on what a file holds before editing, for example to check a compiler option or
+to list the keys of an object. It returns `{ value, line, column }`: `value` is the JSON value
+at the path as plain data, and `line` and `column`, counted from 1, place its first character.
+`getValue([])` reads the whole document.
+
+```ts
+// tsconfig.json: { "compilerOptions": { "strict": true } }
+const found = await json.find("tsconfig.json").getValue(["compilerOptions", "strict"]);
+// -> { value: true, line: 1, column: 38 }
+```
+
+It returns `undefined` when the path holds no value: a missing key, an index out of range, a
+segment that goes through a scalar, a `number` segment on an object, or a `string` segment on
+an array. A key set to `null` returns `{ value: null, ... }`, so it is told apart from a
+missing key. A path that is not an array of string keys and non-negative integer indices
+rejects, as it does for the ops. Column counting does not include a UTF-8 BOM.
+
 ## Formatting
 
 New content uses the indentation detected from the document (tabs, or the width of the first

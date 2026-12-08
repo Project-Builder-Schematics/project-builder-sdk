@@ -224,7 +224,74 @@ export function getDeclaration(root: Root, target: CssTarget, property: string):
   assertProperty("getDeclaration", target, property);
   const block = findBlock("getDeclaration", root, target);
   const found = block === undefined ? undefined : findDeclaration("getDeclaration", target, block, property);
-  return found === undefined ? undefined : { value: found.value.trim(), important: found.important === true };
+  return found === undefined ? undefined : readDeclaration(found);
+}
+
+export interface CssDeclaration {
+  property: string;
+  value: string;
+  important: boolean;
+  line: number;
+  column: number;
+}
+
+export interface CssRule {
+  selector?: string;
+  atRule?: string;
+  params?: string;
+  declarations: CssDeclaration[];
+  line: number;
+  column: number;
+}
+
+function readDeclaration(node: Declaration): { value: string; important: boolean } {
+  return { value: node.value.trim(), important: node.important === true };
+}
+
+const startOf = (node: ChildNode): { line: number; column: number } => ({
+  line: node.source?.start?.line ?? 1,
+  column: node.source?.start?.column ?? 1
+});
+
+function enclosingAtRule(node: Container): AtRule | undefined {
+  for (let parent = node.parent; parent !== undefined; parent = parent.parent) if (parent.type === "atrule") return parent as AtRule;
+  return undefined;
+}
+
+/**
+ * Reads every rule, and every at-rule that holds declarations directly, of a parsed `Root` in
+ * source order, each with the declarations written directly in its block. Not an op — it returns
+ * a value — so it is called directly, never chained on a handle.
+ *
+ * @example
+ * import * as css from "@pbuilder/sdk/css";
+ *
+ * // a.css: .card {\n  color: red !important;\n}\n
+ * export const run = async () => {
+ *   await css.find("a.css").modify((root) => {
+ *     css.getRules(root)[0]?.declarations[0]?.important; // -> true
+ *   });
+ * };
+ */
+export function getRules(root: Root): CssRule[] {
+  const entries: CssRule[] = [];
+  root.walk((node) => {
+    if (node.type !== "rule" && node.type !== "atrule") return;
+    const declarations = (node.nodes ?? [])
+      .filter((child): child is Declaration => child.type === "decl")
+      .map((child) => ({ property: child.prop, ...readDeclaration(child), ...startOf(child) }));
+    if (node.type === "atrule" && declarations.length === 0) return;
+    const at = node.type === "atrule" ? node : enclosingAtRule(node);
+    const params = at?.params.trim();
+    entries.push({
+      ...(node.type === "rule" ? { selector: node.selector.trim() } : {}),
+      ...(at === undefined ? {} : { atRule: at.name }),
+      ...(params ? { params } : {}),
+      declarations,
+      ...startOf(node)
+    });
+  });
+  return entries;
 }
 
 /** Removes `property` from the `target` block; a missing block or declaration is a no-op. */
