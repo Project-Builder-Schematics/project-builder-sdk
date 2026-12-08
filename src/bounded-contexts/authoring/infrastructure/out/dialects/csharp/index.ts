@@ -21,6 +21,10 @@ const csharpDialect = withOps(defineDialect({ extensions: [".cs"], ast: { parse,
  * - `addConstructorParameter(typeName, name, type, { from? })` appends a primary constructor
  *   parameter; a type with an explicit constructor, or an interface, rejects.
  *
+ * Three queries read the file and leave it as it is: `calls(callee?)` every invocation and `new`
+ * expression, `getUsings()` every using directive, and `getTypes()` every type with its attributes,
+ * bases and members.
+ *
  * `typeName` names the one class, record, struct or interface of that name at the top level or
  * in a namespace. `from` names the namespace that declares the type and adds its `using`
  * unless the file already sees it. `.modify(fn)` hands `fn` the live `CsharpDocument`; query its

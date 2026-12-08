@@ -122,6 +122,13 @@ of a multi-line `source` keeps its indentation relative to its first line. A bod
 line, such as `{ }`, is split when a member goes into it: the opening brace stays where it is and
 the closing brace goes on its own line. The dialect never reads `.editorconfig`.
 
+## Queries
+
+Three queries read what the ops edit and leave the file as it is: `calls(callee?)` the
+invocations and `new` expressions, `getUsings()` the using directives, and `getTypes()` the types
+with their attributes, bases and members. See [reading C# with queries](./csharp-queries.md) for
+the shapes.
+
 ## The escape hatch: `.modify(fn)`
 
 `.modify(fn)` hands `fn` the live `CsharpDocument`, whose `text` you may replace.

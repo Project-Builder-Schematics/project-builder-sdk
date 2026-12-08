@@ -567,8 +567,24 @@
 ./msbuild glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", MsbuildDocument, MsbuildOps>[]>
 ./msbuild MsbuildDocument interface: MsbuildDocument
   .text: string
+./msbuild PackageReferenceEntry type: { name: string; version?: string; conditional: boolean; line: number; column: number; }
+  .name: string
+  .version?: string | undefined
+  .conditional: boolean
+  .line: number
+  .column: number
 ./msbuild ProjectOptions interface: ProjectOptions
   .folder?: string | undefined
+./msbuild ProjectReferenceEntry type: { path: string; conditional: boolean; line: number; column: number; }
+  .path: string
+  .conditional: boolean
+  .line: number
+  .column: number
+./msbuild SolutionProjectEntry type: { path: string; folder?: string; line: number; column: number; }
+  .path: string
+  .folder?: string | undefined
+  .line: number
+  .column: number
 reachable AngularOps@index type: { addComponentImport: InsertOp; addComponentProvider: InsertOp; addRootProvider: InsertOp; addRoute: (ast: SourceFile, route: RouteSpec) => void; addLazyRoute: (ast: SourceFile, route: LazyRouteSpec) => void; addInjection: (ast: SourceFile, name: string, token: ArrayElement, options?: InjectionOptions) => void; addInput: (ast: SourceFile, name: string, options?: InputOptions) => void; addModel: (ast: SourceFile, name: string, options?: InputOptions) => void; addOutput: (ast: SourceFile, name: string, options?: OutputOptions) => void; addSignal: (ast: SourceFile, name: string, initial: string, options?: StateOptions) => void; addComputed: (ast: SourceFile, name: string, expression: string, options?: StateOptions) => void; addNgModuleImport: InsertOp; addDeclaration: InsertOp; addNgModuleProvider: InsertOp; addNgModuleExport: InsertOp; addBootstrap: InsertOp; getMetadata: Query<SourceFile, [], ReturnType<typeof getMetadata>>; getRootProviders: Query<SourceFile, [], ReturnType<typeof getRootProviders>>; getRoutes: Query<SourceFile, [], ReturnType<typeof getRoutes>>; getMembers: Query<SourceFile, [], ReturnType<typeof getMembers>>; }
   .addComponentImport: InsertOp
   .addComponentProvider: InsertOp
@@ -602,7 +618,11 @@ reachable AspnetOps@index type: CsharpOps & ServiceOps
   .addBaseType: (ast: CsharpDocument, typeName: string, base: string, options?: import("…/ops").FromOptions) => void
   .addMember: (ast: CsharpDocument, typeName: string, source: string) => void
   .addConstructorParameter: (ast: CsharpDocument, typeName: string, name: string, type: string, options?: import("…/ops").FromOptions) => void
+  .calls: Query<CsharpDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .getUsings: Query<CsharpDocument, [], import("…/queries").UsingEntry[]>
+  .getTypes: Query<CsharpDocument, [], import("…/queries").TypeEntry[]>
   .addService: (ast: CsharpDocument, lifetime: Lifetime, service: string, implementation?: string, options?: ServiceOptions) => void
+  .getServices: Query<CsharpDocument, [], import("…/queries").ServiceEntry[]>
 reachable AssignmentEntry@queries type: { target: string; operator: string; line: number; column: number; value: ReadValue; }
   .target: string
   .operator: string
@@ -672,11 +692,14 @@ reachable CreateOptions@index interface: CreateOptions
   .force?: boolean | undefined
 reachable CsharpDocument@ast interface: CsharpDocument
   .text: string
-reachable CsharpOps@pack type: { addUsing: (ast: CsharpDocument, namespace: string, options?: UsingOptions) => void; addBaseType: (ast: CsharpDocument, typeName: string, base: string, options?: FromOptions) => void; addMember: (ast: CsharpDocument, typeName: string, source: string) => void; addConstructorParameter: (ast: CsharpDocument, typeName: string, name: string, type: string, options?: FromOptions) => void; }
+reachable CsharpOps@pack type: { addUsing: (ast: CsharpDocument, namespace: string, options?: UsingOptions) => void; addBaseType: (ast: CsharpDocument, typeName: string, base: string, options?: FromOptions) => void; addMember: (ast: CsharpDocument, typeName: string, source: string) => void; addConstructorParameter: (ast: CsharpDocument, typeName: string, name: string, type: string, options?: FromOptions) => void; calls: Query<CsharpDocument, [callee?: string], ReturnType<typeof calls>>; getUsings: Query<CsharpDocument, [], ReturnType<typeof getUsings>>; getTypes: Query<CsharpDocument, [], ReturnType<typeof getTypes>>; }
   .addUsing: (ast: CsharpDocument, namespace: string, options?: UsingOptions) => void
   .addBaseType: (ast: CsharpDocument, typeName: string, base: string, options?: FromOptions) => void
   .addMember: (ast: CsharpDocument, typeName: string, source: string) => void
   .addConstructorParameter: (ast: CsharpDocument, typeName: string, name: string, type: string, options?: FromOptions) => void
+  .calls: Query<CsharpDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .getUsings: Query<CsharpDocument, [], import("…/queries").UsingEntry[]>
+  .getTypes: Query<CsharpDocument, [], import("…/queries").TypeEntry[]>
 reachable CssOps@index type: { setDeclaration: (ast: Root, target: CssTarget, property: string, value: string, options?: DeclarationOptions) => void; removeDeclaration: (ast: Root, target: CssTarget, property: string) => void; getDeclaration: Query<Root, [target: CssTarget, property: string], ReturnType<typeof getDeclaration>>; }
   .setDeclaration: (ast: Root, target: CssTarget, property: string, value: string, options?: DeclarationOptions) => void
   .removeDeclaration: (ast: Root, target: CssTarget, property: string) => void
@@ -1038,9 +1061,12 @@ reachable ModuleOps@index type: { addProvider: (ast: SourceFile, name: string, f
   .getModules: Query<SourceFile, [], import("…/queries").ModuleEntry[]>
 reachable MsbuildDocument@ast interface: MsbuildDocument
   .text: string
-reachable MsbuildOps@index type: { addProjectReference: (ast: MsbuildDocument, path: string) => void; addProject: (ast: MsbuildDocument, path: string, options?: ProjectOptions) => void; }
+reachable MsbuildOps@index type: { addProjectReference: (ast: MsbuildDocument, path: string) => void; addProject: (ast: MsbuildDocument, path: string, options?: ProjectOptions) => void; getProjectReferences: Query<MsbuildDocument, [], ReturnType<typeof getProjectReferences>>; getPackageReferences: Query<MsbuildDocument, [], ReturnType<typeof getPackageReferences>>; getProjects: Query<MsbuildDocument, [], ReturnType<typeof getProjects>>; }
   .addProjectReference: (ast: MsbuildDocument, path: string) => void
   .addProject: (ast: MsbuildDocument, path: string, options?: ProjectOptions) => void
+  .getProjectReferences: Query<MsbuildDocument, [], import("…/queries").ProjectReferenceEntry[]>
+  .getPackageReferences: Query<MsbuildDocument, [], import("…/queries").PackageReferenceEntry[]>
+  .getProjects: Query<MsbuildDocument, [], import("…/queries").SolutionProjectEntry[]>
 reachable NamedImport@ops type: { name: string; from: string; }
   .name: string
   .from: string
@@ -1085,6 +1111,12 @@ reachable OpPackFixture@index interface: OpPackFixture
 reachable OutputOptions@ops type: { type?: string; imports?: readonly NamedImport[]; }
   .type?: string | undefined
   .imports?: readonly NamedImport[] | undefined
+reachable PackageReferenceEntry@queries type: { name: string; version?: string; conditional: boolean; line: number; column: number; }
+  .name: string
+  .version?: string | undefined
+  .conditional: boolean
+  .line: number
+  .column: number
 reachable PathSegment@array-element type: string | Readonly<Record<string, string>>
   .toString: (() => string) | (() => string)
   .charAt: string | ((pos: number) => string)
@@ -1154,6 +1186,11 @@ reachable PositionOption@paths interface: PositionOption
   .after?: string | undefined
 reachable ProjectOptions@ops interface: ProjectOptions
   .folder?: string | undefined
+reachable ProjectReferenceEntry@queries type: { path: string; conditional: boolean; line: number; column: number; }
+  .path: string
+  .conditional: boolean
+  .line: number
+  .column: number
 reachable Query@define-dialect type: ((ast: Ast, ...args: A) => R) & { readonly [QUERY]: true; }
   call (ast: Ast, ...args: A): R
   .[Symbol.QUERY]: true
@@ -1261,18 +1298,41 @@ reachable ScaffoldArgs@expander interface: ScaffoldArgs
   .binary?: string[] | undefined
 reachable ScalarStyle@presentation type: "plain" | "single" | "double" | "literal" | "folded"
 reachable Scope@ops type: "public" | "protected" | "private"
-reachable ServiceOps@index type: { addService: (ast: CsharpDocument, lifetime: Lifetime, service: string, implementation?: string, options?: ServiceOptions) => void; }
+reachable ServiceEntry@queries type: { lifetime: "Singleton" | "Scoped" | "Transient"; service?: string; implementation?: string; args: ReadValue[]; line: number; column: number; }
+  .lifetime: "Singleton" | "Scoped" | "Transient"
+  .service?: string | undefined
+  .implementation?: string | undefined
+  .args: ReadValue[]
+  .line: number
+  .column: number
+reachable ServiceOps@index type: { addService: (ast: CsharpDocument, lifetime: Lifetime, service: string, implementation?: string, options?: ServiceOptions) => void; getServices: Query<CsharpDocument, [], ReturnType<typeof getServices>>; }
   .addService: (ast: CsharpDocument, lifetime: Lifetime, service: string, implementation?: string, options?: ServiceOptions) => void
+  .getServices: Query<CsharpDocument, [], import("…/queries").ServiceEntry[]>
 reachable ServiceOptions@ops interface: ServiceOptions
   .serviceFrom?: string | undefined
   .implementationFrom?: string | undefined
   .method?: string | undefined
+reachable SolutionProjectEntry@queries type: { path: string; folder?: string; line: number; column: number; }
+  .path: string
+  .folder?: string | undefined
+  .line: number
+  .column: number
 reachable SortOptions@ops interface: SortOptions
   .recursive?: boolean | undefined
 reachable StateOptions@ops type: { type?: string; scope?: Scope; imports?: readonly NamedImport[]; }
   .type?: string | undefined
   .scope?: Scope | undefined
   .imports?: readonly NamedImport[] | undefined
+reachable TypeEntry@queries type: { name: string; kind: "class" | "record" | "struct" | "interface"; modifiers: string[]; attributes: string[]; bases: string[]; parameters: { name: string; type: string; }[]; members: MemberEntry[]; line: number; column: number; }
+  .name: string
+  .kind: "class" | "record" | "struct" | "interface"
+  .modifiers: string[]
+  .attributes: string[]
+  .bases: string[]
+  .parameters: { name: string; type: string; }[]
+  .members: MemberEntry[]
+  .line: number
+  .column: number
 reachable TypeScriptOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: ArrayLocator, element: ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string], ReturnType<typeof calls>>; assignments: Query<SourceFile, [property: string], ReturnType<typeof assignments>>; getImports: Query<SourceFile, [], ReturnType<typeof getImports>>; }
   .addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void
   .addDefaultImport: (ast: SourceFile, name: string, from: string) => void
@@ -1307,6 +1367,13 @@ reachable UnknownSchematicError@invoke-error class: UnknownSchematicError
   .message: string
   .stack?: string | undefined
   .cause?: unknown
+reachable UsingEntry@queries type: { namespace: string; alias?: string; global: boolean; static: boolean; line: number; column: number; }
+  .namespace: string
+  .alias?: string | undefined
+  .global: boolean
+  .static: boolean
+  .line: number
+  .column: number
 reachable UsingOptions@ops interface: UsingOptions
   .static?: boolean | undefined
   .global?: boolean | undefined

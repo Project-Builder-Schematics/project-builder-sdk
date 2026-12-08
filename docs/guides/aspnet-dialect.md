@@ -80,6 +80,12 @@ file as it is:
 The op finds the place it edits when it runs, so any `.cs` file opens; a file without that place
 rejects only when `addService` runs.
 
+## Queries
+
+The handle carries the C# queries `calls`, `getUsings` and `getTypes`, plus `getServices()`, which
+returns every `AddSingleton`, `AddScoped` and `AddTransient` invocation of the file. See
+[reading C# with queries](./csharp-queries.md) for the shapes.
+
 ## The escape hatch: `.modify(fn)`
 
 As in the C# dialect, `.modify(fn)` hands `fn` the live `CsharpDocument`; parse its `text` with

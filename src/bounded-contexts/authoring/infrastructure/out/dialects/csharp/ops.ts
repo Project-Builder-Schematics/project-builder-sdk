@@ -18,7 +18,7 @@ export interface FromOptions {
   from?: string;
 }
 
-interface Directive {
+export interface Directive {
   readonly node: Node;
   readonly global: boolean;
   readonly static: boolean;
@@ -26,7 +26,7 @@ interface Directive {
   readonly target: string;
 }
 
-function directive(node: Node): Directive {
+export function directive(node: Node): Directive {
   const alias = node.childForFieldName("name");
   const target = node.namedChildren.filter((child) => child.id !== alias?.id && child.type !== "comment").at(-1)!;
   return {
