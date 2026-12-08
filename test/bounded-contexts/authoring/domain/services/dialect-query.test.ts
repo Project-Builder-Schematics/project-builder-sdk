@@ -161,3 +161,47 @@ describe("queries (S1-S5)", () => {
     expectTypeOf<ReturnType<H["push"]>>().toHaveProperty("count");
   });
 });
+
+describe("query prints", () => {
+  let prints = 0;
+  const counted = withOps(
+    defineDialect({
+      extensions: [".counted"],
+      ast: {
+        parse: (source: string): Lines => source.split("\n"),
+        print: (ast: Lines) => {
+          prints++;
+          return ast.join("\n");
+        },
+      },
+      ops: {},
+    }),
+    pack
+  );
+
+  it("prints the file once per query while no op or modify runs between queries", async () => {
+    prints = 0;
+    const values: (number | undefined)[] = [];
+    const outcome = await run({ "a.counted": "x\ny" }, async () => {
+      const handle = counted.find("a.counted");
+      for (let i = 0; i < 5; i++) values.push(await handle.count());
+    });
+    expect(outcome.error).toBeUndefined();
+    expect(values).toEqual([2, 2, 2, 2, 2]);
+    expect(prints).toBeLessThanOrEqual(6);
+  });
+
+  it("sees an op and a modify run between queries, and blames neither on the query after them", async () => {
+    const values: (number | undefined)[] = [];
+    const outcome = await run({ "a.counted": "x" }, async () => {
+      const handle = counted.find("a.counted");
+      values.push(await handle.count());
+      values.push(await handle.push("y").count());
+      await handle.modify((ast) => void ast.push("z"));
+      values.push(await handle.count());
+    });
+    expect(outcome.error).toBeUndefined();
+    expect(values).toEqual([1, 2, 3]);
+    expect(outcome.modifies.map((m) => m.modify.content)).toEqual(["x\ny\nz"]);
+  });
+});
