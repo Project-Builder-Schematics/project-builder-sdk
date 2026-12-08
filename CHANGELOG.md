@@ -6,6 +6,16 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.32.2
+
+No wire frame changes in this release.
+
+- **Fixed**: the package build (`pbuilder-build`) now removes `settings.dialects` and
+  `settings.overrides` from the package Manifest, as it already removed
+  `settings.schematicCollections`, `glob.exclude` and `sdk.root` (CA-28). These settings describe the
+  workspace that builds the library. The dialect settings of a Collection definition stay in the
+  package.
+
 ## 0.32.1
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.

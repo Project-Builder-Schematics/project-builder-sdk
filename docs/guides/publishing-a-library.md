@@ -59,8 +59,10 @@ It reads the Manifest named by `pbuilder.manifest` in `package.json` and writes
 `project-builder.json` in the library folder:
 
 - keeps `version`, `$schema`, `collections`, `dialects` and `externals`;
-- removes `settings.schematicCollections`, `glob.exclude` and `sdk.root`, and any `settings`,
-  `glob` or `sdk` object that ends up empty;
+- removes `settings.schematicCollections`, `settings.dialects`, `settings.overrides`,
+  `glob.exclude` and `sdk.root`, and any `settings`, `glob` or `sdk` object that ends up empty.
+  The dialect settings a library gives its schematics travel in its Collection definitions, which
+  the package keeps;
 - rebases the `path` of every collection to `./dist/<path>`, and copies the files `tsc` does not
   emit (`collection.json`, `schema.json`, templates; everything that is not `.ts`) next to the
   compiled code. Dotfiles and dot-directories (`.env`, `.npmrc`, `.secret/`) are never copied, and

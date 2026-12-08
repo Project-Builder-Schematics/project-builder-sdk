@@ -65,6 +65,26 @@ it("strips settings.schematicCollections, glob.exclude and sdk.root, keeping the
   expect(built.sdk).toEqual({ version: "^0.27.0" });
 });
 
+it("strips every dialect setting and every override of the workspace (CA-28)", () => {
+  const { library } = workspace({
+    ...MANIFEST,
+    settings: {
+      dialects: { typescript: { jsx: "react-jsx", tsconfig: "tsconfig.json" } },
+      overrides: [{ files: ["apps/web/**"], dialects: { typescript: { jsx: "preserve" } } }],
+      other: true,
+    },
+  });
+  buildPackage(library);
+  expect(read(join(library, "project-builder.json")).settings).toEqual({ other: true });
+});
+
+it("keeps the dialect settings of an inline Collection definition (CA-28)", () => {
+  const direct = { "add-page": { path: "schematics/add-page", settings: { dialects: { typescript: { jsx: "react-jsx" } } } } };
+  const { library } = workspace({ ...MANIFEST, collections: { ...MANIFEST.collections, direct } });
+  buildPackage(library);
+  expect(read(join(library, "project-builder.json")).collections.direct["add-page"].settings).toEqual(direct["add-page"].settings);
+});
+
 it("rebases every collection path to a file inside the package and copies the non-TS assets", () => {
   const { library } = workspace();
   buildPackage(library);
