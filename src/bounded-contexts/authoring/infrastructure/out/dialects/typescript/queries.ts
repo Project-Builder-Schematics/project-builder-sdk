@@ -128,8 +128,31 @@ export function readValue(node: Node): ReadValue {
   return { ...base, properties, spread: resolved.getProperties().some((property) => Node.isSpreadAssignment(property)) };
 }
 
+const lineStartsCache = new WeakMap<object, number[]>();
+
+// Only "\n" ends a line, as in ts-morph's getLineAndColumnAtPos, which scans the text from the
+// start on every call; the compiler's own line map also breaks on a lone "\r".
+function lineStarts(file: SourceFile): number[] {
+  const cached = lineStartsCache.get(file.compilerNode);
+  if (cached !== undefined) return cached;
+  const text = file.compilerNode.text;
+  const starts = [0];
+  for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
+  lineStartsCache.set(file.compilerNode, starts);
+  return starts;
+}
+
 export function placeOf(node: Node): { line: number; column: number } {
-  return node.getSourceFile().getLineAndColumnAtPos(node.getStart());
+  const starts = lineStarts(node.getSourceFile());
+  const position = node.getStart();
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if (starts[middle]! <= position) low = middle;
+    else high = middle - 1;
+  }
+  return { line: low + 1, column: position - starts[low]! + 1 };
 }
 
 export type PlacedValue = ReadValue & { line: number; column: number };

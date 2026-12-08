@@ -14,9 +14,12 @@ No wire frame changes in this release. Run it with CLI v0.24.0 or later.
 
 - **Fixed**: a query of the TypeScript, React or Angular dialect that follows a `let` or `var`
   variable to its value (such as `calls`, `assignments` or `jsxAttributes`) scanned every
-  assignment in the file once for each variable it followed, so a large file took time quadratic in its size. The assignments are now
-  scanned once per file: `calls()` over a vendored three.js (853 KB) drops from 19 s to 1.5 s,
-  with the same results.
+  assignment in the file once for each variable it followed, so a large file took time quadratic
+  in its size. The assignments are now scanned once per file.
+- **Fixed**: the line and column of each entry in a TypeScript, React, Angular or NestJS query
+  result were found by scanning the file from its start, once per entry. They now come from a
+  table of line starts built once per file. With both fixes, `calls()` over a vendored three.js
+  (853 KB) drops from 19 s to 0.2 s, with the same results.
 - **Fixed**: after an op added a reassignment of a variable that an earlier query had already
   read, a later query on the same handle still reported the variable as constant. It now sees
   the reassignment.
