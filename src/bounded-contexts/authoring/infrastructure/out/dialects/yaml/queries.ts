@@ -1,6 +1,7 @@
 // Read-only queries of the YAML dialect.
 
 import { isAlias, isMap, isNode, isScalar, isSeq, type Document, type Node, type YAMLMap } from "yaml";
+import { printedForQuery } from "../../../../domain/entities/dialect-handle.ts";
 import { parse, print, readingAs, type YamlStream } from "./ast.ts";
 import { assertPath, findPair, resolveAlias, selectDocument, toValue, type DocumentOption, type YamlPath, type YamlValue } from "./paths.ts";
 
@@ -110,7 +111,7 @@ export function getValue(ast: YamlStream, path: YamlPath, options?: DocumentOpti
   if (typeof index === "number" && Number.isInteger(index) && index >= ast.documents.length) {
     return undefined;
   }
-  const printed = print(ast);
+  const printed = printedForQuery(ast) ?? print(ast);
   const fresh = reparsed(ast, printed);
   const document = selectDocument("getValue", fresh, options);
   const located = locate(document, path);

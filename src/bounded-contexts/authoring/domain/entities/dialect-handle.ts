@@ -55,6 +55,15 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 // #ensureLive, alongside `#live` itself) — no separate cleanup needed.
 const astHandlePaths = new WeakMap<object, string>();
 
+// The print an AST had when the query now running on it started. A query that needs the file's text
+// reads it here rather than printing the AST again.
+const queryPrints = new WeakMap<object, string>();
+
+/** The text of `ast` as the running query sees it, or `undefined` outside a query. */
+export function printedForQuery(ast: object): string | undefined {
+  return queryPrints.get(ast);
+}
+
 // The settings each handle last read its file with, kept for tests of the contract (A-163, A-166);
 // the factory has no way to reach or change them.
 const handleSettings = new WeakMap<object, () => ResolvedSettings | undefined>();
@@ -162,6 +171,9 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   #epoch: number | undefined;
   // A-8: set once the handle re-parsed away from a tree, so a failing .modify() names the remedy.
   #retired = false;
+  // The print #live had when the last query ended. Only a query that succeeds sets it, and an op or
+  // a modify clears it, so the next query can start from it instead of printing again.
+  #settledPrint: { ast: Ast; text: string } | undefined;
   readonly #declaration: DialectSettings | undefined;
   #settings: ResolvedSettings | undefined;
 
@@ -449,6 +461,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   runOp(fn: (ast: Ast, ...args: unknown[]) => void, args: unknown[], opName: string): void {
     this.#enqueue(async () => {
       while (!this.#isFresh()) await this.#reparse();
+      this.#settledPrint = undefined;
       const pending = this.#invokeContained(() => fn(this.#live as Ast, ...args), `${opName}() on "${this.#path}" threw`);
       if (pending !== undefined) await pending;
       this.#ensureOpen();
@@ -468,14 +481,24 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   ): Promise<unknown> {
     return this.#chain(async () => {
       while (!this.#isFresh()) await this.#reparse();
-      const before = this.#printContained();
+      const live = this.#live as Ast;
+      const settled = this.#settledPrint;
+      this.#settledPrint = undefined;
+      const before = settled?.ast === live ? settled.text : this.#printContained();
       let result: unknown;
-      await this.#invokeContained(async () => {
-        result = await fn(this.#live as Ast, ...args);
-      }, `${name}() on "${this.#path}" threw`);
-      if (this.#printContained() !== before) {
+      queryPrints.set(live as object, before);
+      try {
+        await this.#invokeContained(async () => {
+          result = await fn(live, ...args);
+        }, `${name}() on "${this.#path}" threw`);
+      } finally {
+        queryPrints.delete(live as object);
+      }
+      const after = this.#printContained();
+      if (after !== before) {
         throw dialectError(`${changed} "${this.#path}"`);
       }
+      this.#settledPrint = { ast: live, text: after };
       return result;
     });
   }
@@ -489,6 +512,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   runModify(fn: (ast: Ast) => void): void {
     this.#enqueue(async () => {
       while (!this.#isFresh()) await this.#reparse();
+      this.#settledPrint = undefined;
       const remedy = this.#retired
         ? ` — if it uses a node kept from before "${this.#path}" was re-parsed, look the node up again inside .modify()`
         : "";
