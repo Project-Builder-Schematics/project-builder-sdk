@@ -17,10 +17,10 @@ Objective: implement A-54 and A-139 to A-144 and bind their scenarios. Branch `f
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1, S7 | inline | done: TS dialect tests 547 pass | (this commit) |
-| T2 | S2-S6 | delegated writer (context backstop) | pending | |
-| T3 | S8 | inline | pending | |
-| T4 | all | architecture PR: A-54 text for `.js` type-syntax ops, retag implemented, SDK floor | pending | |
+| T1 | S1, S7 | inline | done: TS dialect tests 547 pass | 53888cd |
+| T2 | S2-S6 | delegated writer (context backstop) | done: dialect tests 1034 pass; rules:implemented 614/614 with T4 retags copied in | cfae452 |
+| T3 | S8 | delegated writer (context backstop) | done: fitness+docs only env failures (FIT-42N x3, FIT-40, fit-52 local Bun); fit-03 budget 32768->40960 | (T3 commit) |
+| T4 | all | architecture PR: A-54 text for `.js` type-syntax ops, retag implemented, SDK floor | committed locally in architecture f1eb40a, not pushed | |
 
 ## Log
 

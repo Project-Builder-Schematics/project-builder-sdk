@@ -1,6 +1,7 @@
 import type { SourceFile } from "ts-morph";
-import { type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { typescriptOps } from "../typescript/pack.ts";
+import { jsxAttributes } from "./queries.ts";
 import { type JsxTarget } from "./ops.ts";
 export * as astLibrary from "ts-morph";
 export type { JsxTarget };
@@ -14,6 +15,7 @@ type JsxOps = {
         optional?: boolean;
     }) => void;
     renameJsxElement: (ast: SourceFile, target: JsxTarget, tag: string) => void;
+    jsxAttributes: Query<SourceFile, [name: string], ReturnType<typeof jsxAttributes>>;
 };
 type ReactOps = typeof typescriptOps & JsxOps;
 /**

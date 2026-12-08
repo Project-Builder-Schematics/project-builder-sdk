@@ -599,6 +599,12 @@ reachable AspnetOps@index type: CsharpOps & ServiceOps
   .addMember: (ast: CsharpDocument, typeName: string, source: string) => void
   .addConstructorParameter: (ast: CsharpDocument, typeName: string, name: string, type: string, options?: import("…/ops").FromOptions) => void
   .addService: (ast: CsharpDocument, lifetime: Lifetime, service: string, implementation?: string, options?: ServiceOptions) => void
+reachable AssignmentEntry@queries type: { target: string; operator: string; line: number; column: number; value: ReadValue; }
+  .target: string
+  .operator: string
+  .line: number
+  .column: number
+  .value: ReadValue
 reachable AuthoringError@authoring-error class: AuthoringError
   .verb: AuthoringVerb | undefined
   .path: string | undefined
@@ -618,6 +624,11 @@ reachable Batch@wire type: { protocolVersion: 1; force: boolean; instructions: D
   .instructions: Directive[]
 reachable Bound@define-dialect type: F extends (ast: Ast, ...rest: infer R) => void ? (...rest: R) => void : never
   call (...rest: unknown[]): void
+reachable CallEntry@queries type: { callee: string; line: number; column: number; args: ReadValue[]; }
+  .callee: string
+  .line: number
+  .column: number
+  .args: ReadValue[]
 reachable ChildFailedError@invoke-error class: ChildFailedError
   .child: string
   .reason: ChildFailureReason
@@ -764,6 +775,16 @@ reachable HandleOf@define-dialect type: D extends Dialect<infer A, infer O exten
   .inspect: <R>(fn: (ast: unknown) => R) => Promise<Awaited<R>>
   .remove: () => void
   .then: <TResult1, TResult2>(onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null | undefined, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null | undefined) => PromiseLike<TResult1 | TResult2>
+reachable ImportBinding@queries type: { kind: "default" | "namespace" | "named"; name: string; local: string; }
+  .kind: "default" | "namespace" | "named"
+  .name: string
+  .local: string
+reachable ImportEntry@queries type: { from: string; typeOnly: boolean; line: number; column: number; bindings: ImportBinding[]; }
+  .from: string
+  .typeOnly: boolean
+  .line: number
+  .column: number
+  .bindings: ImportBinding[]
 reachable InjectionOptions@ops type: { scope?: Scope; imports?: readonly NamedImport[]; }
   .scope?: Scope | undefined
   .imports?: readonly NamedImport[] | undefined
@@ -833,7 +854,12 @@ reachable JsonPath@json-value type: readonly (string | number)[]
   .[Symbol.unscopables]: { readonly [x: number]: boolean | undefined; readonly length?: boolean | undefined; toString?: boolean | undefined; toLocaleString?: boolean | undefined; concat?: boolean | undefined; join?: boolean | undefined; slice?: boolean | undefined; indexOf?: boolean | undefined; lastIndexOf?: boolean | undefined; every?: boolean | undefined; some?: boolean | undefined; forEach?: boolean | undefined; map?: boolean | undefined; filter?: boolean | undefined; reduce?: boolean | undefined; reduceRight?: boolean | undefined; find?: boolean | undefined; findIndex?: boolean | undefined; entries?: boolean | undefined; keys?: boolean | undefined; values?: boolean | undefined; includes?: boolean | undefined; flatMap?: boolean | undefined; flat?: boolean | undefined; at?: boolean | undefined; findLast?: boolean | undefined; findLastIndex?: boolean | undefined; toReversed?: boolean | undefined; toSorted?: boolean | undefined; toSpliced?: boolean | undefined; with?: boolean | undefined; [Symbol.iterator]?: boolean | undefined; readonly [Symbol.unscopables]?: boolean | undefined; }
 reachable JsonValue@json-value type: string | number | boolean | JsonValue[] | { [key: string]: JsonValue; } | null
 reachable JsonValue@wire type: string | number | boolean | JsonValue[] | { [k: string]: JsonValue; } | null
-reachable JsxOps@index type: { setJsxProp: (ast: SourceFile, target: JsxTarget, propName: string, value?: string) => void; removeJsxProp: (ast: SourceFile, target: JsxTarget, propName: string) => void; addJsxChild: (ast: SourceFile, target: JsxTarget, jsx: string) => void; wrapJsxElement: (ast: SourceFile, target: JsxTarget, wrapper: string) => void; addHookCall: (ast: SourceFile, component: string, statement: string) => void; addComponentProp: (ast: SourceFile, component: string, name: string, type: string, options?: { optional?: boolean; }) => void; renameJsxElement: (ast: SourceFile, target: JsxTarget, tag: string) => void; }
+reachable JsxAttributeEntry@queries type: { element: string; line: number; column: number; value?: ReadValue; }
+  .element: string
+  .line: number
+  .column: number
+  .value?: ReadValue | undefined
+reachable JsxOps@index type: { setJsxProp: (ast: SourceFile, target: JsxTarget, propName: string, value?: string) => void; removeJsxProp: (ast: SourceFile, target: JsxTarget, propName: string) => void; addJsxChild: (ast: SourceFile, target: JsxTarget, jsx: string) => void; wrapJsxElement: (ast: SourceFile, target: JsxTarget, wrapper: string) => void; addHookCall: (ast: SourceFile, component: string, statement: string) => void; addComponentProp: (ast: SourceFile, component: string, name: string, type: string, options?: { optional?: boolean; }) => void; renameJsxElement: (ast: SourceFile, target: JsxTarget, tag: string) => void; jsxAttributes: Query<SourceFile, [name: string], ReturnType<typeof jsxAttributes>>; }
   .setJsxProp: (ast: SourceFile, target: JsxTarget, propName: string, value?: string) => void
   .removeJsxProp: (ast: SourceFile, target: JsxTarget, propName: string) => void
   .addJsxChild: (ast: SourceFile, target: JsxTarget, jsx: string) => void
@@ -841,6 +867,7 @@ reachable JsxOps@index type: { setJsxProp: (ast: SourceFile, target: JsxTarget, 
   .addHookCall: (ast: SourceFile, component: string, statement: string) => void
   .addComponentProp: (ast: SourceFile, component: string, name: string, type: string, options?: { optional?: boolean; }) => void
   .renameJsxElement: (ast: SourceFile, target: JsxTarget, tag: string) => void
+  .jsxAttributes: Query<SourceFile, [name: string], import("…/queries").JsxAttributeEntry[]>
 reachable JsxTarget@ops type: string | { tag: string; props?: Readonly<Record<string, string | true>>; }
   .toString: (() => string) | (() => string)
   .valueOf: (() => string) | (() => Object)
@@ -980,7 +1007,7 @@ reachable MsbuildOps@index type: { addProjectReference: (ast: MsbuildDocument, p
 reachable NamedImport@ops type: { name: string; from: string; }
   .name: string
   .from: string
-reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; } & ModuleOps
+reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: import("…/define-dialect").Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>; assignments: import("…/define-dialect").Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>; getImports: import("…/define-dialect").Query<SourceFile, [], import("…/queries").ImportEntry[]>; } & ModuleOps
   .addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void
   .addDefaultImport: (ast: SourceFile, name: string, from: string) => void
   .addNamespaceImport: (ast: SourceFile, name: string, from: string) => void
@@ -997,6 +1024,9 @@ reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from:
   .addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void
   .addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void
   .sortImports: (ast: SourceFile) => void
+  .calls: import("…/define-dialect").Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .assignments: import("…/define-dialect").Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>
+  .getImports: import("…/define-dialect").Query<SourceFile, [], import("…/queries").ImportEntry[]>
   .addProvider: (ast: SourceFile, name: string, from: string) => void
   .addController: (ast: SourceFile, name: string, from: string) => void
   .addModuleImport: (ast: SourceFile, name: string, from: string) => void
@@ -1081,7 +1111,7 @@ reachable ProjectOptions@ops interface: ProjectOptions
 reachable Query@define-dialect type: ((ast: Ast, ...args: A) => R) & { readonly [QUERY]: true; }
   call (ast: Ast, ...args: A): R
   .[Symbol.QUERY]: true
-reachable ReactOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; } & JsxOps
+reachable ReactOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>; assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>; getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>; } & JsxOps
   .addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void
   .addDefaultImport: (ast: SourceFile, name: string, from: string) => void
   .addNamespaceImport: (ast: SourceFile, name: string, from: string) => void
@@ -1098,6 +1128,9 @@ reachable ReactOps@index type: { addImport: (ast: SourceFile, name: string, from
   .addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void
   .addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void
   .sortImports: (ast: SourceFile) => void
+  .calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>
+  .getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>
   .setJsxProp: (ast: SourceFile, target: JsxTarget, propName: string, value?: string) => void
   .removeJsxProp: (ast: SourceFile, target: JsxTarget, propName: string) => void
   .addJsxChild: (ast: SourceFile, target: JsxTarget, jsx: string) => void
@@ -1105,9 +1138,15 @@ reachable ReactOps@index type: { addImport: (ast: SourceFile, name: string, from
   .addHookCall: (ast: SourceFile, component: string, statement: string) => void
   .addComponentProp: (ast: SourceFile, component: string, name: string, type: string, options?: { optional?: boolean; }) => void
   .renameJsxElement: (ast: SourceFile, target: JsxTarget, tag: string) => void
+  .jsxAttributes: Query<SourceFile, [name: string], import("…/queries").JsxAttributeEntry[]>
 reachable ReadOps@base-handle interface: ReadOps
   .path: string
   .read: () => Promise<string | undefined>
+reachable ReadProperty@queries type: { name: string; text: string; constant: boolean; value?: string | number; }
+  .name: string
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
 reachable ReadTooLargeError@read-error class: ReadTooLargeError
   .path: string
   .size: number
@@ -1116,6 +1155,12 @@ reachable ReadTooLargeError@read-error class: ReadTooLargeError
   .message: string
   .stack?: string | undefined
   .cause?: unknown
+reachable ReadValue@queries type: Omit<ReadProperty, "name"> & { properties?: ReadProperty[]; spread?: boolean; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .properties?: ReadProperty[] | undefined
+  .spread?: boolean | undefined
 reachable Role@findings type: "generator" | "setup" | "teardown" | "evaluation"
 reachable RouteHandle@define-dialect type: { [Key in K]: HandleOf<M[Key]> & { readonly extension: Key; }; }[K]
   .path: string
@@ -1174,7 +1219,7 @@ reachable StateOptions@ops type: { type?: string; scope?: Scope; imports?: reado
   .type?: string | undefined
   .scope?: Scope | undefined
   .imports?: readonly NamedImport[] | undefined
-reachable TypeScriptOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: ArrayLocator, element: ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; }
+reachable TypeScriptOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: ArrayLocator, element: ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string], ReturnType<typeof calls>>; assignments: Query<SourceFile, [property: string], ReturnType<typeof assignments>>; getImports: Query<SourceFile, [], ReturnType<typeof getImports>>; }
   .addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void
   .addDefaultImport: (ast: SourceFile, name: string, from: string) => void
   .addNamespaceImport: (ast: SourceFile, name: string, from: string) => void
@@ -1191,6 +1236,9 @@ reachable TypeScriptOps@index type: { addImport: (ast: SourceFile, name: string,
   .addArrayElement: (ast: SourceFile, locator: ArrayLocator, element: ArrayElement) => void
   .addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: ClassPropertyOptions) => void
   .sortImports: (ast: SourceFile) => void
+  .calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>
+  .getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>
 reachable UndeclaredCollectionError@invoke-error class: UndeclaredCollectionError
   .collection: string
   .name: string
