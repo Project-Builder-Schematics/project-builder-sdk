@@ -22,7 +22,7 @@ CLI that does not send it never starts.
 - **Added**: a dialect that cannot be loaded, or whose entry exports no dialect with its name, exits
   1, or 4 when its code throws, with one line on stderr that names the dialect. Nothing is printed
   on stdout. The line formats are in the wire spec.
-- **Changed**: `dist/runner-manifest.json` lists 37 files, two more than in 0.31.0, because the
+- **Changed**: `dist/runner-manifest.json` lists 37 files, two more than in 0.31.1, because the
   closure gains the code that reads a dialect's schema. The runner's other flags and the wire are
   unchanged.
 
