@@ -183,6 +183,17 @@ export const DIALECT_OP_STEPS: readonly StepDefinition[] = [
       void expect(dialectFailure(world)).toContain(`${query as string}() is a query and must not change ${JSON.stringify(path)}`),
   },
   {
+    phrase: "the query returned the JSON:",
+    run: (world, [text]) => void expect(queried(world)).toEqual(JSON.parse(text as string)),
+  },
+  {
+    phrase: 'the query returned "{value}" at the path "{path}"',
+    run: (world, [value, path]) => {
+      const found = (path as string).split(".").reduce<unknown>((at, key) => (at as Record<string, unknown> | undefined)?.[key], queried(world));
+      expect(found).toEqual(JSON.parse(value as string));
+    },
+  },
+  {
     phrase: "the query returned nothing",
     run: (world) => void expect(queried(world)).toBeUndefined(),
   },
