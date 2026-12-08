@@ -52,6 +52,12 @@ No wire frame changes in this release. Run it with CLI v0.24.0 or later.
   read, a later query on the same handle still reported the variable as constant. It now sees
   the reassignment.
 
+### C# queries read `this` and `base` arguments
+
+- **Fixed**: `calls` of the C# dialect and `getServices` of the ASP.NET dialect threw a TypeError
+  on a call that passes `this` or `base` as an argument, such as `Raise(new Verified(this))`. They
+  now read it like any other argument: `{ text: "this", constant: false }`.
+
 ## 0.30.1
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.
