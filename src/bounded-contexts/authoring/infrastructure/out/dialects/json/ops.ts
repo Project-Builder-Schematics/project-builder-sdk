@@ -3,16 +3,14 @@ import {
   applyEdits,
   getNodeValue,
   modify,
-  parseTree,
   type Edit,
   type FormattingOptions,
   type Node,
-  type ParseError,
 } from "jsonc-parser";
 import { deepEqual } from "../../../../../../platform/deep-equal.ts";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import { assertJsonValue, formatPath, type JsonPath, type JsonValue } from "../../../../domain/valueobjects/json-value.ts";
-import type { JsonDocument } from "./ast.ts";
+import { assertPath, readTree, type JsonDocument } from "./ast.ts";
 
 export interface KeyPosition {
   before?: string;
@@ -33,15 +31,6 @@ function fail(op: string, path: JsonPath, why: string): never {
   throw dialectError(`${op}(${formatPath(path)}) — ${why}`);
 }
 
-function assertPath(op: string, path: unknown): asserts path is JsonPath {
-  const valid =
-    Array.isArray(path) &&
-    path.every((segment) => typeof segment === "string" || (Number.isInteger(segment) && segment >= 0));
-  if (!valid) {
-    throw dialectError(`${op} — a path must be an array of string keys and non-negative integer indices.`);
-  }
-}
-
 function assertKeyPath(op: string, path: unknown): asserts path is JsonPath {
   assertPath(op, path);
   if (typeof path.at(-1) !== "string") fail(op, path, "the path must end in an object key.");
@@ -55,17 +44,6 @@ function assertIndex(op: string, path: JsonPath, index: unknown, max: number): a
 
 function isPlainObject(value: JsonValue | undefined): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-const PARSE_OPTIONS = { allowTrailingComma: true, disallowComments: false, allowEmptyContent: true } as const;
-
-// jsonc-parser is fault-tolerant and only reports syntax errors through `errors`, so every op
-// checks them before trusting the tree. Comments and trailing commas are allowed (JSONC).
-function readTree(op: string, text: string): Node | undefined {
-  const errors: ParseError[] = [];
-  const root = parseTree(text, errors, PARSE_OPTIONS);
-  if (errors.length > 0) throw dialectError(`${op} — the document is not valid JSON.`);
-  return root;
 }
 
 interface Located {

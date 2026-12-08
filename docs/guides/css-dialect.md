@@ -159,3 +159,55 @@ or on a file you read yourself:
 const root = css.astLibrary.parse((await css.find("tokens.css").read()) ?? "");
 css.getDeclaration(root, { selector: ":root" }, "--radius"); // { value: "4px", important: false }
 ```
+
+### `getRules()` and `getRules(root)`
+
+Reads every block of the stylesheet that holds declarations, so you can inspect a file without
+knowing its selectors in advance. Use it when `getDeclaration` cannot help because you do not know
+which block to ask. It comes in two forms, like `getDeclaration`.
+
+On the handle, `getRules()` is a query: it ends the chain, resolves to the list, sees every op
+chained before it, and writes nothing:
+
+```ts
+const rules = await css.find("a.css").getRules();
+```
+
+For this file:
+
+```css
+:root {
+  --brand: #333;
+}
+
+@media (min-width: 600px) {
+  .card {
+    color: red !important;
+  }
+}
+```
+
+it resolves to:
+
+```json
+[
+  { "selector": ":root", "line": 1, "column": 1, "declarations": [
+    { "property": "--brand", "value": "#333", "important": false, "line": 2, "column": 3 }
+  ] },
+  { "selector": ".card", "atRule": "media", "params": "(min-width: 600px)", "line": 6, "column": 3, "declarations": [
+    { "property": "color", "value": "red", "important": true, "line": 7, "column": 5 }
+  ] }
+]
+```
+
+The module also exports `css.getRules(root)` for a parsed `Root`, for use inside `.modify(fn)`.
+
+- **Returns:** one entry per rule at any depth, including rules nested in rules, and per at-rule
+  that holds declarations directly, such as `@font-face`, in source order.
+- **Keys:** a rule has `selector` (trimmed), and `atRule` and `params` of its closest enclosing
+  at-rule. An at-rule entry has no `selector`, and its `atRule` is its own name. `atRule` is written
+  without `@`. A key that does not apply is absent, so `params` is absent for an at-rule with none.
+- **Declarations:** only those written directly in the block, read as `getDeclaration` reads them
+  (`value` trimmed, `important`), plus `line` and `column`, both 1-based. An empty block gives `[]`.
+- **Limits:** an at-rule with no declarations of its own (`@layer x;`, or an `@media` that holds
+  only rules) is not listed, although the rules inside it are. An empty file gives `[]`.

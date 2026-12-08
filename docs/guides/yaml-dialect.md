@@ -283,6 +283,43 @@ Inserts a document holding `value` at `options.index` (default: the end). The in
 Removes the document at `index`; an out-of-range index rejects. Documents not removed keep their
 bytes. `%YAML`/`%TAG` directives and blank-line spacing have no named op; use the escape hatch.
 
+## Queries
+
+### `getValue(path, options?)`
+
+Reads the node at `path` without changing the file. Use it when a factory needs to know what a
+file holds, or where, before it edits. It is a query: it ends the handle chain, resolves to the
+result, and sees every op chained before it. Those ops still commit.
+
+```ts
+const port = await yaml.find("compose.yaml").getValue(["api", "port"]);
+// { value: "8080", tag: "!!str", comment: "public entry point", inlineComment: "http only", line: 6, column: 9 }
+```
+
+It returns an entry with:
+
+- `value`: the node as plain data, with aliases resolved and merge keys applied.
+- `line` and `column`: 1-based position of the first character of the node, its anchor or tag
+  included.
+- `comment`: the comment lines before the node, without `#` and the space after it, joined with
+  `\n`.
+- `inlineComment`: the comment after the node on the same line.
+- `anchor` and `tag`: the anchor name and the tag as written (`!!str`, `!Ref`).
+
+Each of the last four keys is present only when the node has it. The path is read through
+aliases and merge keys: a key a mapping takes from a `<<` merge key is found, and the entry
+describes the node where it is written. `{ document }` reads that document of a multi-document
+file.
+
+A query never rejects over what it finds. A missing key, an out-of-range index, a segment through
+a scalar, and a `document` index past the last one all resolve to `undefined`, so a factory can
+read the documents of a stream one by one until nothing comes back. A malformed path rejects, as
+it does in the ops.
+
+Limits: the position is taken from the file as it would print now, so it reflects the ops
+chained before the query. A comment written after a block collection's key, as in `a: # note`,
+reads back as a `comment` of the collection's first entry.
+
 ## The escape hatch
 
 `.modify(fn)` hands `fn` the live `YamlStream`. Its `documents` are `yaml` `Document` instances,

@@ -518,6 +518,19 @@
   .documents: Document<import("yaml").Node, true>[]
 ./yaml YamlValue type: string | number | boolean | JsonValue[] | { [key: string]: JsonValue; } | null
 ./css astLibrary namespace: typeof import("postcss")
+./css CssDeclaration interface: CssDeclaration
+  .property: string
+  .value: string
+  .important: boolean
+  .line: number
+  .column: number
+./css CssRule interface: CssRule
+  .selector?: string | undefined
+  .atRule?: string | undefined
+  .params?: string | undefined
+  .declarations: CssDeclaration[]
+  .line: number
+  .column: number
 ./css CssTarget interface: CssTarget
   .selector?: string | undefined
   .atRule?: string | undefined
@@ -528,6 +541,7 @@
   .important?: boolean | undefined
 ./css find function: (path: string) => Handle<"found", Root, CssOps>
 ./css getDeclaration function: (root: Root, target: CssTarget, property: string) => { value: string; important: boolean; } | undefined
+./css getRules function: (root: Root) => CssRule[]
 ./css glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", Root, CssOps>[]>
 ./csharp astLibrary namespace: typeof import("web-tree-sitter")
 ./csharp CsharpDocument interface: CsharpDocument
@@ -700,10 +714,24 @@ reachable CsharpOps@pack type: { addUsing: (ast: CsharpDocument, namespace: stri
   .calls: Query<CsharpDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .getUsings: Query<CsharpDocument, [], import("…/queries").UsingEntry[]>
   .getTypes: Query<CsharpDocument, [], import("…/queries").TypeEntry[]>
-reachable CssOps@index type: { setDeclaration: (ast: Root, target: CssTarget, property: string, value: string, options?: DeclarationOptions) => void; removeDeclaration: (ast: Root, target: CssTarget, property: string) => void; getDeclaration: Query<Root, [target: CssTarget, property: string], ReturnType<typeof getDeclaration>>; }
+reachable CssDeclaration@ops interface: CssDeclaration
+  .property: string
+  .value: string
+  .important: boolean
+  .line: number
+  .column: number
+reachable CssOps@index type: { setDeclaration: (ast: Root, target: CssTarget, property: string, value: string, options?: DeclarationOptions) => void; removeDeclaration: (ast: Root, target: CssTarget, property: string) => void; getDeclaration: Query<Root, [target: CssTarget, property: string], ReturnType<typeof getDeclaration>>; getRules: Query<Root, [], CssRule[]>; }
   .setDeclaration: (ast: Root, target: CssTarget, property: string, value: string, options?: DeclarationOptions) => void
   .removeDeclaration: (ast: Root, target: CssTarget, property: string) => void
   .getDeclaration: Query<Root, [target: CssTarget, property: string], { value: string; important: boolean; } | undefined>
+  .getRules: Query<Root, [], CssRule[]>
+reachable CssRule@ops interface: CssRule
+  .selector?: string | undefined
+  .atRule?: string | undefined
+  .params?: string | undefined
+  .declarations: CssDeclaration[]
+  .line: number
+  .column: number
 reachable CssTarget@ops interface: CssTarget
   .selector?: string | undefined
   .atRule?: string | undefined
@@ -831,7 +859,7 @@ reachable InvokeUnavailableError@invoke-error class: InvokeUnavailableError
   .cause?: unknown
 reachable JsonDocument@ast interface: JsonDocument
   .text: string
-reachable JsonOps@index type: { setValue: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: KeyPosition) => void; addKey: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: KeyPosition) => void; removeKey: (ast: JsonDocument, path: JsonPath) => void; renameKey: (ast: JsonDocument, path: JsonPath, newKey: string) => void; insertItem: (ast: JsonDocument, path: JsonPath, index: number, value: JsonValue) => void; appendItem: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: AppendOptions) => void; removeItem: (ast: JsonDocument, path: JsonPath, index: number) => void; removeValue: (ast: JsonDocument, path: JsonPath, value: JsonValue) => void; replaceItem: (ast: JsonDocument, path: JsonPath, index: number, value: JsonValue) => void; moveItem: (ast: JsonDocument, path: JsonPath, from: number, to: number) => void; merge: (ast: JsonDocument, path: JsonPath, value: { [key: string]: JsonValue; }) => void; updateValue: <T extends JsonValue>(ast: JsonDocument, path: JsonPath, fn: (current: JsonValue | undefined) => T) => void; moveValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void; copyValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void; sortKeys: (ast: JsonDocument, path: JsonPath, options?: SortOptions) => void; }
+reachable JsonOps@index type: { setValue: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: KeyPosition) => void; addKey: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: KeyPosition) => void; removeKey: (ast: JsonDocument, path: JsonPath) => void; renameKey: (ast: JsonDocument, path: JsonPath, newKey: string) => void; insertItem: (ast: JsonDocument, path: JsonPath, index: number, value: JsonValue) => void; appendItem: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: AppendOptions) => void; removeItem: (ast: JsonDocument, path: JsonPath, index: number) => void; removeValue: (ast: JsonDocument, path: JsonPath, value: JsonValue) => void; replaceItem: (ast: JsonDocument, path: JsonPath, index: number, value: JsonValue) => void; moveItem: (ast: JsonDocument, path: JsonPath, from: number, to: number) => void; merge: (ast: JsonDocument, path: JsonPath, value: { [key: string]: JsonValue; }) => void; updateValue: <T extends JsonValue>(ast: JsonDocument, path: JsonPath, fn: (current: JsonValue | undefined) => T) => void; moveValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void; copyValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void; sortKeys: (ast: JsonDocument, path: JsonPath, options?: SortOptions) => void; getValue: Query<JsonDocument, [path: JsonPath], ReturnType<typeof getValue>>; }
   .setValue: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: KeyPosition) => void
   .addKey: (ast: JsonDocument, path: JsonPath, value: JsonValue, options?: KeyPosition) => void
   .removeKey: (ast: JsonDocument, path: JsonPath) => void
@@ -847,6 +875,7 @@ reachable JsonOps@index type: { setValue: (ast: JsonDocument, path: JsonPath, va
   .moveValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void
   .copyValue: (ast: JsonDocument, from: JsonPath, to: JsonPath) => void
   .sortKeys: (ast: JsonDocument, path: JsonPath, options?: SortOptions) => void
+  .getValue: Query<JsonDocument, [path: JsonPath], import("…/queries").ValueEntry | undefined>
 reachable JsonPath@json-value type: readonly (string | number)[]
   .length: number
   .toString: () => string
@@ -1378,6 +1407,10 @@ reachable UsingOptions@ops interface: UsingOptions
   .static?: boolean | undefined
   .global?: boolean | undefined
   .alias?: string | undefined
+reachable ValueEntry@queries type: { value: JsonValue; line: number; column: number; }
+  .value: JsonValue
+  .line: number
+  .column: number
 reachable WritableHandle@handle-state interface: WritableHandle
   .path: string
   .read: () => Promise<string | undefined>
@@ -1397,7 +1430,15 @@ reachable WriteOps@base-handle interface: WriteOps
   .rename: (newName: string, opts?: { force?: boolean; }) => WritableHandleRef
   .move: (toDir: string, opts?: { force?: boolean; }) => WritableHandleRef
   .copy: (to: string, opts?: { force?: boolean; }) => WritableHandleRef
-reachable YamlOps@index type: { setValue: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: KeyOptions) => void; addKey: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: KeyOptions) => void; removeKey: (ast: YamlStream, path: YamlPath, options?: DocumentOption) => void; renameKey: (ast: YamlStream, path: YamlPath, newKey: string, options?: DocumentOption) => void; insertItem: (ast: YamlStream, path: YamlPath, index: number, value: YamlValue, options?: DocumentOption) => void; appendItem: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: DocumentOption & { unique?: boolean; }) => void; removeItem: (ast: YamlStream, path: YamlPath, index: number, options?: DocumentOption) => void; removeValue: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: DocumentOption) => void; replaceItem: (ast: YamlStream, path: YamlPath, index: number, value: YamlValue, options?: DocumentOption) => void; moveItem: (ast: YamlStream, path: YamlPath, from: number, to: number, options?: DocumentOption) => void; merge: (ast: YamlStream, path: YamlPath, value: { [key: string]: YamlValue; }, options?: DocumentOption) => void; updateValue: (ast: YamlStream, path: YamlPath, fn: (current: YamlValue | undefined) => YamlValue, options?: DocumentOption) => void; setComment: (ast: YamlStream, path: YamlPath, comment: string, options?: CommentOptions) => void; removeComment: (ast: YamlStream, path: YamlPath, options?: CommentOptions) => void; setAnchor: (ast: YamlStream, path: YamlPath, name: string, options?: DocumentOption) => void; removeAnchor: (ast: YamlStream, path: YamlPath, options?: DocumentOption) => void; setAlias: (ast: YamlStream, path: YamlPath, anchor: string, options?: DocumentOption) => void; addMergeKey: (ast: YamlStream, path: YamlPath, anchor: string, options?: DocumentOption) => void; setStyle: (ast: YamlStream, path: YamlPath, style: CollectionStyle | ScalarStyle, options?: DocumentOption) => void; addDocument: (ast: YamlStream, value: YamlValue, options?: { index?: number; }) => void; removeDocument: (ast: YamlStream, index: number) => void; moveValue: (ast: YamlStream, from: YamlPath, to: YamlPath, options?: DocumentOption) => void; copyValue: (ast: YamlStream, from: YamlPath, to: YamlPath, options?: DocumentOption) => void; sortKeys: (ast: YamlStream, path: YamlPath, options?: DocumentOption & { recursive?: boolean; }) => void; setTag: (ast: YamlStream, path: YamlPath, tag: string | null, options?: DocumentOption) => void; }
+reachable YamlNodeInfo@queries interface: YamlNodeInfo
+  .value: import("…/json-value").JsonValue
+  .line: number
+  .column: number
+  .comment?: string | undefined
+  .inlineComment?: string | undefined
+  .anchor?: string | undefined
+  .tag?: string | undefined
+reachable YamlOps@index type: { setValue: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: KeyOptions) => void; addKey: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: KeyOptions) => void; removeKey: (ast: YamlStream, path: YamlPath, options?: DocumentOption) => void; renameKey: (ast: YamlStream, path: YamlPath, newKey: string, options?: DocumentOption) => void; insertItem: (ast: YamlStream, path: YamlPath, index: number, value: YamlValue, options?: DocumentOption) => void; appendItem: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: DocumentOption & { unique?: boolean; }) => void; removeItem: (ast: YamlStream, path: YamlPath, index: number, options?: DocumentOption) => void; removeValue: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: DocumentOption) => void; replaceItem: (ast: YamlStream, path: YamlPath, index: number, value: YamlValue, options?: DocumentOption) => void; moveItem: (ast: YamlStream, path: YamlPath, from: number, to: number, options?: DocumentOption) => void; merge: (ast: YamlStream, path: YamlPath, value: { [key: string]: YamlValue; }, options?: DocumentOption) => void; updateValue: (ast: YamlStream, path: YamlPath, fn: (current: YamlValue | undefined) => YamlValue, options?: DocumentOption) => void; setComment: (ast: YamlStream, path: YamlPath, comment: string, options?: CommentOptions) => void; removeComment: (ast: YamlStream, path: YamlPath, options?: CommentOptions) => void; setAnchor: (ast: YamlStream, path: YamlPath, name: string, options?: DocumentOption) => void; removeAnchor: (ast: YamlStream, path: YamlPath, options?: DocumentOption) => void; setAlias: (ast: YamlStream, path: YamlPath, anchor: string, options?: DocumentOption) => void; addMergeKey: (ast: YamlStream, path: YamlPath, anchor: string, options?: DocumentOption) => void; setStyle: (ast: YamlStream, path: YamlPath, style: CollectionStyle | ScalarStyle, options?: DocumentOption) => void; addDocument: (ast: YamlStream, value: YamlValue, options?: { index?: number; }) => void; removeDocument: (ast: YamlStream, index: number) => void; moveValue: (ast: YamlStream, from: YamlPath, to: YamlPath, options?: DocumentOption) => void; copyValue: (ast: YamlStream, from: YamlPath, to: YamlPath, options?: DocumentOption) => void; sortKeys: (ast: YamlStream, path: YamlPath, options?: DocumentOption & { recursive?: boolean; }) => void; setTag: (ast: YamlStream, path: YamlPath, tag: string | null, options?: DocumentOption) => void; getValue: Query<YamlStream, [path: YamlPath, options?: DocumentOption], YamlNodeInfo | undefined>; }
   .setValue: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: KeyOptions) => void
   .addKey: (ast: YamlStream, path: YamlPath, value: YamlValue, options?: KeyOptions) => void
   .removeKey: (ast: YamlStream, path: YamlPath, options?: DocumentOption) => void
@@ -1423,5 +1464,6 @@ reachable YamlOps@index type: { setValue: (ast: YamlStream, path: YamlPath, valu
   .copyValue: (ast: YamlStream, from: YamlPath, to: YamlPath, options?: DocumentOption) => void
   .sortKeys: (ast: YamlStream, path: YamlPath, options?: DocumentOption & { recursive?: boolean; }) => void
   .setTag: (ast: YamlStream, path: YamlPath, tag: string | null, options?: DocumentOption) => void
+  .getValue: Query<YamlStream, [path: import("…/json-value").JsonPath, options?: DocumentOption | undefined], YamlNodeInfo | undefined>
 reachable YamlStream@ast interface: YamlStream
   .documents: Document<import("yaml").Node, true>[]

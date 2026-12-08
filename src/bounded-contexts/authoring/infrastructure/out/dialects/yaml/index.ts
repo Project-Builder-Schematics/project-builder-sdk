@@ -1,9 +1,10 @@
 // The YAML dialect module, `@pbuilder/sdk/yaml`. Composes the sanctioned kit surface only
 // (`defineDialect`/`defineOpPack`/`withOps`), mirroring the other dialect modules.
 
-import { defineDialect, defineOpPack, withOps, type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { defineDialect, defineOpPack, query, withOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { parse, print, type YamlStream } from "./ast.ts";
 import { addDocument, removeDocument } from "./documents.ts";
+import { getValue, type YamlNodeInfo } from "./queries.ts";
 import type { DocumentOption, YamlPath, YamlValue } from "./paths.ts";
 import {
   addMergeKey,
@@ -71,6 +72,7 @@ type YamlOps = {
   copyValue: (ast: YamlStream, from: YamlPath, to: YamlPath, options?: DocumentOption) => void;
   sortKeys: (ast: YamlStream, path: YamlPath, options?: DocumentOption & { recursive?: boolean }) => void;
   setTag: (ast: YamlStream, path: YamlPath, tag: string | null, options?: DocumentOption) => void;
+  getValue: Query<YamlStream, [path: YamlPath, options?: DocumentOption], YamlNodeInfo | undefined>;
 };
 
 const opsPack = defineOpPack<YamlStream, YamlOps>({
@@ -99,6 +101,7 @@ const opsPack = defineOpPack<YamlStream, YamlOps>({
   copyValue,
   sortKeys,
   setTag,
+  getValue: query(getValue),
 });
 
 const baseDialect = defineDialect({

@@ -1,19 +1,20 @@
 import type { Root } from "postcss";
 import { defineDialect, defineOpPack, query, withOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { parse, print } from "./ast.ts";
-import { getDeclaration, removeDeclaration, setDeclaration, type CssTarget, type DeclarationOptions } from "./ops.ts";
+import { getDeclaration, getRules, removeDeclaration, setDeclaration, type CssDeclaration, type CssRule, type CssTarget, type DeclarationOptions } from "./ops.ts";
 
 export * as astLibrary from "postcss";
-export { getDeclaration };
-export type { CssTarget, DeclarationOptions };
+export { getDeclaration, getRules };
+export type { CssDeclaration, CssRule, CssTarget, DeclarationOptions };
 
 type CssOps = {
   setDeclaration: (ast: Root, target: CssTarget, property: string, value: string, options?: DeclarationOptions) => void;
   removeDeclaration: (ast: Root, target: CssTarget, property: string) => void;
   getDeclaration: Query<Root, [target: CssTarget, property: string], ReturnType<typeof getDeclaration>>;
+  getRules: Query<Root, [], CssRule[]>;
 };
 
-const opsPack = defineOpPack<Root, CssOps>({ setDeclaration, removeDeclaration, getDeclaration: query(getDeclaration) });
+const opsPack = defineOpPack<Root, CssOps>({ setDeclaration, removeDeclaration, getDeclaration: query(getDeclaration), getRules: query(getRules) });
 
 const cssDialect = withOps(defineDialect({ extensions: [".css"], ast: { parse, print }, ops: {} }), opsPack);
 
