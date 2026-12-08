@@ -912,7 +912,8 @@ await nestjs
 ```
 
 Extra named ops: `addProvider`, `addController`, `addModuleImport`, `addExport`. `.modify(fn)`
-exposes ts-morph. See [the NestJS dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/nestjs-dialect.md).
+exposes ts-morph. The query `getModules()` resolves to the metadata lists of every top-level
+`@Module` class and leaves the file as it is. See [the NestJS dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/nestjs-dialect.md).
 
 ### `@pbuilder/sdk/angular`
 
@@ -933,7 +934,8 @@ await angular.find("src/app/app.routes.ts").addLazyRoute({ path: "admin", loadCh
 Extra named ops: `addComponentImport`, `addComponentProvider`, `addRootProvider`, `addRoute`,
 `addLazyRoute`, `addInjection`, `addInput`, `addModel`, `addOutput`, `addSignal`, `addComputed`,
 `addNgModuleImport`, `addDeclaration`, `addNgModuleProvider`, `addNgModuleExport`, `addBootstrap`.
-`.modify(fn)` exposes ts-morph. See
+The queries `getMetadata`, `getRootProviders`, `getRoutes` and `getMembers` read the same targets
+and leave the file as it is. `.modify(fn)` exposes ts-morph. See
 [the Angular dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/angular-dialect.md).
 
 ### `.modify()` — the universal escape hatch

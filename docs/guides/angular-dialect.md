@@ -5,8 +5,9 @@ op of [`@pbuilder/sdk/typescript`](./authoring-a-dialect.md) (`addImport`, `addD
 `addNamespaceImport`, `addTypeImport`, `addSideEffectImport`, `addReExport`, `addExportAll`,
 `addFunction`, `addVariable`, `addClass`, `removeImport`, `removeExport`, `removeExportAll`,
 `addArrayElement`, `addClassProperty`, `sortImports`, the queries `calls`, `assignments` and `getImports`, and any op the TypeScript dialect gains later) plus ops for standalone
-components, the application's root providers, and routes. All ops chain on one handle and the
-file is written once.
+components, the application's root providers, and routes, and four queries that read them back
+(`getMetadata`, `getRootProviders`, `getRoutes` and `getMembers`). All ops chain on one handle and
+the file is written once.
 
 The ops find their target by its shape, never by file name, so they work with both the
 `app.ts` and the `app.component.ts` naming styles.
@@ -220,6 +221,25 @@ await angular
   .addComputed("double", "this.count() * 2");
 // -> protected readonly count = signal(0);
 // -> protected readonly double = computed(() => this.count() * 2);
+```
+
+## Queries
+
+Four queries read what the ops above edit. Each resolves to plain data and leaves the file as it
+is; see [reading code with queries](./typescript-queries.md) for the shapes.
+
+- `getMetadata()` returns the lists of every `@Component` and `@NgModule`
+  ([details](./typescript-queries.md#getmetadata-angular)).
+- `getRootProviders()` returns the root providers of the application config
+  ([details](./typescript-queries.md#getrootproviders-angular)).
+- `getRoutes()` returns every route with its component or lazy import and its guards
+  ([details](./typescript-queries.md#getroutes-angular)).
+- `getMembers()` returns the signal-based members and injections of decorated classes
+  ([details](./typescript-queries.md#getmembers-angular)).
+
+```ts
+const routes = await angular.find("src/app/app.routes.ts").getRoutes();
+const unguarded = routes.filter((route) => route.guards.length === 0);
 ```
 
 ## Format preservation

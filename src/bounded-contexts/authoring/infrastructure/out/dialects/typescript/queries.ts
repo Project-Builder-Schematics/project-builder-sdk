@@ -1,4 +1,5 @@
-import { Node, SyntaxKind, type SourceFile } from "ts-morph";
+import { Node, SyntaxKind, type Expression, type SourceFile } from "ts-morph";
+import { unwrap } from "./array-element.ts";
 
 export type ReadProperty = { name: string; text: string; constant: boolean; value?: string | number };
 export type ReadValue = Omit<ReadProperty, "name"> & { properties?: ReadProperty[]; spread?: boolean };
@@ -122,6 +123,29 @@ export function readValue(node: Node): ReadValue {
 
 export function placeOf(node: Node): { line: number; column: number } {
   return node.getSourceFile().getLineAndColumnAtPos(node.getStart());
+}
+
+export type PlacedValue = ReadValue & { line: number; column: number };
+
+/** A read value together with the place of the node it was read from. */
+export function placedValue(node: Node): PlacedValue {
+  return { ...readValue(node), ...placeOf(node) };
+}
+
+/** The value of the property `name` of an object literal; a shorthand property is its name. */
+export function propertyValue(object: Node | undefined, name: string): Node | undefined {
+  if (!Node.isObjectLiteralExpression(object)) return undefined;
+  const property = object.getProperty(name);
+  if (Node.isPropertyAssignment(property)) return property.getInitializer();
+  if (Node.isShorthandPropertyAssignment(property)) return property.getNameNode();
+  return undefined;
+}
+
+/** The elements of the array literal held by property `name` of an object literal; `[]` when there is none. */
+export function listElements(object: Node | undefined, name: string): PlacedValue[] {
+  const value = propertyValue(object, name);
+  const list = value === undefined ? undefined : unwrap(value as Expression);
+  return Node.isArrayLiteralExpression(list) ? list.getElements().map(placedValue) : [];
 }
 
 /** Every call and `new` expression whose callee is written as `callee`, or every one when omitted (A-141). */

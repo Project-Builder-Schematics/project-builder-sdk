@@ -1,12 +1,14 @@
 import type { SourceFile } from "ts-morph";
-import { type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { typescriptOps } from "../typescript/pack.ts";
+import { getModules } from "./queries.ts";
 export * as astLibrary from "ts-morph";
 type ModuleOps = {
     addProvider: (ast: SourceFile, name: string, from: string) => void;
     addController: (ast: SourceFile, name: string, from: string) => void;
     addModuleImport: (ast: SourceFile, name: string, from: string) => void;
     addExport: (ast: SourceFile, name: string, from: string) => void;
+    getModules: Query<SourceFile, [], ReturnType<typeof getModules>>;
 };
 type NestOps = typeof typescriptOps & ModuleOps;
 /**
@@ -21,6 +23,10 @@ type NestOps = typeof typescriptOps & ModuleOps;
  * reject, leaving the file unchanged, when the file has no `@Module` class or more than one,
  * or when the metadata or the array is not a literal. Use `.modify(fn)` for those files and
  * for entries that are not a plain class name, such as `ConfigModule.forRoot()`.
+ *
+ * `getModules()` is a query: it resolves to `[{ className, line, column, providers, controllers,
+ * imports, exports }]`, one entry for each top-level `@Module` class, and leaves the file as it is.
+ * Each list holds the elements of that list as read values with their `line` and `column`.
  *
  * @example
  * import * as nestjs from "@pbuilder/sdk/nestjs";
