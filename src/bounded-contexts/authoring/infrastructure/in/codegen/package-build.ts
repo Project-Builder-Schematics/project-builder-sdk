@@ -27,6 +27,8 @@ export function buildPackage(packageRoot: string): void {
   const workspace = dirname(source);
   const manifest = readObject(source);
   dropKey(manifest, "settings", "schematicCollections");
+  dropKey(manifest, "settings", "dialects");
+  dropKey(manifest, "settings", "overrides");
   dropKey(manifest, "glob", "exclude");
   dropKey(manifest, "sdk", "root");
 
