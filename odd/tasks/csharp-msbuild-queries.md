@@ -14,10 +14,10 @@ Objective: implement A-150 to A-157 and bind their scenarios. Branch `feat/cshar
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1-S3 | delegated writer (parallel with T2, disjoint surfaces) | done: 137 dialect tests pass | (T1-T3 commit) |
-| T2 | S4 | delegated writer (parallel with T1, disjoint surfaces) | done: 84 dialect tests pass | (T1-T3 commit) |
-| T3 | S5 | inline: shared baselines and README after T1 and T2 | done: fit-50, FIT-14, FIT-04, docs pass; fit-52 measured with Bun 1.3.14 | (T1-T3 commit) |
-| T4 | all | architecture PR: retag implemented; SDK pin and floor | pending | |
+| T1 | S1-S3 | delegated writer (parallel with T2, disjoint surfaces) | done: 137 dialect tests pass | 8f50436 |
+| T2 | S4 | delegated writer (parallel with T1, disjoint surfaces) | done: 84 dialect tests pass | 8f50436 |
+| T3 | S5 | inline: shared baselines and README after T1 and T2 | done: fit-50, FIT-14, FIT-04, docs pass; fit-52 measured with Bun 1.3.14 | 8f50436 |
+| T4 | all | architecture PR: retag implemented; SDK pin and floor | done: architecture #266 merged, tag v0.26.105, pin moved, floor 626, rules:implemented 626/626 | (pin commit) |
 
 ## Log
 
