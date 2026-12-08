@@ -4,10 +4,10 @@
 op of [`@pbuilder/sdk/typescript`](./authoring-a-dialect.md) (`addImport`, `addDefaultImport`,
 `addNamespaceImport`, `addTypeImport`, `addSideEffectImport`, `addReExport`, `addExportAll`,
 `addFunction`, `addVariable`, `addClass`, `removeImport`, `removeExport`, `removeExportAll`,
-`addArrayElement`, `addClassProperty`, `sortImports`, and
-any op the TypeScript dialect gains later)
-plus four ops that register a class in a `@Module` decorator. All ops chain on one handle and
-the file is written once.
+`addArrayElement`, `addClassProperty`, `sortImports`, the queries `calls`, `assignments` and
+`getImports`, and any op the TypeScript dialect gains later)
+plus four ops that register a class in a `@Module` decorator and the query `getModules` that reads
+them back. All ops chain on one handle and the file is written once.
 
 ```ts
 import * as nestjs from "@pbuilder/sdk/nestjs";
@@ -61,6 +61,19 @@ statement.
 ### `addExport(name, from)`
 
 Appends to `exports`.
+
+## Query
+
+### `getModules()`
+
+Resolves to the metadata lists of every top-level `@Module` class and leaves the file as it is.
+It reads the lists the four ops above edit. See [reading code with queries](./typescript-queries.md#getmodules-nestjs)
+for the shape.
+
+```ts
+const modules = await nestjs.find("src/app.module.ts").getModules();
+const registersUsers = modules.some((m) => m.providers.some((p) => p.text === "UsersService"));
+```
 
 ## Format preservation
 

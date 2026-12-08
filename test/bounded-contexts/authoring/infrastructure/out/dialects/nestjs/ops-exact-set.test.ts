@@ -6,7 +6,7 @@ import { defineFactory } from "../../../../../../../src/bounded-contexts/authori
 import { RESERVED_HANDLE_NAMES } from "../../../../../../../src/bounded-contexts/authoring/domain/services/define-dialect.ts";
 
 const BASE_HANDLE_KEYS: ReadonlySet<string> = new Set(RESERVED_HANDLE_NAMES);
-const NEST_OPS = ["addController", "addExport", "addModuleImport", "addProvider"];
+const NEST_OPS = ["addController", "addExport", "addModuleImport", "addProvider", "getModules"];
 
 async function opKeys(find: (path: string) => object): Promise<string[]> {
   const { client } = makeSpyClient({ "a.ts": "" });
@@ -18,7 +18,7 @@ async function opKeys(find: (path: string) => object): Promise<string[]> {
 }
 
 describe("nestjs dialect op set", () => {
-  it("is every TypeScript op plus exactly the four @Module ops", async () => {
+  it("is every TypeScript op plus exactly the four @Module ops and the getModules query", async () => {
     const inherited = await opKeys(typescript.find);
     expect(inherited.length).toBeGreaterThan(0);
     expect(await opKeys(nestjs.find)).toEqual([...inherited, ...NEST_OPS].sort());

@@ -1,8 +1,9 @@
 import type { SourceFile } from "ts-morph";
-import { type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { typescriptOps } from "../typescript/pack.ts";
 import type { ArrayElement } from "../typescript/array-element.ts";
 import { type InjectionOptions, type InputOptions, type LazyRouteSpec, type NamedImport, type OutputOptions, type RouteSpec, type StateOptions } from "./ops.ts";
+import { getMembers, getMetadata, getRootProviders, getRoutes } from "./queries.ts";
 export * as astLibrary from "ts-morph";
 export type { InjectionOptions, InputOptions, LazyRouteSpec, NamedImport, OutputOptions, RouteSpec, StateOptions };
 type InsertOp = (ast: SourceFile, element: ArrayElement, imports?: readonly NamedImport[]) => void;
@@ -23,6 +24,10 @@ type AngularOps = {
     addNgModuleProvider: InsertOp;
     addNgModuleExport: InsertOp;
     addBootstrap: InsertOp;
+    getMetadata: Query<SourceFile, [], ReturnType<typeof getMetadata>>;
+    getRootProviders: Query<SourceFile, [], ReturnType<typeof getRootProviders>>;
+    getRoutes: Query<SourceFile, [], ReturnType<typeof getRoutes>>;
+    getMembers: Query<SourceFile, [], ReturnType<typeof getMembers>>;
 };
 /**
  * Opens a `.ts` file of an Angular project for editing. The handle carries every
@@ -45,6 +50,11 @@ type AngularOps = {
  *
  * They reject, leaving the file unchanged, when the target is missing, ambiguous, or not a
  * literal. Use `.modify(fn)` for those files.
+ *
+ * Four queries read the file and leave it as it is: `getMetadata()` the lists of every
+ * `@Component` and `@NgModule`, `getRootProviders()` the root providers, `getRoutes()` every route
+ * with its component or lazy import and its guards, and `getMembers()` the signal-based members and
+ * injections of decorated classes. Elements are read values with their `line` and `column`.
  *
  * @example
  * import * as angular from "@pbuilder/sdk/angular";

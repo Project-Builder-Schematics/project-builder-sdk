@@ -23,6 +23,10 @@ const ANGULAR_OPS = [
   "addRootProvider",
   "addRoute",
   "addSignal",
+  "getMembers",
+  "getMetadata",
+  "getRootProviders",
+  "getRoutes",
 ];
 
 async function opKeys(find: (path: string) => object): Promise<string[]> {
@@ -35,7 +39,7 @@ async function opKeys(find: (path: string) => object): Promise<string[]> {
 }
 
 describe("angular dialect op set", () => {
-  it("is every TypeScript op plus exactly the Angular ops", async () => {
+  it("is every TypeScript op plus exactly the Angular ops and queries", async () => {
     const inherited = await opKeys(typescript.find);
     expect(inherited.length).toBeGreaterThan(0);
     expect(await opKeys(angular.find)).toEqual([...inherited, ...ANGULAR_OPS].sort());

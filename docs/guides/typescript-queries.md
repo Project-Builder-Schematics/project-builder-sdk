@@ -3,7 +3,9 @@
 A query is an op that resolves to plain data about a file and leaves the file as it is. The
 TypeScript dialect (`@pbuilder/sdk/typescript`) ships three, `calls`, `assignments` and
 `getImports`, and the React dialect (`@pbuilder/sdk/react`) adds `jsxAttributes`. The NestJS and
-Angular dialects carry the TypeScript ones.
+Angular dialects carry the TypeScript ones and add their own: `getModules` on
+`@pbuilder/sdk/nestjs`, and `getMetadata`, `getRootProviders`, `getRoutes` and `getMembers` on
+`@pbuilder/sdk/angular`.
 
 Use a query when an evaluator has to look at how code is used: which calls a file makes and with
 what arguments, which properties it assigns, which modules it imports. A query never edits the
@@ -147,6 +149,123 @@ await react.find("src/View.tsx").jsxAttributes("dangerouslySetInnerHTML");
 ```
 
 Limits: a spread attribute such as `{...props}` names no attribute, so it is never returned.
+
+## `getModules()` (NestJS)
+
+Every top-level class decorated with `@Module` in a file of `@pbuilder/sdk/nestjs`.
+
+Returns `[{ className, line, column, providers, controllers, imports, exports }]`. `line` and
+`column` place the class name. Each list holds the elements of that list in the decorator's object
+literal, in order, as a read value plus the `line` and `column` of the element. A list is `[]` when
+the decorator has no such property, when the property is not an array literal, or when the
+decorator has no object literal. A file with no `@Module` class returns `[]`, and a file with
+several returns an entry for each, although the module ops reject both.
+
+```ts
+import * as nestjs from "@pbuilder/sdk/nestjs";
+
+// @Module({ providers: [UsersService] })
+// export class UsersModule {}
+await nestjs.find("src/users.module.ts").getModules();
+// -> [{ className: "UsersModule", line: 2, column: 14, imports: [], controllers: [], exports: [],
+//       providers: [{ text: "UsersService", constant: false, line: 1, column: 23 }] }]
+```
+
+Limits: only top-level classes are returned. A list written as an identifier, such as
+`providers: shared`, is not followed and reads as `[]`.
+
+## `getMetadata()` (Angular)
+
+Every class decorated with `@Component` or `@NgModule`, at any depth, in a file of
+`@pbuilder/sdk/angular`.
+
+Returns one entry per class. A `@Component` entry is
+`{ decorator, className, line, column, imports, providers }`; an `@NgModule` entry adds
+`declarations`, `exports` and `bootstrap`. `decorator` is `Component` or `NgModule`, and `line` and
+`column` place the class name. Lists are read as in `getModules`, and are `[]` when missing.
+
+```ts
+import * as angular from "@pbuilder/sdk/angular";
+
+// @NgModule({ declarations: [AppComponent], bootstrap: [AppComponent] })
+// export class AppModule {}
+await angular.find("src/app/app.module.ts").getMetadata();
+// -> [{ decorator: "NgModule", className: "AppModule", line: 2, column: 14, imports: [],
+//       providers: [], exports: [], declarations: [{ text: "AppComponent", ... }],
+//       bootstrap: [{ text: "AppComponent", ... }] }]
+```
+
+Limits: the lists come from the decorator's object literal only. A decorator argument that is a
+variable is not followed, so its lists read as `[]`.
+
+## `getRootProviders()` (Angular)
+
+The elements of `providers` of every top-level variable typed `ApplicationConfig`, by annotation or
+`satisfies`, and of the config argument of every `bootstrapApplication(...)` call.
+
+Returns `[{ text, constant, line, column }]`, one read value for each provider, in file order.
+
+```ts
+// export const appConfig: ApplicationConfig = { providers: [provideRouter(routes)] };
+await angular.find("src/app/app.config.ts").getRootProviders();
+// -> [{ text: "provideRouter(routes)", constant: false, line: 1, column: 59 }]
+```
+
+Limits: a `bootstrapApplication` config is read only when it is an object literal written in the
+file. A config passed by name, such as an import, is not followed, so a file whose only config is
+imported returns `[]`.
+
+## `getRoutes()` (Angular)
+
+One entry for each object literal in a routes list: every top-level variable typed `Routes` or
+`Route[]`, and the array argument of every `RouterModule.forRoot` or `forChild` call.
+
+Returns `[{ path?, component?, loadComponent?, loadChildren?, guards, line, column }]`:
+
+- `path` is the value of the `path` property when it is a string literal; otherwise it is absent.
+- `component` is the text of the `component` property.
+- `loadComponent` and `loadChildren` are `{ from, export? }`. `from` is the specifier of the
+  `import("...")`, and `export` is the name a following `.then((m) => m.<name>)` picks.
+- `guards` lists each element of `canActivate`, `canActivateChild`, `canDeactivate`, `canMatch`
+  and `canLoad`, in that order, as `{ kind, text, constant, line, column }`, where `kind` is the
+  property name. It is `[]` when the route has none, so a route without a guard can be found.
+
+Any other key is absent when the route does not hold it.
+
+```ts
+// { path: "admin", canActivate: [authGuard], loadChildren: () => import("./admin/routes").then((m) => m.ADMIN_ROUTES) }
+await angular.find("src/app/app.routes.ts").getRoutes();
+// -> [{ path: "admin", loadChildren: { from: "./admin/routes", export: "ADMIN_ROUTES" },
+//       guards: [{ kind: "canActivate", text: "authGuard", constant: false, line: 1, column: 32 }],
+//       line: 1, column: 1 }]
+```
+
+Limits: routes nested under `children` are not returned. A list reached through a variable that
+has no `Routes` or `Route[]` type, or a call argument that is an identifier, is not read. A lazy
+property that is not an arrow function returning `import("...")` with a string literal is absent.
+
+## `getMembers()` (Angular)
+
+Every property of a class decorated with `@Component`, `@Directive`, `@Pipe`, `@Injectable` or
+`@Service`, at any depth, whose initializer is a call to `input`, `input.required`, `model`,
+`model.required`, `output`, `signal`, `computed` or `inject`, written as such.
+
+Returns `[{ className, name, kind, required, scope, type?, argument?, line, column }]`. `kind` is
+the function's name without `.required`, and `required` says whether `.required` was used. `scope`
+is `private`, `protected` or `public`, the last when the property has no modifier. `type` is the
+text of the call's type argument and `argument` the read value of its first argument; each is
+absent when the call has none. `line` and `column` place the property.
+
+```ts
+// @Component({ ... })
+// export class UserComponent { readonly id = input.required<string>(); }
+await angular.find("src/app/user.component.ts").getMembers();
+// -> [{ className: "UserComponent", name: "id", kind: "input", required: true, scope: "public",
+//       type: "string", line: 2, column: 30 }]
+```
+
+Limits: the callee is matched by its text, so `core.signal(0)` or an aliased import is not
+returned, and neither is a property whose initializer is any other expression.
 
 ## Limits that apply to every query
 

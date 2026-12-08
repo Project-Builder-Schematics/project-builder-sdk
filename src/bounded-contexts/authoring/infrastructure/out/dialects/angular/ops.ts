@@ -63,7 +63,7 @@ function insertOp(opName: string, locate: (ast: SourceFile, fail: Fail) => Array
 }
 
 // The declared type of a top-level variable: its annotation, or the type it `satisfies`.
-function declaredType(decl: VariableDeclaration): string | undefined {
+export function declaredType(decl: VariableDeclaration): string | undefined {
   const initializer = decl.getInitializer();
   return decl.getTypeNode()?.getText() ?? (Node.isSatisfiesExpression(initializer) ? initializer.getTypeNode()?.getText() : undefined);
 }

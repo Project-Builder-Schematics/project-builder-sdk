@@ -569,7 +569,7 @@
   .text: string
 ./msbuild ProjectOptions interface: ProjectOptions
   .folder?: string | undefined
-reachable AngularOps@index type: { addComponentImport: InsertOp; addComponentProvider: InsertOp; addRootProvider: InsertOp; addRoute: (ast: SourceFile, route: RouteSpec) => void; addLazyRoute: (ast: SourceFile, route: LazyRouteSpec) => void; addInjection: (ast: SourceFile, name: string, token: ArrayElement, options?: InjectionOptions) => void; addInput: (ast: SourceFile, name: string, options?: InputOptions) => void; addModel: (ast: SourceFile, name: string, options?: InputOptions) => void; addOutput: (ast: SourceFile, name: string, options?: OutputOptions) => void; addSignal: (ast: SourceFile, name: string, initial: string, options?: StateOptions) => void; addComputed: (ast: SourceFile, name: string, expression: string, options?: StateOptions) => void; addNgModuleImport: InsertOp; addDeclaration: InsertOp; addNgModuleProvider: InsertOp; addNgModuleExport: InsertOp; addBootstrap: InsertOp; }
+reachable AngularOps@index type: { addComponentImport: InsertOp; addComponentProvider: InsertOp; addRootProvider: InsertOp; addRoute: (ast: SourceFile, route: RouteSpec) => void; addLazyRoute: (ast: SourceFile, route: LazyRouteSpec) => void; addInjection: (ast: SourceFile, name: string, token: ArrayElement, options?: InjectionOptions) => void; addInput: (ast: SourceFile, name: string, options?: InputOptions) => void; addModel: (ast: SourceFile, name: string, options?: InputOptions) => void; addOutput: (ast: SourceFile, name: string, options?: OutputOptions) => void; addSignal: (ast: SourceFile, name: string, initial: string, options?: StateOptions) => void; addComputed: (ast: SourceFile, name: string, expression: string, options?: StateOptions) => void; addNgModuleImport: InsertOp; addDeclaration: InsertOp; addNgModuleProvider: InsertOp; addNgModuleExport: InsertOp; addBootstrap: InsertOp; getMetadata: Query<SourceFile, [], ReturnType<typeof getMetadata>>; getRootProviders: Query<SourceFile, [], ReturnType<typeof getRootProviders>>; getRoutes: Query<SourceFile, [], ReturnType<typeof getRoutes>>; getMembers: Query<SourceFile, [], ReturnType<typeof getMembers>>; }
   .addComponentImport: InsertOp
   .addComponentProvider: InsertOp
   .addRootProvider: InsertOp
@@ -586,6 +586,10 @@ reachable AngularOps@index type: { addComponentImport: InsertOp; addComponentPro
   .addNgModuleProvider: InsertOp
   .addNgModuleExport: InsertOp
   .addBootstrap: InsertOp
+  .getMetadata: Query<SourceFile, [], import("…/queries").MetadataEntry[]>
+  .getRootProviders: Query<SourceFile, [], import("…/queries").PlacedValue[]>
+  .getRoutes: Query<SourceFile, [], import("…/queries").RouteEntry[]>
+  .getMembers: Query<SourceFile, [], import("…/queries").MemberEntry[]>
 reachable AppendOptions@ops interface: AppendOptions
   .unique?: boolean | undefined
 reachable ArrayElement@array-element type: string | { expression: string; }
@@ -753,6 +757,7 @@ reachable GlobOptions@define-dialect interface: GlobOptions
   .ignore?: readonly string[] | undefined
 reachable GlobbedHandle@define-dialect type: [LongestKey<MatchingKey<M, P>>] extends [never] ? RouteHandle<M, keyof M & string> : RoutedHandle<M, P>
   .extension: (keyof M & string) | LongestKey<MatchingKey<M, P>> | (keyof M & P)
+reachable GuardKind@queries type: "canActivate" | "canActivateChild" | "canDeactivate" | "canMatch" | "canLoad"
 reachable Handle@define-dialect type: ReadOps & DialectWriteOps<Ast, Ops> & { modify(fn: (ast: Ast) => void): Edited<Ast, Ops>; inspect<R>(fn: (ast: Ast) => R): Promise<Awaited<R>>; } & OpMethods<Ast, Ops> & (State extends "found" ? { remove(): void; } : {}) & PromiseLike<void>
   .path: string
   .read: () => Promise<string | undefined>
@@ -884,6 +889,9 @@ reachable LazyRouteSpec@ops type: { path: string; loadComponent?: string; loadCh
   .loadChildren?: string | undefined
   .export?: string | undefined
 reachable Lifetime@ops type: "Singleton" | "Scoped" | "Transient"
+reachable Loader@queries type: { from: string; export?: string; }
+  .from: string
+  .export?: string | undefined
 reachable LocalDialect@run-package interface: LocalDialect
   .name: string
   .path: string
@@ -994,11 +1002,40 @@ reachable MatchingKey@define-dialect type: { [K in keyof M & string]: P extends 
   .isWellFormed: () => boolean
   .toWellFormed: () => string
   .[Symbol.iterator]: () => StringIterator<string>
-reachable ModuleOps@index type: { addProvider: (ast: SourceFile, name: string, from: string) => void; addController: (ast: SourceFile, name: string, from: string) => void; addModuleImport: (ast: SourceFile, name: string, from: string) => void; addExport: (ast: SourceFile, name: string, from: string) => void; }
+reachable MemberEntry@queries type: { className: string; name: string; kind: string; required: boolean; scope: "private" | "protected" | "public"; type?: string; argument?: ReadValue; line: number; column: number; }
+  .className: string
+  .name: string
+  .kind: string
+  .required: boolean
+  .scope: "public" | "protected" | "private"
+  .type?: string | undefined
+  .argument?: ReadValue | undefined
+  .line: number
+  .column: number
+reachable MetadataEntry@queries type: { decorator: "Component" | "NgModule"; className: string; line: number; column: number; imports: PlacedValue[]; providers: PlacedValue[]; declarations?: PlacedValue[]; exports?: PlacedValue[]; bootstrap?: PlacedValue[]; }
+  .decorator: "Component" | "NgModule"
+  .className: string
+  .line: number
+  .column: number
+  .imports: PlacedValue[]
+  .providers: PlacedValue[]
+  .declarations?: PlacedValue[] | undefined
+  .exports?: PlacedValue[] | undefined
+  .bootstrap?: PlacedValue[] | undefined
+reachable ModuleEntry@queries type: { className: string; line: number; column: number; providers: PlacedValue[]; controllers: PlacedValue[]; imports: PlacedValue[]; exports: PlacedValue[]; }
+  .className: string
+  .line: number
+  .column: number
+  .providers: PlacedValue[]
+  .controllers: PlacedValue[]
+  .imports: PlacedValue[]
+  .exports: PlacedValue[]
+reachable ModuleOps@index type: { addProvider: (ast: SourceFile, name: string, from: string) => void; addController: (ast: SourceFile, name: string, from: string) => void; addModuleImport: (ast: SourceFile, name: string, from: string) => void; addExport: (ast: SourceFile, name: string, from: string) => void; getModules: Query<SourceFile, [], ReturnType<typeof getModules>>; }
   .addProvider: (ast: SourceFile, name: string, from: string) => void
   .addController: (ast: SourceFile, name: string, from: string) => void
   .addModuleImport: (ast: SourceFile, name: string, from: string) => void
   .addExport: (ast: SourceFile, name: string, from: string) => void
+  .getModules: Query<SourceFile, [], import("…/queries").ModuleEntry[]>
 reachable MsbuildDocument@ast interface: MsbuildDocument
   .text: string
 reachable MsbuildOps@index type: { addProjectReference: (ast: MsbuildDocument, path: string) => void; addProject: (ast: MsbuildDocument, path: string, options?: ProjectOptions) => void; }
@@ -1007,7 +1044,7 @@ reachable MsbuildOps@index type: { addProjectReference: (ast: MsbuildDocument, p
 reachable NamedImport@ops type: { name: string; from: string; }
   .name: string
   .from: string
-reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: import("…/define-dialect").Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>; assignments: import("…/define-dialect").Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>; getImports: import("…/define-dialect").Query<SourceFile, [], import("…/queries").ImportEntry[]>; } & ModuleOps
+reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>; assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>; getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>; } & ModuleOps
   .addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void
   .addDefaultImport: (ast: SourceFile, name: string, from: string) => void
   .addNamespaceImport: (ast: SourceFile, name: string, from: string) => void
@@ -1024,13 +1061,14 @@ reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from:
   .addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void
   .addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void
   .sortImports: (ast: SourceFile) => void
-  .calls: import("…/define-dialect").Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>
-  .assignments: import("…/define-dialect").Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>
-  .getImports: import("…/define-dialect").Query<SourceFile, [], import("…/queries").ImportEntry[]>
+  .calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>
+  .getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>
   .addProvider: (ast: SourceFile, name: string, from: string) => void
   .addController: (ast: SourceFile, name: string, from: string) => void
   .addModuleImport: (ast: SourceFile, name: string, from: string) => void
   .addExport: (ast: SourceFile, name: string, from: string) => void
+  .getModules: Query<SourceFile, [], import("…/queries").ModuleEntry[]>
 reachable Op@define-dialect type: (ast: Ast, ...args: never[]) => void
   call (ast: Ast, ...args: never[]): void
 reachable OpExercise@index interface: OpExercise
@@ -1103,6 +1141,14 @@ reachable PendingDirective@render interface: PendingDirective
   .verb: AuthoringVerb
   .path: string
   .kind?: "rendered" | "copied" | undefined
+reachable PlacedValue@queries type: Omit<ReadProperty, "name"> & { properties?: ReadProperty[]; spread?: boolean; } & { line: number; column: number; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .properties?: ReadProperty[] | undefined
+  .spread?: boolean | undefined
+  .line: number
+  .column: number
 reachable PositionOption@paths interface: PositionOption
   .before?: string | undefined
   .after?: string | undefined
@@ -1162,6 +1208,14 @@ reachable ReadValue@queries type: Omit<ReadProperty, "name"> & { properties?: Re
   .properties?: ReadProperty[] | undefined
   .spread?: boolean | undefined
 reachable Role@findings type: "generator" | "setup" | "teardown" | "evaluation"
+reachable RouteEntry@queries type: { path?: string; component?: string; loadComponent?: Loader; loadChildren?: Loader; guards: (PlacedValue & { kind: GuardKind; })[]; line: number; column: number; }
+  .path?: string | undefined
+  .component?: string | undefined
+  .loadComponent?: Loader | undefined
+  .loadChildren?: Loader | undefined
+  .guards: (Omit<import("…/queries").ReadProperty, "name"> & { properties?: import("…/queries").ReadProperty[]; spread?: boolean; } & { line: number; column: number; } & { kind: GuardKind; })[]
+  .line: number
+  .column: number
 reachable RouteHandle@define-dialect type: { [Key in K]: HandleOf<M[Key]> & { readonly extension: Key; }; }[K]
   .path: string
   .read: () => Promise<string | undefined>

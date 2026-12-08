@@ -1,5 +1,5 @@
 import type { SourceFile } from "ts-morph";
-import { defineDialect, defineOpPack, withOps, type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { defineDialect, defineOpPack, query, withOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { parse, print, retire } from "../typescript/ast.ts";
 import { typescriptOps } from "../typescript/pack.ts";
 import type { ArrayElement } from "../typescript/array-element.ts";
@@ -28,6 +28,7 @@ import {
   type RouteSpec,
   type StateOptions,
 } from "./ops.ts";
+import { getMembers, getMetadata, getRootProviders, getRoutes } from "./queries.ts";
 
 export * as astLibrary from "ts-morph";
 export type { InjectionOptions, InputOptions, LazyRouteSpec, NamedImport, OutputOptions, RouteSpec, StateOptions };
@@ -51,6 +52,10 @@ type AngularOps = {
   addNgModuleProvider: InsertOp;
   addNgModuleExport: InsertOp;
   addBootstrap: InsertOp;
+  getMetadata: Query<SourceFile, [], ReturnType<typeof getMetadata>>;
+  getRootProviders: Query<SourceFile, [], ReturnType<typeof getRootProviders>>;
+  getRoutes: Query<SourceFile, [], ReturnType<typeof getRoutes>>;
+  getMembers: Query<SourceFile, [], ReturnType<typeof getMembers>>;
 };
 
 const angularOps = defineOpPack<SourceFile, AngularOps>({
@@ -70,6 +75,10 @@ const angularOps = defineOpPack<SourceFile, AngularOps>({
   addNgModuleProvider,
   addNgModuleExport,
   addBootstrap,
+  getMetadata: query(getMetadata),
+  getRootProviders: query(getRootProviders),
+  getRoutes: query(getRoutes),
+  getMembers: query(getMembers),
 });
 
 const baseDialect = defineDialect({
@@ -101,6 +110,11 @@ const angularDialect = withOps(baseDialect, typescriptOps, angularOps);
  *
  * They reject, leaving the file unchanged, when the target is missing, ambiguous, or not a
  * literal. Use `.modify(fn)` for those files.
+ *
+ * Four queries read the file and leave it as it is: `getMetadata()` the lists of every
+ * `@Component` and `@NgModule`, `getRootProviders()` the root providers, `getRoutes()` every route
+ * with its component or lazy import and its guards, and `getMembers()` the signal-based members and
+ * injections of decorated classes. Elements are read values with their `line` and `column`.
  *
  * @example
  * import * as angular from "@pbuilder/sdk/angular";
