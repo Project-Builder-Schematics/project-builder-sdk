@@ -6,7 +6,71 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## 0.28.2 (not yet released)
+## 0.29.0
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### Queries for the TypeScript and React dialects
+
+- **Added**: the TypeScript dialect reads how code is used. `calls(callee?)`, `assignments(property)`
+  and `getImports()` reach the Angular, NestJS and React dialects and JavaScript files. The React
+  dialect adds `jsxAttributes(name)`. Each query returns plain data placed by line and column, and
+  `[]` when nothing matches. A value comes back as a read value `{ text, constant }`, plus `value`
+  for a literal and `properties` and `spread` for an object literal (#334).
+- **Changed**: the TypeScript dialect opens `.js`, `.mjs` and `.cjs` files as well as `.ts`, `.mts`
+  and `.cts`. A JavaScript file is parsed as JavaScript, so type syntax is rejected. On a JavaScript
+  file `addTypeImport` is refused, and `addClassProperty` refuses `scope` and `readonly`, as on a
+  `.jsx` file. The dialect routes by extension as the React dialect does, so its handles now carry
+  `extension`.
+- The queries are described in the new guide `docs/guides/typescript-queries.md`. The `/typescript`
+  bundle budget rises from 32768 to 40960 bytes.
+
+### Queries for the NestJS and Angular dialects
+
+- **Added**: `getModules()` on the NestJS dialect returns the `providers`, `controllers`, `imports`
+  and `exports` of each top-level `@Module` class.
+- **Added**: the Angular dialect reads back what its ops write. `getMetadata()` returns the lists of
+  every `@Component` and `@NgModule` class. `getRootProviders()` returns the providers of an
+  `ApplicationConfig` variable or of an inline `bootstrapApplication` config. `getRoutes()` returns
+  every route with its `path`, its `component` or what it loads, and its `guards`. `getMembers()`
+  returns every `input`, `model`, `output`, `signal`, `computed` and `inject` member of the decorated
+  classes (#335).
+- The ops reject a file with several targets, but each query returns an entry for every target and
+  each entry names its class. List elements reuse the read values of the TypeScript queries, with
+  their `line` and `column`.
+
+### Queries for the C#, ASP.NET and MSBuild dialects
+
+- **Added**: the C# dialect reads values the way the TypeScript one does. A constant is a string or
+  numeric literal, a `const` local or field of the same file, or an interpolated string or `+`
+  expression built only from constants. `calls(callee?)` returns every invocation and every `new`
+  expression of a callee with its type arguments and arguments. `getUsings()` returns every using
+  directive with `global`, `static` and the alias. `getTypes()` returns every type the ops edit
+  with its attributes, bases, primary constructor parameters and members (#336).
+- **Added**: the ASP.NET dialect carries the C# queries, and `getServices()` returns every
+  `AddSingleton`, `AddScoped` and `AddTransient` registration of the file, whatever its receiver.
+- **Added**: the MSBuild dialect adds `getProjectReferences()`, `getPackageReferences()` with
+  versions, and `getProjects()` for `.slnx` solutions.
+- Limits, also in the guides: `getTypes` lists a nested type as a member of kind `type` and does not
+  list a top-level enum or delegate. `calls` does not return a target-typed `new()`. MSBuild skips a
+  reference with no `Include`, such as a central package management `Update` entry, and reads a
+  `Condition` only on the element and its `ItemGroup`.
+- The new guide is `docs/guides/csharp-queries.md`.
+
+### Queries for the JSON, YAML and CSS dialects
+
+- **Added**: JSON `getValue(path)` returns `{ value, line, column }` for the value at a path, or
+  `undefined` when the path holds no value. It validates the path with the helper the ops use, now
+  in `json/ast.ts` (#337).
+- **Added**: YAML `getValue(path, { document })` reads through aliases and merge keys, and adds
+  `comment`, `inlineComment`, `anchor` and `tag` when the node has them. A `document` index past the
+  last one returns `undefined`.
+- **Added**: CSS `getRules()` returns every rule at any depth, and every at-rule whose body holds
+  declarations, with its declarations. `getRules` and `getDeclaration` read declarations through one
+  shared helper, so `getRules` also ships in the CSS op pack.
+- Limits, also in the YAML guide: an inline comment on a block collection (`a: # note`) is not
+  returned as `inlineComment`, because the yaml library attaches it to the first inner key. A comment
+  between a tag or anchor and a block collection can leave the tag out of the position.
 
 ### An input is required unless it says `required: false`
 
