@@ -70,6 +70,37 @@ describe("getValue (A-159)", () => {
     expect(result?.comment).toBe("one\ntwo");
   });
 
+  it("sees an op that moves a node after an earlier read of the same file", async () => {
+    const results: (YamlNodeInfo | undefined)[] = [];
+    const outcome = await apply("a: 1\nb: 2\n", async (h) => {
+      results.push(await h.getValue(["b"]));
+      results.push(await h.removeKey(["a"]).getValue(["b"]));
+      results.push(await h.getValue(["a"]));
+    });
+    expect(results).toEqual([{ value: 2, line: 2, column: 4 }, { value: 2, line: 1, column: 4 }, undefined]);
+    expect(outcome.content).toBe("b: 2\n");
+  });
+
+  it("reads a mapping in time linear in its number of keys", async () => {
+    async function timeRead(keys: number): Promise<number> {
+      const source = Array.from({ length: keys }, (_, i) => `key${i}: value ${i}`).join("\n") + "\n";
+      let result: YamlNodeInfo | undefined;
+      const start = performance.now();
+      const outcome = await apply(source, async (h) => {
+        result = await h.getValue([`key${keys - 1}`]);
+      });
+      const elapsed = performance.now() - start;
+      expect(outcome.error).toBeUndefined();
+      expect(result).toEqual({ value: `value ${keys - 1}`, line: keys, column: String(keys - 1).length + 6 });
+      return elapsed;
+    }
+    await timeRead(1000);
+    const small = await timeRead(10000);
+    const large = await timeRead(40000);
+    // Four times the keys: about 4x the time when linear, about 16x when quadratic.
+    expect(large / small).toBeLessThan(9);
+  });
+
   it("sees the ops chained before it and commits them", async () => {
     let result: YamlNodeInfo | undefined;
     const outcome = await apply("a: 1\n", async (h) => {

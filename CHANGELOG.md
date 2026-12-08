@@ -6,6 +6,21 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.32.1
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### YAML parses and reads large files faster
+
+- **Fixed**: parsing a YAML file took time quadratic in the size of its largest mapping, because
+  the `yaml` library checks each key against every earlier key of the mapping. A mapping of
+  20000 keys took 1.4 s to parse. The dialect now parses without that check and finds a repeated
+  key with a linear scan; a file that repeats a key is parsed again with the check, so it still
+  fails as before. The same mapping now parses in 0.12 s.
+- **Fixed**: `getValue` parsed the whole file again on every call. It now reuses that parse while
+  the file prints the same, so reads with no op between them parse it once. On a 1 MB
+  `pnpm-lock.yaml`, five reads in a row drop from 400 ms to 130 ms each on average.
+
 ## 0.32.0
 
 No wire frame changes in this release. The runner takes a new mode, `--describe-dialect`, which a
