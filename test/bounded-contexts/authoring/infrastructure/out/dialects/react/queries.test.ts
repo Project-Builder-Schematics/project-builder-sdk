@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import * as react from "../../../../../../../src/dialects/react/index.ts";
-import { parse } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/react/ast.ts";
+import { parse, parseJsx } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/react/ast.ts";
 import { jsxAttributes } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/react/queries.ts";
 import { calls } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/queries.ts";
 import { defineFactory } from "../../../../../../../src/bounded-contexts/authoring/application/usecases/run-factory/context.ts";
@@ -58,5 +58,13 @@ describe("jsxAttributes (A-144)", () => {
     expect(found).toHaveLength(2);
     expect(collectModifies(emitted)).toHaveLength(0);
     expect(await client.read("a.tsx")).toBe(SOURCE);
+  });
+});
+
+describe("resolution in .jsx files (A-140)", () => {
+  it("reads the properties of an object passed through a const in a .jsx file", () => {
+    const source = 'const d = { __html: "<b>hi</b>" };\nexport const A = () => <div dangerouslySetInnerHTML={d} />;\n';
+    expect(jsxAttributes(parseJsx(source), "dangerouslySetInnerHTML")[0]!.value).toEqual(jsxAttributes(parse(source), "dangerouslySetInnerHTML")[0]!.value);
+    expect(calls(parseJsx('const alg = "md5";\ncrypto.createHash(alg);\n'), "crypto.createHash")[0]!.args[0]).toEqual({ text: "alg", constant: true, value: "md5" });
   });
 });

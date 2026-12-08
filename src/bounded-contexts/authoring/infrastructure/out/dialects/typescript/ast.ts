@@ -87,6 +87,9 @@ export function parse(source: string, extension: ".ts" | ".js" | ".tsx" | ".jsx"
   const body = startsWithBom ? source.slice(BOM.length) : source;
   const project = new Project({
     useInMemoryFileSystem: true,
+    // Without allowJs a JavaScript file stays out of the program, so its identifiers get no
+    // symbol and the queries cannot follow a const to its initializer.
+    compilerOptions: { allowJs: true },
     manipulationSettings: {
       indentationText: IndentationText.TwoSpaces,
       quoteKind: QuoteKind.Double,

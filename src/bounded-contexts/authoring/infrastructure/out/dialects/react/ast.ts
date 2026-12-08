@@ -82,6 +82,8 @@ function parseAs(source: string, virtualPath: string): SourceFile {
   const body = startsWithBom ? source.slice(BOM.length) : source;
   const project = new Project({
     useInMemoryFileSystem: true,
+    // Without allowJs a .jsx file stays out of the program and its identifiers get no symbol.
+    compilerOptions: { allowJs: true },
     manipulationSettings: {
       indentationText: IndentationText.TwoSpaces,
       quoteKind: QuoteKind.Double,
