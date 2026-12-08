@@ -3,12 +3,12 @@
 import { describe, expect, it } from "bun:test";
 import {
   assertDeclaration,
-  publishedSettings,
   resolveSettings,
   runSetsDialect,
   type DialectSettings,
   type RunDialectSettings,
 } from "../../../../../src/bounded-contexts/authoring/domain/services/dialect-settings.ts";
+import { publishedSettings } from "../../../../../src/bounded-contexts/authoring/domain/services/published-settings.ts";
 
 const noFiles = async (_path: string): Promise<string | undefined> => undefined;
 

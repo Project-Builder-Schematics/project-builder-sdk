@@ -74,7 +74,7 @@ export function isOversizeDeclaredLength(bodyLength: number): boolean {
 // silently send the whole second run's frames to stderr.
 let realFd1Write: ((chunk: string | Uint8Array) => boolean) | undefined;
 
-export function captureFd1FrameWriter(): (value: unknown) => void {
+function captureFd1(): (chunk: string | Uint8Array) => boolean {
   if (realFd1Write === undefined) {
     realFd1Write = process.stdout.write.bind(process.stdout);
     const stub = {
@@ -85,10 +85,19 @@ export function captureFd1FrameWriter(): (value: unknown) => void {
     } as unknown as typeof process.stdout;
     Object.defineProperty(process, "stdout", { value: stub, writable: true, configurable: true });
   }
-  const write = realFd1Write;
+  return realFd1Write;
+}
+
+export function captureFd1FrameWriter(): (value: unknown) => void {
+  const write = captureFd1();
   return (value) => {
     write(encodeFrame(value));
   };
+}
+
+/** The same capture for the one mode that prints a document instead of frames (CA-41). */
+export function captureFd1TextWriter(): (text: string) => void {
+  return captureFd1();
 }
 
 /**

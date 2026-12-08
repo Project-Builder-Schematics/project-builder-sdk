@@ -143,8 +143,8 @@ describe("FIT-42 S-000 — the build emits a runner manifest", () => {
     expect(manifest.algorithm).toBe("sha256");
   });
 
-  it("REQ-RME-01.1: the manifest carries 35 file records — the 33 closure files, the C# grammar and package.json", () => {
-    expect(manifest.files.length).toBe(35);
+  it("REQ-RME-01.1: the manifest carries 37 file records — the 35 closure files, the C# grammar and package.json", () => {
+    expect(manifest.files.length).toBe(37);
   });
 
   it("R-3/R-7: the C# grammar the csharp dialect loads at run time is listed with the digest of the vendored file", () => {
@@ -185,15 +185,15 @@ describe("FIT-42 S-000 — the build emits a runner manifest", () => {
     });
     expect(result.status).toBe(0);
     const [first, second, ...rest] = result.stdout.trimEnd().split("\n");
-    expect(first).toBe("runner-manifest: 35 files -> dist/runner-manifest.json");
+    expect(first).toBe("runner-manifest: 37 files -> dist/runner-manifest.json");
     expect(second).toMatch(/^runner-manifest-sha256: [\da-f]{64}$/);
     expect(rest).toEqual([]);
   }, 30_000);
 });
 
 describe("FIT-42 S-000 — the derivation is right about the real tree", () => {
-  it("REQ-RCD-02.2: the closure derived from the real dist/ is exactly 33 files", () => {
-    expect(derivedFromDistDir().nodes.length).toBe(33);
+  it("REQ-RCD-02.2: the closure derived from the real dist/ is exactly 35 files", () => {
+    expect(derivedFromDistDir().nodes.length).toBe(35);
   });
 
   // RP-12 — the inverse red-proof. `removeComments` is unset, so both files' JSDoc
@@ -219,7 +219,7 @@ describe("FIT-42 S-000 — the derivation is right about the real tree", () => {
   });
 
   // engine-client.ts is reachable only via `import type`, so tsc erases the edge: a SOURCE
-  // walk yields 34 nodes, the emitted walk 33. This is the 33-vs-34 proof, by name.
+  // walk yields 36 nodes, the emitted walk 35. This is the 35-vs-36 proof, by name.
   it("REQ-RCD-02.1: dist/bounded-contexts/authoring/domain/ports/engine-client.js exists on disk but is absent from the closure", () => {
     expect(existsSync(join(distDir, "bounded-contexts/authoring/domain/ports/engine-client.js"))).toBe(true);
     expect(derivedFromDistDir().nodes).not.toContain(
@@ -323,10 +323,10 @@ describe("FIT-42 S-002 — the manifest's shape, exclusions, hygiene and orderin
     expect(offenders).toEqual([]);
   });
 
-  it("REQ-RME-01.2: exactly one record is package.json and the other 34 start with dist/", () => {
+  it("REQ-RME-01.2: exactly one record is package.json and the other 36 start with dist/", () => {
     const paths = manifest.files.map((record) => record.path);
     expect(paths.filter((path) => path === "package.json").length).toBe(1);
-    expect(paths.filter((path) => path.startsWith("dist/")).length).toBe(34);
+    expect(paths.filter((path) => path.startsWith("dist/")).length).toBe(36);
   });
 
   it("REQ-RME-03.1: no record matches an excluded tree, a .d.ts, or the manifest itself", () => {
@@ -380,7 +380,7 @@ describe("FIT-42 S-002 — the closure's own bytes are line-ending and BOM clean
 
   it("REQ-RMD-03.2: no emitted closure file contains a CRLF pair", () => {
     const emitted = closureFileBytes().filter(({ path }) => path.startsWith("dist/"));
-    expect(emitted.length).toBe(33);
+    expect(emitted.length).toBe(35);
     expect(findCrlfOffenders(emitted)).toEqual([]);
   });
 
@@ -647,7 +647,7 @@ describe("FIT-42 S-003 — the closure graph is the one the sources describe", (
 
   it("REQ-BDI-02.1: every closure file's specifier multiset survives emission unchanged", () => {
     const entries = emitComparison();
-    expect(entries.length).toBe(33);
+    expect(entries.length).toBe(35);
     expect(findGraphEmitMismatches(entries)).toEqual([]);
   });
 
@@ -1314,6 +1314,7 @@ describe("FIT-42 S-004 — REQ-RMD-01.2: no locale-sensitive API in the generato
         "scripts/capability-admission.ts",
         "src/bounded-contexts/authoring/domain/services/dialect-settings.ts",
         "src/bounded-contexts/authoring/domain/services/glob-match.ts",
+        "src/bounded-contexts/authoring/domain/services/published-settings.ts",
         "src/bounded-contexts/authoring/domain/valueobjects/dialect-error.ts",
         "src/bounded-contexts/authoring/domain/valueobjects/parse-error.ts",
         "src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/settings.ts",

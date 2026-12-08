@@ -14,19 +14,21 @@
 // src/ -> bin/ imports, so the shared root cannot live here).
 
 import { runRunner } from "../bounded-contexts/runner-hosting/infrastructure/in/runner.ts";
-import { captureFd1FrameWriter, redirectConsoleToStderr } from "../shared-kernel/framing.ts";
+import { captureFd1FrameWriter, captureFd1TextWriter, redirectConsoleToStderr } from "../shared-kernel/framing.ts";
 import { classifyExitCode } from "../bounded-contexts/runner-hosting/infrastructure/in/exit-codes.ts";
 import { TransportFault } from "../acl/irwire/stdio-engine-client.ts";
 import { boundMessage } from "../platform/error-text.ts";
 
 if (import.meta.main) {
   const writeFrame = captureFd1FrameWriter();
+  const writeText = captureFd1TextWriter();
   redirectConsoleToStderr();
   let exitCode: number;
   try {
     exitCode = await runRunner(process.argv.slice(2), {
       input: process.stdin,
       writeFrame,
+      writeText,
       writeStderr: (text) => {
         process.stderr.write(text);
       },

@@ -131,25 +131,3 @@ export async function resolveSettings(
   }
   return { ...resolved, ...explicit };
 }
-
-/** One declared setting as the runner manifest publishes it, for the CLI to check the Manifest before a Run (CA-34). */
-export interface PublishedSetting {
-  readonly values?: readonly string[];
-  readonly type?: "string" | "number" | "boolean";
-  readonly default?: SettingValue;
-  readonly workspaceFile: boolean;
-}
-
-/** The manifest entry of a dialect's settings, by setting name. */
-export function publishedSettings(declaration: DialectSettings): Readonly<Record<string, PublishedSetting>> {
-  return Object.fromEntries(
-    Object.entries(declaration.schema).map(([setting, schema]) => [
-      setting,
-      {
-        ...(schema.values !== undefined ? { values: schema.values } : { type: schema.type ?? "string" }),
-        ...(schema.default !== undefined ? { default: schema.default } : {}),
-        workspaceFile: schema.workspaceFile === true,
-      },
-    ])
-  );
-}

@@ -15,7 +15,7 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { publishedSettings } from "../src/bounded-contexts/authoring/domain/services/dialect-settings.ts";
+import { publishedSettings } from "../src/bounded-contexts/authoring/domain/services/published-settings.ts";
 import { TYPESCRIPT_SETTINGS } from "../src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/settings.ts";
 import { YAML_SETTINGS } from "../src/bounded-contexts/authoring/infrastructure/out/dialects/yaml/settings.ts";
 import {

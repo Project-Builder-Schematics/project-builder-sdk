@@ -618,6 +618,36 @@ The conformance kit probes a declared setting: give the fixture `settingEffects`
 setting with a sample file, two allowed values and a `read` function, and `testDialect` checks that
 the file round-trips under every value and that each value changes what `read` returns.
 
+### How `builder sync` learns your settings
+
+The schema you pass to `defineDialect` is the whole list of settings a workspace can set under your
+dialect. A setting you do not declare is refused, and so is a value outside the allowed values.
+
+The CLI cannot run the TypeScript that declares the schema. When `builder sync` records your dialect
+in the Lock, it asks the SDK runner of the workspace to load the dialect and report the schema,
+and the Lock keeps it next to the dialect's version or folder hash. The checks before a run read
+the Lock and start no runner. Because the runner reads the schema from the dialect module, a
+change to `settings` reaches workspaces only through a new version of the dialect, or for a local
+dialect a new sync.
+
+The runner does this with `--describe-dialect`, available from SDK 0.32.0, and runs no factory.
+You can run it yourself to see what the CLI will record:
+
+```sh
+bun node_modules/@pbuilder/sdk/dist/bin/pbuilder-runner.js \
+  --describe-dialect '{"kind":"local","name":"@acme/ini","root":"/work/dialects/ini","path":"/work/dialects/ini/index.ts"}'
+```
+
+```json
+{"dialect":"@acme/ini","settings":{"comments":{"values":["semicolon","hash"],"default":"semicolon","workspaceFile":false}}}
+```
+
+A dialect that declares no `settings` prints `"settings":{}`, and workspaces cannot set anything
+under it. If the module cannot be loaded, exports no dialect with that `name`, or `defineDialect`
+refuses the declaration, the command exits non-zero and prints one line naming the dialect, which
+`builder sync` shows as the reason the sync failed. The line format is in the
+[wire spec](../contracts/engine-sdk-wire-spec.md#describing-a-dialect---describe-dialect-a-165--ca-41).
+
 ## The `.modify()` escape hatch
 
 Every dialect handle carries one universal op alongside its named ops: `.modify(ast => { ... })`.

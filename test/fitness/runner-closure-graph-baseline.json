@@ -3,6 +3,7 @@
     "acl/irwire/frame-reader.js",
     "acl/irwire/stdio-engine-client.js",
     "bin/pbuilder-runner.js",
+    "bounded-contexts/authoring/application/usecases/describe-dialect/describe-settings.js",
     "bounded-contexts/authoring/application/usecases/run-factory/context.js",
     "bounded-contexts/authoring/application/usecases/run-factory/driving.js",
     "bounded-contexts/authoring/domain/aggregates/session/session.js",
@@ -11,6 +12,7 @@
     "bounded-contexts/authoring/domain/services/directive-factory.js",
     "bounded-contexts/authoring/domain/services/evaluation.js",
     "bounded-contexts/authoring/domain/services/glob-match.js",
+    "bounded-contexts/authoring/domain/services/published-settings.js",
     "bounded-contexts/authoring/domain/services/run-context.js",
     "bounded-contexts/authoring/domain/services/schema/input-rejection.js",
     "bounded-contexts/authoring/domain/services/schema/schema-files.js",
@@ -99,6 +101,11 @@
       "from": "bin/pbuilder-runner.js",
       "to": "shared-kernel/framing.js",
       "specifier": "../shared-kernel/framing.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/application/usecases/describe-dialect/describe-settings.js",
+      "to": "bounded-contexts/authoring/domain/services/published-settings.js",
+      "specifier": "../../../domain/services/published-settings.js"
     },
     {
       "from": "bounded-contexts/authoring/application/usecases/run-factory/context.js",
@@ -264,6 +271,11 @@
       "from": "bounded-contexts/runner-hosting/infrastructure/in/runner.js",
       "to": "acl/irwire/stdio-engine-client.js",
       "specifier": "../../../../acl/irwire/stdio-engine-client.js"
+    },
+    {
+      "from": "bounded-contexts/runner-hosting/infrastructure/in/runner.js",
+      "to": "bounded-contexts/authoring/application/usecases/describe-dialect/describe-settings.js",
+      "specifier": "../../../authoring/application/usecases/describe-dialect/describe-settings.js"
     },
     {
       "from": "bounded-contexts/runner-hosting/infrastructure/in/runner.js",

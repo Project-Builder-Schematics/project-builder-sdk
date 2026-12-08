@@ -6,6 +6,26 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.32.0
+
+No wire frame changes in this release. The runner takes a new mode, `--describe-dialect`, which a
+CLI that does not send it never starts.
+
+### The runner reports the settings schema of a dialect
+
+- **Added**: `--describe-dialect <json>` loads one author-defined dialect, given as an entry in the
+  shape of an item of `--dialects`, and prints the settings schema it declares as one JSON
+  document: `{"dialect":"<name>","settings":{"<setting>":{"values":[...],"default":...,"workspaceFile":false}}}`.
+  Each setting has the shape of `dialectSettings` in `dist/runner-manifest.json`, with `type` in
+  place of `values` for a setting without allowed values. A dialect that declares none prints
+  `"settings":{}`. The mode runs no factory and sends no frame (CA-41).
+- **Added**: a dialect that cannot be loaded, or whose entry exports no dialect with its name, exits
+  1, or 4 when its code throws, with one line on stderr that names the dialect. Nothing is printed
+  on stdout. The line formats are in the wire spec.
+- **Changed**: `dist/runner-manifest.json` lists 37 files, two more than in 0.31.0, because the
+  closure gains the code that reads a dialect's schema. The runner's other flags and the wire are
+  unchanged.
+
 ## 0.31.1
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.
