@@ -6,6 +6,22 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.32.4
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### Queries print a file once while nothing changes it
+
+- **Fixed**: every query of every dialect printed the file before and after it ran, to reject a
+  query that changes the file. The handle now starts a query from the print the last query ended
+  with, as long as no op or `.modify()` ran since. Five queries in a row print the file six times
+  instead of ten. YAML `getValue` also reads that print instead of printing the file a third
+  time. On a 1 MB `pnpm-lock.yaml`, each read after the first drops from about 400 ms to about
+  130 ms.
+- **Fixed**: the YAML dialect walked each parsed document with the `yaml` library's `visit()`,
+  which copies the path to every node, four times per parse and once per print. A plain walk
+  takes its place, so the same file parses in about 40% less time and prints in about 30% less.
+
 ## 0.32.3
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.
