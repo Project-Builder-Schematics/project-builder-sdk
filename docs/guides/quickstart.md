@@ -112,6 +112,10 @@ Every factory reads its typed inputs from an adjacent `schema.json`:
 }
 ```
 
+An input is required unless it says `"required": false`. A `default` gives the factory a value
+when none is given, whatever `required` says. A required input with no value and no default
+fails the run before the factory starts, with `invalid input: <name> is missing`.
+
 ## 4. Generate types
 
 Run the codegen bin against your package directory (the one positional argument it takes —

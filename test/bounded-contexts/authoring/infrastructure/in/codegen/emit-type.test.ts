@@ -34,6 +34,20 @@ describe("emitInputType", () => {
     expect(output).toContain("label?: string;");
   });
 
+  it("A-150: emits an input with no `required` as a non-optional member", () => {
+    const schema: Schema = { properties: [{ key: "title", type: "string" }] };
+
+    expect(emitInputType(schema, "digest")).toContain("  title: string;");
+  });
+
+  it("A-150: emits an input with a default as a non-optional member, even with required:false", () => {
+    for (const required of [undefined, true, false]) {
+      const schema: Schema = { properties: [{ key: "title", type: "string", default: "Home", required }] };
+
+      expect(emitInputType(schema, "digest")).toContain("  title: string;");
+    }
+  });
+
   it("emits an enum property as a union of its choices, each via JSON.stringify (SEC-1)", () => {
     const schema: Schema = {
       properties: [{ key: "mode", type: "enum", choices: ["dev", "prod"], required: true }],

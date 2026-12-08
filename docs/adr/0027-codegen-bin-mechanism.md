@@ -104,7 +104,7 @@ shipped-artifact contract for end-user installs, independent of how the SDK's ow
 | `type: "number"` | `number` | — |
 | `type: "boolean"` | `boolean` | — |
 | `type: "enum"` (with `choices: string[]`) | union of its `choices` string literals, e.g. `"a" \| "b"` | each choice emitted via `JSON.stringify` (escaping emitter, SEC-1); order follows `choices` |
-| `required: false` | optional member marker `key?: T` | ALL other members are required (`key: T`) — absence of `required` means required |
+| `required: false` with no `default` | optional member marker `key?: T` | ALL other members are required (`key: T`) — absence of `required` means required, and an input with a `default` is required because the factory always receives a value for it (A-150) |
 | `label` present | a leading JSDoc doc-comment on that member (`/** <label> */`), with the `*/`-breakout sequence escaped or the label dropped | label is documentation only; never affects the member type |
 
 Property KEYS follow the identifier rule above (bare if `/^[A-Za-z_$][\w$]*$/`, else `JSON.stringify`'d

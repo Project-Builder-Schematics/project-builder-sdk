@@ -62,7 +62,9 @@ function sanitizeLabelForComment(label: string): string {
 
 function emitProperty(property: SchemaProperty): string {
   const key = emitPropertyKey(property.key);
-  const optional = property.required === false ? "?" : "";
+  // A-150: the factory always receives an input with a default, so only an input that says
+  // `required: false` and has no default is optional.
+  const optional = property.required === false && property.default === undefined ? "?" : "";
   const type = emitPropertyType(property);
   const doc = property.label !== undefined
     ? `  /** ${sanitizeLabelForComment(property.label)} */\n`

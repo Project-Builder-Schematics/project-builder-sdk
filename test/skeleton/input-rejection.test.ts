@@ -12,16 +12,16 @@ import { rejectionFor, rejectionForReservedName } from "../../src/bounded-contex
 import type { ValidationFinding } from "../../src/bounded-contexts/authoring/domain/services/schema/schema-validate.ts";
 
 describe("rejectionFor", () => {
-  it("renders a 'missing' finding as the pinned REQ-AEC-09 input-level template literal", () => {
-    const finding: ValidationFinding = { kind: "missing", field: "port", expectedType: "number" };
+  it("renders a 'missing' finding as saying the input is missing, with no type error (A-150)", () => {
+    const finding: ValidationFinding = { kind: "missing", field: "port" };
 
     const rejection = rejectionFor(finding);
 
-    expect(rejection.message).toEqual("invalid input: port must be number");
+    expect(rejection.message).toEqual("invalid input: port is missing");
   });
 
   it("throws an AuthoringError{origin:authoring-rejected, reason:invalid-input} (S-006)", () => {
-    const finding: ValidationFinding = { kind: "missing", field: "port", expectedType: "number" };
+    const finding: ValidationFinding = { kind: "missing", field: "port" };
 
     const rejection = rejectionFor(finding);
 
@@ -30,7 +30,7 @@ describe("rejectionFor", () => {
     expect(rejection.reason).toEqual("invalid-input");
   });
 
-  it("renders a 'wrong-type' finding with the SAME template as 'missing' (S-003)", () => {
+  it("renders a 'wrong-type' finding as the pinned REQ-AEC-09 input-level template literal", () => {
     const finding: ValidationFinding = { kind: "wrong-type", field: "port", expectedType: "number" };
 
     expect(rejectionFor(finding).message).toEqual("invalid input: port must be number");

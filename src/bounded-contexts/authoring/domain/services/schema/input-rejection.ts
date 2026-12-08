@@ -9,7 +9,8 @@
 //
 // Message literals are REQ-AEC-09's single source of truth (slices Load-bearing literals),
 // UNCHANGED by this upgrade — only the thrown value's shape changed, not its text:
-// `invalid input: {field} must be {expectedType}` (missing/wrong-type);
+// `invalid input: {field} is missing` (missing, A-150);
+// `invalid input: {field} must be {expectedType}` (wrong-type);
 // `invalid input: {field} is a reserved or disallowed key` (excess/reserved-input-key/
 // proto-key — branch→template mapping, all three collapse to one template);
 // `reserved lifecycle name: {name} is reserved and cannot be declared by a factory module`
@@ -25,6 +26,7 @@ function rejection(reason: AuthoringReason, message: string): AuthoringError {
 export function rejectionFor(finding: ValidationFinding): AuthoringError {
   switch (finding.kind) {
     case "missing":
+      return rejection("invalid-input", `invalid input: ${finding.field} is missing`);
     case "wrong-type":
       return rejection("invalid-input", `invalid input: ${finding.field} must be ${finding.expectedType}`);
     case "disallowed-key":

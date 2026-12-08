@@ -128,7 +128,7 @@ describe("REQ-ATH-17 — packageDir-opted-in factory support through the harness
     const err = result.error as AuthoringError;
     expect(err.reason).toEqual("invalid-input");
     expect(err.origin).toEqual("authoring-rejected");
-    expect(err.message).toEqual("invalid input: port must be number");
+    expect(err.message).toEqual("invalid input: port is missing");
   });
 
   it("schema-valid input runs the opted-in factory normally", async () => {

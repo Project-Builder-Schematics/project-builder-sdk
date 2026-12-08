@@ -40,7 +40,7 @@ describe("e2e — typed factory (schema-derived Input, run-boundary rejection)",
     }
 
     expect(caught).toBeInstanceOf(AuthoringError);
-    expect((caught as Error).message).toEqual("invalid input: port must be number");
+    expect((caught as Error).message).toEqual("invalid input: port is missing");
     expect((caught as AuthoringError).origin).toEqual("authoring-rejected");
     expect((caught as AuthoringError).reason).toEqual("invalid-input");
     // Site proof: nothing staged, nothing committed — the rejection happened before `fn`.

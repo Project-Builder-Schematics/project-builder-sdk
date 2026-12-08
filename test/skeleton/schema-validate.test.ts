@@ -18,10 +18,10 @@ const MODE_SCHEMA: Schema = {
 };
 
 describe("validateInput", () => {
-  it("returns a 'missing' finding naming the field and its declared type when a required key is absent", () => {
+  it("returns a 'missing' finding naming the field when a required key is absent", () => {
     const findings = validateInput(PORT_SCHEMA, {});
 
-    expect(findings).toEqual([{ kind: "missing", field: "port", expectedType: "number" }]);
+    expect(findings).toEqual([{ kind: "missing", field: "port" }]);
   });
 
   it("returns no findings when every required key is present", () => {
@@ -45,7 +45,7 @@ describe("validateInput", () => {
     };
 
     expect(validateInput(schema, {})).toEqual([
-      { kind: "missing", field: "port", expectedType: "number" },
+      { kind: "missing", field: "port" },
     ]);
   });
 
@@ -137,7 +137,7 @@ describe("validateInput", () => {
   describe("REQ-RBV-01.7 — null / undefined / empty-string trichotomy for a required key", () => {
     it("(i) absent key is 'missing'", () => {
       expect(validateInput(PORT_SCHEMA, {})).toEqual([
-        { kind: "missing", field: "port", expectedType: "number" },
+        { kind: "missing", field: "port" },
       ]);
     });
 
@@ -173,10 +173,8 @@ describe("validateInput", () => {
       ]);
     });
 
-    it("a missing enum key renders the same 'one of: <choices>' expectedType", () => {
-      expect(validateInput(MODE_SCHEMA, {})).toEqual([
-        { kind: "missing", field: "mode", expectedType: "one of: dev, prod" },
-      ]);
+    it("a missing enum key is 'missing', with no expected type (A-150)", () => {
+      expect(validateInput(MODE_SCHEMA, {})).toEqual([{ kind: "missing", field: "mode" }]);
     });
   });
 });

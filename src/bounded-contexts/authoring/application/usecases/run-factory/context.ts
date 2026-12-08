@@ -11,7 +11,7 @@ import { invalidInput } from "../../../domain/valueobjects/authoring-error.ts";
 import { currentRun, getSessionAls } from "../../../domain/services/run-context.ts";
 import { schemaPathFor } from "../../../domain/services/schema/schema-files.ts";
 import { parseSchema, SchemaParseFailure, formatLocator } from "../../../domain/services/schema/schema-parse.ts";
-import { checkResult, validateInput } from "../../../domain/services/schema/schema-validate.ts";
+import { checkResult, validateInput, withDefaults } from "../../../domain/services/schema/schema-validate.ts";
 import {
   rejectionFor,
   rejectionForReservedName,
@@ -187,7 +187,8 @@ function emptySchemaWarning(pkg: PackageRun): string {
 // a corrupt/unreadable schema file, only for author-input rejections (invalid-input /
 // reserved-name). A parsed-but-empty schema (zero declared properties) is distinct from no
 // schema at all (REQ-RBV-05.2) — it warns and skips validation, it does not opt out.
-function validateAtRunBoundary(pkg: PackageRun, input: unknown, imposed: readonly string[]): Schema | undefined {
+// Returns the input the factory receives: with the schema's defaults applied (A-150).
+function validateAtRunBoundary(pkg: PackageRun, input: unknown, imposed: readonly string[]): { schema?: Schema; input: unknown } {
   let raw: string | undefined;
   try {
     raw = pkg.files.readText(schemaPathFor(pkg.dir));
@@ -199,7 +200,7 @@ function validateAtRunBoundary(pkg: PackageRun, input: unknown, imposed: readonl
   }
   if (raw === undefined) {
     console.warn(noSchemaWarning(pkg));
-    return undefined;
+    return { input };
   }
 
   let schema: Schema;
@@ -214,15 +215,16 @@ function validateAtRunBoundary(pkg: PackageRun, input: unknown, imposed: readonl
 
   if (schema.properties.length === 0) {
     console.warn(emptySchemaWarning(pkg));
-    return schema;
+    return { schema, input };
   }
 
-  const findings = validateInput(schema, input, imposed);
+  const resolved = withDefaults(schema, input);
+  const findings = validateInput(schema, resolved, imposed);
   const [firstFinding] = findings;
   if (firstFinding !== undefined) {
     throw rejectionFor(firstFinding);
   }
-  return schema;
+  return { schema, input: resolved };
 }
 
 // Reserved-lifecycle-name enforcement (S-004, ADR-0028, REQ-RLN-01/02): resolves
@@ -350,6 +352,7 @@ export function defineFactory<O, R = void>(
     let packageFiles: SessionContext["packageFiles"];
     let schema: Schema | undefined;
     let inScope: InScope | undefined;
+    let input: unknown = o;
     if (source !== undefined) {
       const scope = scopeOf(o);
       if ("problem" in scope) throw rejectionForScopeInput(scope.problem);
@@ -360,7 +363,7 @@ export function defineFactory<O, R = void>(
       // REQ-RBV-06: exactly TWO reads, in this order — reserved-name check, then schema
       // validation. No third (containment-ceiling) read exists (ADR-0077 §C).
       checkReservedNames(pkg);
-      schema = validateAtRunBoundary(pkg, o, source === undefined ? [] : SCOPE_INPUTS);
+      ({ schema, input } = validateAtRunBoundary(pkg, o, source === undefined ? [] : SCOPE_INPUTS));
       packageAnchors = { packageDir: pkg.dir };
       packageFiles = pkg.files;
     }
@@ -386,7 +389,7 @@ export function defineFactory<O, R = void>(
     // one takes the discard path below and nothing is written. A bare factory, or one with no `result` in its schema,
     // declares none and must return nothing; the commit then carries no Result.
     try {
-      const returned = await getSessionAls<SessionContext>().run(ctx, () => fn(o));
+      const returned = await getSessionAls<SessionContext>().run(ctx, () => fn(input as O));
       await ctx.dialects.drain();
       const result = handOn(source === undefined ? schema?.result : SOURCED_FINDINGS, returned, source, inScope, ctx.receivedFindings);
       await ctx.session.flush();

@@ -63,7 +63,7 @@
           "description": "The value used when the input is not given."
         },
         "required": {
-          "description": "true when the input must be given."
+          "description": "An input is required unless this is false. A default satisfies a required input that is not given."
         }
       },
       "if": {

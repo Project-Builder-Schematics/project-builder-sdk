@@ -15,7 +15,7 @@ import { FORBIDDEN_KEYS, RESERVED_LIFECYCLE_NAMES } from "../../valueobjects/sch
 const RESERVED_INPUT_KEYS = new Set<string>(RESERVED_LIFECYCLE_NAMES);
 
 export type ValidationFinding =
-  | { kind: "missing"; field: string; expectedType: string }
+  | { kind: "missing"; field: string }
   | { kind: "wrong-type"; field: string; expectedType: string }
   | { kind: "disallowed-key"; field: string };
 
@@ -42,22 +42,44 @@ function matchesType(property: SchemaProperty, value: unknown): boolean {
   }
 }
 
+// A present-but-undefined value is treated as absent: there is no JSON representation of an
+// explicit `undefined`.
+function isGiven(record: { [key: string]: unknown }, key: string): boolean {
+  return Object.hasOwn(record, key) && record[key] !== undefined;
+}
+
+/**
+ * A-150: the input the factory receives. A declared input with no value takes its `default`,
+ * whatever `required` says; one with neither has no key. Keys are defined, never assigned, so a
+ * hostile `__proto__` key cannot reach a prototype.
+ */
+export function withDefaults(schema: Schema, input: unknown): { [key: string]: unknown } {
+  const record = (input !== null && typeof input === "object" ? input : {}) as { [key: string]: unknown };
+  const resolved: { [key: string]: unknown } = {};
+  for (const key of Object.keys(record)) {
+    Object.defineProperty(resolved, key, { value: record[key], enumerable: true, writable: true, configurable: true });
+  }
+  for (const property of schema.properties) {
+    if (isGiven(record, property.key)) continue;
+    if (property.default === undefined) {
+      delete resolved[property.key];
+    } else {
+      Object.defineProperty(resolved, property.key, { value: property.default, enumerable: true, writable: true, configurable: true });
+    }
+  }
+  return resolved;
+}
+
 /** `imposed` names the inputs a role adds, which `schema.json` never declares (A-122). */
 export function validateInput(schema: Schema, input: unknown, imposed: readonly string[] = []): ValidationFinding[] {
   const findings: ValidationFinding[] = [];
   const record = (input !== null && typeof input === "object" ? input : {}) as { [key: string]: unknown };
 
   for (const property of schema.properties) {
-    const isRequired = property.required !== false;
-    // A present-but-undefined value is treated as absent (REQ-RBV-01.7's "undefined" leg
-    // of the trichotomy is equivalent to "no key at all" — there is no JSON representation
-    // of an explicit `undefined`).
-    const present = Object.hasOwn(record, property.key) && record[property.key] !== undefined;
-
-    if (!present) {
-      if (isRequired) {
-        findings.push({ kind: "missing", field: property.key, expectedType: expectedTypeFor(property) });
-      }
+    if (!isGiven(record, property.key)) {
+      // A-150: an input without `required` is required; a default, applied by `withDefaults`
+      // before this check, has already satisfied it.
+      if (property.required !== false) findings.push({ kind: "missing", field: property.key });
       continue;
     }
 

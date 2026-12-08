@@ -6,6 +6,7 @@ import type { StepDefinition, World } from "../runner/steps.ts";
 import { PROJECT_ROOT } from "../shared/runner-process.ts";
 import { scratchDirectory } from "../shared/scratch.ts";
 import { declaredRoles } from "./evaluation-steps.ts";
+import { factoryRun } from "../shared/factory-run.ts";
 
 /** A-15: the codegen bin, run on a schematic package, as an author runs `pbuilder-codegen <dir>`. */
 const CODEGEN = join(PROJECT_ROOT, "bin/pbuilder-codegen.ts");
@@ -20,11 +21,33 @@ const validateInputs = new Ajv2020({ allErrors: true }).compile(
   JSON.parse(readFileSync(join(PROJECT_ROOT, "schemas/schematic-input.schema.json"), "utf-8")) as object
 );
 
-function declare(world: World, name: string, input: string, type: string, result: string | undefined, labelled = true): void {
+function declare(
+  world: World,
+  name: string,
+  input: string,
+  type: string,
+  result: string | undefined,
+  labelled = true,
+  extra: Record<string, unknown> = {}
+): string {
   const dir = scratchDirectory("codegen-");
-  const schema = { properties: { [input]: { type, ...(labelled ? { label: input } : {}) } }, ...(result === undefined ? {} : { result: { type: result } }) };
+  const schema = { properties: { [input]: { type, ...(labelled ? { label: input } : {}), ...extra } }, ...(result === undefined ? {} : { result: { type: result } }) };
   writeFileSync(join(dir, "schema.json"), JSON.stringify(schema));
   packages(world).set(name, dir);
+  return dir;
+}
+
+/** A-150: `unset` leaves the `required` key out. */
+const REQUIRED: Record<string, Record<string, unknown>> = { unset: {}, true: { required: true }, false: { required: false } };
+
+/**
+ * A-150: a schematic whose `schema.json` declares one input, for codegen and for a factory run;
+ * the run validates its input against that `schema.json`, as the factory's own package does.
+ */
+function declareRequired(world: World, name: string, input: string, type: string, required: string, extra: Record<string, unknown> = {}): void {
+  const presence = REQUIRED[required];
+  if (presence === undefined) throw new Error(`no required value "${required}"`);
+  factoryRun(world).packageDir = declare(world, name, input, type, undefined, true, { ...presence, ...extra });
 }
 
 type Codegen = { readonly exitCode: number; readonly stderr: string; readonly generated?: string };
@@ -78,6 +101,15 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
     run: (world, [name, input, type]) => declare(world, name as string, input as string, type as string, undefined, false),
   },
   {
+    phrase: 'a schematic "{name}" declaring the input "{input}" of type "{type}" whose required is "{required}"',
+    run: (world, [name, input, type, required]) => declareRequired(world, name as string, input as string, type as string, required as string),
+  },
+  {
+    phrase: 'a schematic "{name}" declaring the input "{input}" of type "{type}" with the default "{default}" whose required is "{required}"',
+    run: (world, [name, input, type, value, required]) =>
+      declareRequired(world, name as string, input as string, type as string, required as string, { default: value }),
+  },
+  {
     phrase: 'the codegen runs for the schematic "{name}"',
     run: (world, [name]) => {
       const dir = packages(world).get(name as string);
@@ -92,6 +124,14 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
       if (emitted === undefined) throw new Error(`no emitted form for the type "${type as string}"`);
       const lines = generated(world).split("\n");
       expect(lines.some((line) => line === `  ${input as string}: ${emitted};` || line === `  ${input as string}?: ${emitted};`)).toBe(true);
+    },
+  },
+  {
+    phrase: 'the generated Input type has the property "{input}" as "{presence}"',
+    run: (world, [input, presence]) => {
+      const marker = { required: "", optional: "?" }[presence as string];
+      if (marker === undefined) throw new Error(`no presence "${presence as string}"`);
+      expect(generated(world).split("\n")).toContain(`  ${input as string}${marker}: string;`);
     },
   },
   {

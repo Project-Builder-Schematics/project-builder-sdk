@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { pendingDirectives } from "../../commons/index.ts";
+import { AuthoringError, pendingDirectives } from "../../commons/index.ts";
 import { runFactoryForTest, type ChildSchematic, type RunResult } from "../../testing/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -43,6 +43,8 @@ export interface FactoryRun {
   findings: Array<Record<string, unknown>>;
   /** The child schematics the factory may invoke (A-9), by qualified name. */
   children?: Record<string, ChildSchematic>;
+  /** The input the factory body received in the last replay, absent when the body never ran. */
+  received?: Record<string, unknown>;
 }
 
 /** The world key of the author-defined dialects a scenario built, by name. */
@@ -101,7 +103,9 @@ async function runInRunner(
 async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number }> {
   let ran = 0;
   const evaluation = (run.runner?.role ?? run.role) === "evaluation";
-  const body = async () => {
+  run.received = undefined;
+  const body = async (input: Record<string, unknown>) => {
+    run.received = input;
     run.handles.clear();
     run.pending = undefined;
     run.findings = [];
@@ -194,6 +198,37 @@ export const FACTORY_RUN_STEPS: readonly StepDefinition[] = [
   {
     phrase: "the factory ends",
     run: async (world) => void (await ranRun(world)),
+  },
+  {
+    phrase: 'the factory fails because the input "{input}" is missing',
+    run: (world, [input]) => {
+      const run = factoryRun(world);
+      run.failureExpected = true;
+      const error = endedRun(world).error;
+      expect(error).toBeInstanceOf(AuthoringError);
+      expect((error as AuthoringError).reason).toBe("invalid-input");
+      expect((error as Error).message).toBe(`invalid input: ${input as string} is missing`);
+      expect(run.received).toBeUndefined();
+    },
+  },
+  {
+    phrase: 'the factory ran without the input "{input}"',
+    run: (world, [input]) => {
+      expectSuccess(world);
+      const received = factoryRun(world).received;
+      expect(received).toBeDefined();
+      expect(Object.hasOwn(received!, input as string)).toBe(false);
+    },
+  },
+  {
+    // Bound for the root factory only: an invoked child's received value is not recorded here.
+    phrase: 'the schematic "{name}" received the value "{value}" for the input "{input}"',
+    run: (world, [name, value, input]) => {
+      const run = factoryRun(world);
+      if (run.schematic !== name) throw new Error(`the schematic "${name as string}" is not the factory under test`);
+      expectSuccess(world);
+      expect(run.received?.[input as string]).toBe(value);
+    },
   },
   {
     phrase: "the same factory runs again on the workspace as it was at the start",
