@@ -102,6 +102,22 @@ describe("constant (A-140)", () => {
     expect(calls(parse('let a = "x";\na += "y";\nf(a);'), "f")[0]!.args[0]!.constant).toBe(false);
   });
 
+  it("sees a reassignment an edit added after an earlier query", () => {
+    const ast = parse('let a = "x";\nf(a);\n');
+    expect(calls(ast, "f")[0]!.args[0]!.constant).toBe(true);
+    ast.addStatements("a = read();");
+    expect(calls(ast, "f")[0]!.args[0]!.constant).toBe(false);
+  });
+
+  // Each variable used to rescan every assignment of the file: 2000 took seconds.
+  it("reads a file with thousands of variables in linear time", () => {
+    const source = Array.from({ length: 2000 }, (_, i) => `var v${i} = "s"; f(v${i}); w${i} = 1;`).join("\n");
+    const start = performance.now();
+    const found = calls(parse(source), "f");
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(found[1999]!.args[0]).toEqual({ text: "v1999", constant: true, value: "s" });
+  });
+
   it("does not count the same constant twice as a cycle", () => {
     expect(calls(parse('const a = "x";\nf(a + a);'), "f")[0]!.args[0]!.constant).toBe(true);
   });

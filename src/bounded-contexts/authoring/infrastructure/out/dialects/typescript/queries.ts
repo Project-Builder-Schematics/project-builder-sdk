@@ -8,22 +8,29 @@ export type AssignmentEntry = { target: string; operator: string; line: number; 
 export type ImportBinding = { kind: "default" | "namespace" | "named"; name: string; local: string };
 export type ImportEntry = { from: string; typeOnly: boolean; line: number; column: number; bindings: ImportBinding[] };
 
-const reassignedCache = new WeakMap<Node, boolean>();
+// Keyed by the compiler tree, which an edit replaces, so the scan never outlives the text it read.
+const assignedCache = new WeakMap<object, Set<unknown>>();
+
+// One scan per tree: scanning once per declaration made a query quadratic in large files.
+function assignedSymbols(file: SourceFile): Set<unknown> {
+  const cached = assignedCache.get(file.compilerNode);
+  if (cached !== undefined) return cached;
+  const assigned = new Set<unknown>();
+  for (const binary of file.getDescendantsOfKind(SyntaxKind.BinaryExpression)) {
+    const kind = binary.getOperatorToken().getKind();
+    const left = binary.getLeft();
+    if (kind >= SyntaxKind.FirstAssignment && kind <= SyntaxKind.LastAssignment && Node.isIdentifier(left)) {
+      const symbol = left.getSymbol();
+      if (symbol !== undefined) assigned.add(symbol.compilerSymbol);
+    }
+  }
+  assignedCache.set(file.compilerNode, assigned);
+  return assigned;
+}
 
 function reassigned(declaration: Node): boolean {
-  const cached = reassignedCache.get(declaration);
-  if (cached !== undefined) return cached;
   const symbol = declaration.getSymbol();
-  const result = declaration
-    .getSourceFile()
-    .getDescendantsOfKind(SyntaxKind.BinaryExpression)
-    .some((binary) => {
-      const kind = binary.getOperatorToken().getKind();
-      const left = binary.getLeft();
-      return kind >= SyntaxKind.FirstAssignment && kind <= SyntaxKind.LastAssignment && Node.isIdentifier(left) && left.getSymbol() === symbol;
-    });
-  reassignedCache.set(declaration, result);
-  return result;
+  return symbol !== undefined && assignedSymbols(declaration.getSourceFile()).has(symbol.compilerSymbol);
 }
 
 // A shorthand property's name identifier names the property symbol; the variable it reads is the value symbol.
