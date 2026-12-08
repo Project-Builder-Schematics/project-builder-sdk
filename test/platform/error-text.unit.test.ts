@@ -90,6 +90,20 @@ describe("REQ-WPS-07 — bounded, no-echo, project-relative error text", () => {
       expect(scrubbed).not.toContain("open '/elsewhere");
     });
 
+    it("R-14: with outside paths as placeholders, a path outside the project root becomes the placeholder", () => {
+      const message = "Cannot find module 'x' from '/elsewhere/factory.ts'";
+      expect(scrubAbsolutePaths(message, "/repo", [], "placeholder")).toEqual(`Cannot find module 'x' from '${OUTSIDE_PROJECT_TOKEN}'`);
+    });
+
+    it("R-14: with outside paths as placeholders, a path inside the project root keeps its relative form", () => {
+      expect(scrubAbsolutePaths("open '/repo/src/a.ts'", "/repo", [], "placeholder")).toEqual("open 'src/a.ts'");
+    });
+
+    it("R-14: a relative import specifier is never read as an absolute path", () => {
+      const message = "Cannot find module './missing.js' or '../up/x.js'";
+      expect(scrubAbsolutePaths(message, "/repo", [])).toEqual(message);
+    });
+
     it("a Windows drive-letter path with backslashes resolves unconditionally to the outside-project placeholder", () => {
       const message = "ENOENT: no such file, open 'C:\\Users\\dev\\project\\missing.json'";
       expect(scrubAbsolutePaths(message, "/repo")).toEqual(`ENOENT: no such file, open '${OUTSIDE_PROJECT_TOKEN}'`);

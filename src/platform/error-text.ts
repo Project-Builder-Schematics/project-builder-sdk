@@ -124,27 +124,32 @@ function anchorKnownPrefixes(message: string, anchors: readonly ScrubAnchor[]): 
 //    closing backslash (REQ-WPS-07.9), so a bare "\\" in prose survives.
 // 4. REQ-WPS-07.4: a POSIX path. The lookbehind on "/" keeps prose ("and/or", "24/7") from
 //    reading as a root while a real boundary (start, space, quote, paren, "=", ":") does not,
-//    which is what lets a single segment ("/root", "/etc") count as absolute.
+//    which is what lets a single segment ("/root", "/etc") count as absolute. A "." before
+//    the "/" makes it a relative path ("./missing.js", "../x"), never a root.
 //
 // In groups 3 and 4 a literal space does not end the match: it's consumed ONLY when a
 // lookahead proves the path keeps going — more non-terminator characters followed by a
 // separator ("Program Files\x", "Application Support/x"). A space with no further separator
 // ahead is NOT consumed, so prose is never swallowed past the actual path boundary.
 const SHAPES =
-  /(<(?:project-root|sdk)>[^\s'"<>]*)|([A-Za-z][A-Za-z0-9+.-]+:\/\/[^\s'"<>]*)|((?:(?<![A-Za-z0-9_])[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._$-]+\\)(?:[^\s'"<>]|[ ](?=[^\s'"<>]*[\\/]))*)|(?<![A-Za-z0-9_])\/(?:[^\s'"<>]|[ ](?=[^\s'"<>]*\/))+/g;
+  /(<(?:project-root|sdk)>[^\s'"<>]*)|([A-Za-z][A-Za-z0-9+.-]+:\/\/[^\s'"<>]*)|((?:(?<![A-Za-z0-9_])[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._$-]+\\)(?:[^\s'"<>]|[ ](?=[^\s'"<>]*[\\/]))*)|(?<![A-Za-z0-9_.])\/(?:[^\s'"<>]|[ ](?=[^\s'"<>]*\/))+/g;
 // A scheme ending in "file" also covers a word glued before it ("loadfile:///..."). A drive
 // letter after the authority slash ("file:///C:/...") is handed to the Windows group.
 const FILE_URL = /^([A-Za-z0-9+.-]*file:\/\/)(?:\/(?=[A-Za-z]:[\\/]))?/i;
 
-function scrubShapes(text: string, projectRoot: string): string {
+/** `placeholder` writes a path outside the project as the placeholder instead of a `../` form. */
+export type OutsidePaths = "relative" | "placeholder";
+
+function scrubShapes(text: string, projectRoot: string, outside: OutsidePaths): string {
   return text.replace(SHAPES, (match, anchored?: string, url?: string, windows?: string) => {
     if (anchored !== undefined) return match;
     if (url !== undefined) {
       const fileUrl = FILE_URL.exec(match);
-      return fileUrl === null ? match : `${fileUrl[1]}${scrubShapes(match.slice(fileUrl[0].length), projectRoot)}`;
+      return fileUrl === null ? match : `${fileUrl[1]}${scrubShapes(match.slice(fileUrl[0].length), projectRoot, outside)}`;
     }
     if (windows !== undefined) return OUTSIDE_PROJECT_TOKEN;
-    return toProjectRelativePath(match, projectRoot);
+    const relativePath = toProjectRelativePath(match, projectRoot);
+    return outside === "placeholder" && relativePath.startsWith("..") ? OUTSIDE_PROJECT_TOKEN : relativePath;
   });
 }
 
@@ -156,7 +161,8 @@ function scrubShapes(text: string, projectRoot: string): string {
 export function scrubAbsolutePaths(
   message: string,
   projectRoot: string,
-  anchors: readonly ScrubAnchor[] = hostAnchors(projectRoot)
+  anchors: readonly ScrubAnchor[] = hostAnchors(projectRoot),
+  outside: OutsidePaths = "relative"
 ): string {
-  return scrubShapes(anchorKnownPrefixes(message, anchors), projectRoot);
+  return scrubShapes(anchorKnownPrefixes(message, anchors), projectRoot, outside);
 }

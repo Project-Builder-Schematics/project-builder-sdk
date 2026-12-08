@@ -29,7 +29,7 @@ function tempDir(prefix: string): string {
 }
 
 // A factory outside this repo with its own @pbuilder/sdk copy, so the single-instance probe
-// reports a split naming both copies.
+// reports a split (R-13).
 function splitSdkFactory(): string {
   const dir = tempDir("pbuilder-project-root-split-");
   const sdk = join(dir, "node_modules", "@pbuilder", "sdk");
@@ -37,6 +37,16 @@ function splitSdkFactory(): string {
   writeFileSync(join(sdk, "package.json"), JSON.stringify({ name: "@pbuilder/sdk", main: "index.js" }));
   writeFileSync(join(sdk, "index.js"), "module.exports = {};\n");
   writeFileSync(join(dir, "factory.ts"), "export default function factory() {}\n");
+  return `file://${dir}/factory.ts`;
+}
+
+// R-14: a factory inside this repo, so the probe passes, whose import resolves to no file. The
+// loader's message names the import and the importing file, which is anchored, not spelled out.
+function missingImportFactory(): string {
+  const dir = join(PROJECT_ROOT, "node_modules", ".pbuilder-project-root", `missing-${process.pid}-${Date.now()}`);
+  mkdirSync(dir, { recursive: true });
+  scratch.push(dir);
+  writeFileSync(join(dir, "factory.ts"), 'import { x } from "./missing.js";\nexport const used = x;\nexport default function factory() {}\n');
   return `file://${dir}/factory.ts`;
 }
 
@@ -77,7 +87,19 @@ describe("sdk#99 — --project-root anchors every path in the runner's messages"
     {
       name: "the single-instance probe's split message",
       argv: () => ["--factory", splitSdkFactory(), "--input", "{}"],
-      shows: (stderr) => expect(stderr).toContain("the runner's SDK copy (.)"),
+      shows: (stderr) => {
+        expect(stderr).toContain('the import "@pbuilder/sdk" resolves to a copy of the SDK other than the one the runner runs from');
+        expect(stderr).not.toContain(tmpdir());
+      },
+    },
+    {
+      name: "the loader's message for a factory that cannot be loaded",
+      argv: () => ["--factory", missingImportFactory(), "--input", "{}"],
+      shows: (stderr) => {
+        expect(stderr).toContain("factory module could not be resolved or loaded: ");
+        expect(stderr).toContain("'./missing.js'");
+        expect(stderr).not.toContain(PROJECT_ROOT);
+      },
     },
   ];
 

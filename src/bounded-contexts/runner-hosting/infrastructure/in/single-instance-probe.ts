@@ -27,11 +27,10 @@
 //
 // Constraint 4 (docs/runner-integrity-invariants.md) makes this ENFORCED, not conventional:
 // any `createRequire` reference outside this anchored site fails the build (fit-42).
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, isAbsolute, join, relative } from "node:path";
-import { toProjectRelativePath } from "../../../../platform/error-text.ts";
 
 const SDK_SPECIFIER = "@pbuilder/sdk";
 
@@ -55,19 +54,36 @@ function packageRootFor(filePath: string): string {
   }
 }
 
-// `path.relative(root, root)` is `""` — a project-relative path to the project root
-// itself. Rendered as "." for readability; still never an absolute path.
-function displayRelative(absolutePath: string, projectRoot: string): string {
-  const relative = toProjectRelativePath(absolutePath, projectRoot);
-  return relative === "" ? "." : relative;
+function versionAt(root: string): string | undefined {
+  try {
+    const version = (JSON.parse(readFileSync(join(root, "package.json"), "utf-8")) as { version?: unknown }).version;
+    return typeof version === "string" ? version : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-function splitMessage(runnerRoot: string, factoryRoot: string, projectRoot: string): string {
+const versioned = (root: string): string => {
+  const version = versionAt(root);
+  return version === undefined ? "" : ` (version ${version})`;
+};
+
+// R-13: names the import and both versions, never a path (R-4).
+function splitMessage(specifier: string, runnerRoot: string, factoryRoot: string): string {
   return (
-    `single-instance probe: the runner's SDK copy (${displayRelative(runnerRoot, projectRoot)}) and the ` +
-    `factory's resolved SDK copy (${displayRelative(factoryRoot, projectRoot)}) are not the same package — ` +
-    `a split module graph breaks the single-instance ALS pin`
+    `the factory does not start because the import "${specifier}" resolves to a copy of the SDK other than the one ` +
+    `the runner runs from${versioned(factoryRoot)}: the factory's module resolution, such as the paths of a ` +
+    `tsconfig.json or a node_modules near the factory, sends it there. Point that resolution at the SDK that ` +
+    `runs${versioned(runnerRoot)}, or give the copy it reaches as the SDK root`
   );
+}
+
+// R-13: every entry point the runner's own package exports, as a factory would import it.
+function exportedSpecifiers(runnerRoot: string): string[] {
+  const exports = (JSON.parse(readFileSync(join(runnerRoot, "package.json"), "utf-8")) as { exports?: Record<string, unknown> }).exports ?? {};
+  return Object.keys(exports)
+    .filter((key) => key.startsWith("./") && !key.includes("*") && key !== "./package.json")
+    .map((key) => `${SDK_SPECIFIER}/${key.slice(2)}`);
 }
 
 // REQ-SEC-07.3: this module IS part of the runner's own SDK copy — its own on-disk
@@ -92,13 +108,13 @@ function runnerOwnPackageRoot(): string {
  * resolution MECHANISM itself (never executes, genuinely finds real packages) is proven
  * with the REAL default resolver in the split/unresolvable test cases.
  *
- * `projectRoot` anchors the split message's paths; the runner always passes its own, so the
- * working-directory default only serves direct callers such as unit tests.
+ * R-13: once the bare specifier matches, every subpath the runner's package exports must land
+ * in the same package too, because the factory's own resolution (a tsconfig.json `paths`
+ * entry, for one) can send a subpath to another copy while the bare specifier stays put.
  */
 export function probeSingleInstance(
   factoryUrl: string,
-  resolveSpecifier: (specifier: string, anchorUrl: string) => string = resolveSpecifierPath,
-  projectRoot: string = process.cwd()
+  resolveSpecifier: (specifier: string, anchorUrl: string) => string = resolveSpecifierPath
 ): SingleInstanceProbeResult {
   const runnerRoot = runnerOwnPackageRoot();
 
@@ -115,7 +131,7 @@ export function probeSingleInstance(
     // factory is never inside this package, so it always resolves via the primary path
     // above and never reaches this fallback.
     try {
-      if (packageRootFor(fileURLToPath(factoryUrl)) === runnerRoot) return { ok: true };
+      if (packageRootFor(fileURLToPath(factoryUrl)) === runnerRoot) return probeSubpaths(factoryUrl, runnerRoot, resolveSpecifier);
     } catch {
       // Falls through to the original resolution failure below.
     }
@@ -128,8 +144,27 @@ export function probeSingleInstance(
     };
   }
 
-  if (runnerRoot === factoryRoot) return { ok: true };
-  return { ok: false, message: splitMessage(runnerRoot, factoryRoot, projectRoot) };
+  if (runnerRoot !== factoryRoot) return { ok: false, message: splitMessage(SDK_SPECIFIER, runnerRoot, factoryRoot) };
+  return probeSubpaths(factoryUrl, runnerRoot, resolveSpecifier);
+}
+
+// R-13: a subpath that resolves to no file is left to the import, which fails with the loader's
+// own message (R-14) only if the factory imports it.
+function probeSubpaths(
+  factoryUrl: string,
+  runnerRoot: string,
+  resolveSpecifier: (specifier: string, anchorUrl: string) => string
+): SingleInstanceProbeResult {
+  for (const specifier of exportedSpecifiers(runnerRoot)) {
+    let root: string;
+    try {
+      root = packageRootFor(resolveSpecifier(specifier, factoryUrl));
+    } catch {
+      continue;
+    }
+    if (root !== runnerRoot) return { ok: false, message: splitMessage(specifier, runnerRoot, root) };
+  }
+  return { ok: true };
 }
 
 /** A published dialect, installed into the Cache: `root` is the package the Lock pins. */

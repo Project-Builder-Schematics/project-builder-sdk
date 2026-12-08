@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { PROJECT_ROOT, serveRunner, type RunnerRequest } from "../shared/runner-process.ts";
+import { expectNoPathInFailure, hasImportingFactory } from "../runner-hosting/sdk-import-steps.ts";
 import { contentOf } from "../shared/factory-run.ts";
 
 /**
@@ -209,6 +210,7 @@ export const ROOT_RESULT_STEPS: readonly StepDefinition[] = [
     // The runner has no --name for a generator root, so the failure names the factory by no name.
     phrase: "the failure names no path outside the workspace",
     run: (world) => {
+      if (hasImportingFactory(world)) return expectNoPathInFailure(world);
       const { stderr } = outcome(world);
       expect(stderr).toContain("pbuilder-runner: factory failed: the root schematic failed\n");
       expect(stderr).not.toContain("../");

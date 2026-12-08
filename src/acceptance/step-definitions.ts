@@ -12,6 +12,7 @@ import { SESSION_STEPS } from "./authoring/session-steps.ts";
 import { ROOT_RESULT_STEPS } from "./execution/root-result-steps.ts";
 import { DIALECT_SETTINGS_REPORT_STEPS } from "./runner-hosting/dialect-settings-report-steps.ts";
 import { RUNNER_MANIFEST_STEPS } from "./runner-hosting/runner-manifest-steps.ts";
+import { SDK_IMPORT_STEPS } from "./runner-hosting/sdk-import-steps.ts";
 import { INVOKE_STEPS } from "./authoring/invoke-steps.ts";
 import type { StepDefinition } from "./runner/steps.ts";
 import { FACTORY_RUN_STEPS } from "./shared/factory-run.ts";
@@ -32,6 +33,7 @@ export const STEP_DEFINITIONS: readonly StepDefinition[] = [
   ...CODEGEN_STEPS,
   ...EVALUATION_STEPS,
   ...RUNNER_MANIFEST_STEPS,
+  ...SDK_IMPORT_STEPS,
   ...DIALECT_SETTINGS_REPORT_STEPS,
   ...INVOKE_STEPS,
 ];

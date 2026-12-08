@@ -79,6 +79,47 @@ describe("REQ-SEC-07 — single-instance realpath probe", () => {
     });
   });
 
+  describe("R-13: every subpath the runner's package exports", () => {
+    let dirs: string[] = [];
+
+    afterEach(() => {
+      for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+      dirs = [];
+    });
+
+    // Another installed copy of the SDK, as a tsconfig.json `paths` entry can reach it.
+    function otherCopy(): string {
+      const dir = mkdtempSync(join(tmpdir(), "single-instance-probe-subpath-"));
+      dirs.push(dir);
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@pbuilder/sdk", version: "0.0.0-other" }));
+      writeFileSync(join(dir, "commons.js"), "export {};\n");
+      return join(dir, "commons.js");
+    }
+
+    const own = fileURLToPath(import.meta.url);
+
+    it("a subpath that resolves to another copy fails, naming the import and that copy's version, never a path", () => {
+      const other = otherCopy();
+      const result = probeSingleInstance("file:///anchor/factory.ts", (specifier) => (specifier === "@pbuilder/sdk/commons" ? other : own));
+      expect(result.ok).toBe(false);
+      const message = (result as { ok: false; message: string }).message;
+      expect(message).toStartWith(
+        'the factory does not start because the import "@pbuilder/sdk/commons" resolves to a copy of the SDK other than the one the runner runs from (version 0.0.0-other)'
+      );
+      expect(message).toContain("Point that resolution at the SDK that runs (version ");
+      expect(message).toContain("or give the copy it reaches as the SDK root");
+      expect(message).not.toContain(tmpdir());
+    });
+
+    it("a subpath that resolves to no file is left to the import", () => {
+      const result = probeSingleInstance("file:///anchor/factory.ts", (specifier) => {
+        if (specifier === "@pbuilder/sdk/commons") throw new Error("Cannot find module");
+        return own;
+      });
+      expect(result).toEqual({ ok: true });
+    });
+  });
+
   it("self-contained fallback: a factory that lives INSIDE this SDK's own package tree (this project's own dogfooding fixture shape) matches via the REAL default resolver, with no injection", () => {
     // The default (real, uninjected) resolver: createRequire's self-reference gap makes
     // "@pbuilder/sdk" unresolvable from a factory anchored inside this repo's own tree —

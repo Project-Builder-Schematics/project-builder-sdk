@@ -312,6 +312,14 @@ function resolveInput(input: ParsedInput, projectRoot: string): ResolvedInput {
 // off any object shape (never `instanceof`-gated). `SyntaxError` covers Node's shape for
 // the same failure. An author-thrown AggregateError of plain Errors matches none of these
 // and still classifies as a top-level throw (exit 4).
+// R-14: the cause the loader or the author's code gave. A `BuildMessage` or `ResolveMessage` is
+// no `Error` but carries a `message`, and a parse failure arrives as an AggregateError of them.
+function loaderMessage(err: unknown): string {
+  const { message, errors } = (typeof err === "object" && err !== null ? err : {}) as { message?: unknown; errors?: unknown };
+  if (Array.isArray(errors) && errors.length > 0) return errors.map(loaderMessage).join("; ");
+  return typeof message === "string" ? message : String(err);
+}
+
 function isModuleLoadFailure(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const candidate = err as { code?: unknown; name?: unknown; errors?: unknown };
@@ -501,7 +509,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
   }
 
   // REQ-SEC-07: handshake-time, resolution-only, BEFORE the factory import proceeds.
-  const probe = probeSingleInstance(moduleUrl, undefined, parsed.projectRoot);
+  const probe = probeSingleInstance(moduleUrl);
   if (!probe.ok) {
     note(io, `pbuilder-runner: ${probe.message}`);
     return 1;
@@ -516,11 +524,12 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
   try {
     moduleNamespace = await importAuthorModule(moduleUrl);
   } catch (err) {
+    const cause = scrubAbsolutePaths(loaderMessage(err), parsed.projectRoot, undefined, "placeholder");
     if (isModuleLoadFailure(err)) {
-      note(io, "pbuilder-runner: factory module could not be resolved or loaded");
+      note(io, `pbuilder-runner: factory module could not be resolved or loaded: ${cause}`);
       return 1;
     }
-    note(io, "pbuilder-runner: factory module's top-level code threw during import");
+    note(io, `pbuilder-runner: factory module's top-level code threw during import: ${cause}`);
     return 4;
   }
 
