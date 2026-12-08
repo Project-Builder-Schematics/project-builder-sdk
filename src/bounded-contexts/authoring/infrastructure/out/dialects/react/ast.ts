@@ -82,8 +82,11 @@ function parseAs(source: string, virtualPath: string): SourceFile {
   const body = startsWithBom ? source.slice(BOM.length) : source;
   const project = new Project({
     useInMemoryFileSystem: true,
+    // Names resolve within the file only, so the lib declarations are never needed; loading them
+    // costs tens of milliseconds on the first symbol lookup of every file.
+    skipLoadingLibFiles: true,
     // Without allowJs a .jsx file stays out of the program and its identifiers get no symbol.
-    compilerOptions: { allowJs: true },
+    compilerOptions: { allowJs: true, noLib: true },
     manipulationSettings: {
       indentationText: IndentationText.TwoSpaces,
       quoteKind: QuoteKind.Double,
