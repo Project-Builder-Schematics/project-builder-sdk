@@ -97,7 +97,7 @@ describe("REQ-RBV-01 — run-boundary validation matrix (site proof samples, wir
     seedSchema(dir, PORT_SCHEMA);
 
     const missing = await runAgainst(dir, {});
-    expect((missing as Error).message).toEqual("invalid input: port must be number");
+    expect((missing as Error).message).toEqual("invalid input: port is missing");
 
     const nullValue = await runAgainst(dir, { port: null });
     expect((nullValue as Error).message).toEqual("invalid input: port must be number");
@@ -350,5 +350,63 @@ describe("package-local reads — an anchor without its adapter", () => {
     expect((caught as Error).message).toEqual(
       "[pbuilder] internal error: the run has a package directory but no package-files adapter"
     );
+  });
+});
+
+describe("A-150 — an input is required unless it says required false, and a default satisfies it", () => {
+  async function received(schema: unknown, input: Record<string, unknown>): Promise<{ input?: unknown; error?: unknown }> {
+    const dir = scratchDir();
+    seedSchema(dir, schema);
+    let seen: unknown;
+    const run = defineFactory<Record<string, unknown>>((given) => void (seen = given), { packageDir: dir, packageFiles: nodePackageFiles });
+    try {
+      await run(input, { client: new ContractFake({ seed: {} }) });
+      return { input: seen };
+    } catch (error) {
+      return { error };
+    }
+  }
+
+  const title = (extra: Record<string, unknown>) => ({ properties: { title: { type: "string", label: "Title", ...extra } } });
+
+  for (const [required, extra] of [["unset", {}], ["true", { required: true }]] as const) {
+    it(`a required input (required ${required}) with no value and no default fails, saying it is missing`, async () => {
+      const outcome = await received(title(extra), {});
+
+      expect(outcome.input).toBeUndefined();
+      expect(outcome.error).toBeInstanceOf(AuthoringError);
+      expect((outcome.error as AuthoringError).reason).toEqual("invalid-input");
+      expect((outcome.error as Error).message).toEqual("invalid input: title is missing");
+    });
+  }
+
+  for (const [required, extra] of [["unset", {}], ["true", { required: true }], ["false", { required: false }]] as const) {
+    it(`a default satisfies an input with no value (required ${required})`, async () => {
+      const outcome = await received(title({ ...extra, default: "Home" }), {});
+
+      expect(outcome.error).toBeUndefined();
+      expect(outcome.input).toEqual({ title: "Home" });
+    });
+  }
+
+  it("a given value wins over the default", async () => {
+    const outcome = await received(title({ default: "Home" }), { title: "About" });
+
+    expect(outcome.input).toEqual({ title: "About" });
+  });
+
+  it("an optional input with no default and no value reaches the factory without its key", async () => {
+    const absent = await received(title({ required: false }), {});
+    const undefinedValue = await received(title({ required: false }), { title: undefined });
+
+    expect(absent.error).toBeUndefined();
+    expect(Object.hasOwn(absent.input as object, "title")).toBe(false);
+    expect(Object.hasOwn(undefinedValue.input as object, "title")).toBe(false);
+  });
+
+  it("a default of the wrong type is a type error naming the input", async () => {
+    const outcome = await received({ properties: { port: { type: "number", label: "Port", default: "80" } } }, {});
+
+    expect((outcome.error as Error).message).toEqual("invalid input: port must be number");
   });
 });

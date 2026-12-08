@@ -194,6 +194,44 @@ it("types invoke for a registered name and leaves any other name untyped", () =>
   expect(out).toEqual(["parent.ts:3 TS2769", "parent.ts:4 TS2769", "parent.ts:5 TS2345", "parent.ts:6 TS2322"]);
 }, 60_000);
 
+// A-150: the parent's view. The child's factory always receives a defaulted input, but the
+// parent may leave it out; only a required input without a default must be passed.
+it("lets a parent leave out an input with a default, and only that one", () => {
+  const f = fixture();
+  schematic(f.project, "widget", {
+    properties: {
+      port: { type: "number", label: "Port" },
+      host: { type: "string", label: "Host", default: "localhost" },
+      "log-level": { type: "string", label: "Log level", default: "info", required: false },
+    },
+  });
+  expect(run(f.project).code).toBe(0);
+  expect(fs.readFileSync(join(f.project, "widget", GENERATED_FILENAME), "utf8")).toContain("  host: string;");
+  expect(fs.readFileSync(f.registry, "utf8")).toContain(
+    '    "local:widget": { input: Omit<Input1, "host" | "log-level"> & Partial<Pick<Input1, "host" | "log-level">>; result: undefined };'
+  );
+  const parent = [
+    'import { invoke } from "@pbuilder/sdk/commons";',
+    "export async function parent() {",
+    '  await invoke("local:widget", { port: 80 });',
+    '  await invoke("local:widget", { port: 80, host: "example.com", "log-level": "debug" });',
+    "}",
+    "",
+  ].join("\n");
+  expect(typecheck(f.project, parent)).toEqual({ status: 0, out: [] });
+  const wrong = [
+    'import { invoke } from "@pbuilder/sdk/commons";',
+    "export async function parent() {",
+    '  await invoke("local:widget", { host: "example.com" });',
+    '  await invoke("local:widget", { port: 80, host: 1 });',
+    "}",
+    "",
+  ].join("\n");
+  const { status, out } = typecheck(f.project, wrong);
+  expect(status).not.toBe(0);
+  expect(out).toEqual(["parent.ts:3 TS2769", "parent.ts:4 TS2769"]);
+}, 60_000);
+
 it("refuses a directory at the registry path and leaves it in place", () => {
   const f = fixture();
   fs.mkdirSync(f.registry);

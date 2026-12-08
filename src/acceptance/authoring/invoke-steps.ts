@@ -7,6 +7,7 @@ import * as ts from "../../dialects/typescript/index.ts";
 import type { ChildSchematic } from "../../testing/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { endedRun, expectSuccess, factoryRun, ranRun } from "../shared/factory-run.ts";
+import { scratchDirectory } from "../shared/scratch.ts";
 
 /**
  * A-9: the child schematics a scenario defines, each named `app:<child>` (CATALOG: the collection
@@ -21,6 +22,10 @@ interface ChildSpec {
   result?: () => Promise<unknown>;
   fails?: true;
   leavesInvokeRunning?: true;
+  /** The directory of a `schema.json` that declares the child's inputs. */
+  packageDir?: string;
+  /** Set when the child's factory body starts. */
+  ran?: true;
 }
 
 /** What the parent received from the last invoke of a child. */
@@ -71,6 +76,7 @@ function childSchematics(world: World): Record<string, ChildSchematic> {
   for (const [name, spec] of specs(world)) {
     schematics[qualified(name)] = {
       factory: async () => {
+        spec.ran = true;
         for (const behaviour of spec.behaviours) await behaviour();
         if (spec.leavesInvokeRunning) void invoke(NEVER_RETURNS).catch(() => undefined);
         if (spec.fails) throw new Error(`the child schematic "${name}" failed`);
@@ -78,7 +84,7 @@ function childSchematics(world: World): Record<string, ChildSchematic> {
         return spec.result === undefined ? undefined : spec.result();
       },
       ...(spec.role === undefined ? {} : { role: spec.role }),
-      ...(spec.result === undefined ? {} : { packageDir: resultSchema() }),
+      ...(spec.packageDir !== undefined ? { packageDir: spec.packageDir } : spec.result === undefined ? {} : { packageDir: resultSchema() }),
     };
   }
   schematics[NEVER_RETURNS] = { factory: () => new Promise(() => {}) };
@@ -239,7 +245,35 @@ export const INVOKE_STEPS: readonly StepDefinition[] = [
   },
   {
     phrase: 'the recovered failure is a child-failed error naming the child "{child}" with the cause "{cause}"',
-    run: (world, [name, cause]) => expectChildFailed(world[RECOVERED], name as string, cause as string),
+    run: async (world, [name, cause]) => {
+      await ranRun(world);
+      expectChildFailed(world[RECOVERED], name as string, cause as string);
+    },
+  },
+  {
+    phrase: 'a child schematic "{child}" declaring the required input "{input}" of type "{type}"',
+    run: (world, [name, input, type]) =>
+      defineChild(world, name as string, (spec) => {
+        const dir = scratchDirectory("child-");
+        writeFileSync(join(dir, "schema.json"), JSON.stringify({ properties: { [input as string]: { type, label: input, required: true } } }));
+        spec.packageDir = dir;
+      }),
+  },
+  {
+    phrase: 'the recovered failure says the input "{input}" is missing',
+    run: async (world, [input]) => {
+      await ranRun(world);
+      expect((world[RECOVERED] as Error).message).toContain(`invalid input: ${input as string} is missing`);
+    },
+  },
+  {
+    phrase: 'the factory of the child schematic "{child}" has not run',
+    run: async (world, [name]) => {
+      await ranRun(world);
+      const spec = specs(world).get(name as string);
+      if (spec === undefined) throw new Error(`no child schematic "${name as string}" was defined`);
+      expect(spec.ran).toBeUndefined();
+    },
   },
   {
     phrase: 'the factory fails with a child-failed error naming the child "{child}"',

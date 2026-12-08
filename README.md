@@ -143,6 +143,16 @@ following; every property needs a `label` (codegen fails without it):
 Property types are `string`, `number`, `boolean`, and `enum` (which requires a non-empty
 `choices` array of strings); `default` and `description` are optional.
 
+An input is required unless it says `"required": false`, so `"required": true` above only
+makes that explicit. When no value is given, the factory receives the input's `default`,
+whatever `required` says. A required input with no value and no default fails the run before
+the factory starts, with `invalid input: <name> is missing`. An optional input with no value
+and no default reaches the factory without its key. Codegen follows the same rule: an input
+is an optional property of `Input` (`name?: string`) only when it says `"required": false`
+and has no `default`. The typed `invoke` takes the parent's view instead: a parent may leave
+out an input that has a `default` or says `"required": false`, and must pass only a required
+input without a default.
+
 **4. Regenerate the input types:**
 
 ```sh

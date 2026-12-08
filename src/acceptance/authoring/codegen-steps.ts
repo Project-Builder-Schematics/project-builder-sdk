@@ -1,11 +1,12 @@
 import { expect } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import Ajv2020, { type ErrorObject } from "ajv/dist/2020";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { PROJECT_ROOT } from "../shared/runner-process.ts";
 import { scratchDirectory } from "../shared/scratch.ts";
 import { declaredRoles } from "./evaluation-steps.ts";
+import { factoryRun } from "../shared/factory-run.ts";
 
 /** A-15: the codegen bin, run on a schematic package, as an author runs `pbuilder-codegen <dir>`. */
 const CODEGEN = join(PROJECT_ROOT, "bin/pbuilder-codegen.ts");
@@ -20,11 +21,33 @@ const validateInputs = new Ajv2020({ allErrors: true }).compile(
   JSON.parse(readFileSync(join(PROJECT_ROOT, "schemas/schematic-input.schema.json"), "utf-8")) as object
 );
 
-function declare(world: World, name: string, input: string, type: string, result: string | undefined, labelled = true): void {
+function declare(
+  world: World,
+  name: string,
+  input: string,
+  type: string,
+  result: string | undefined,
+  labelled = true,
+  extra: Record<string, unknown> = {}
+): string {
   const dir = scratchDirectory("codegen-");
-  const schema = { properties: { [input]: { type, ...(labelled ? { label: input } : {}) } }, ...(result === undefined ? {} : { result: { type: result } }) };
+  const schema = { properties: { [input]: { type, ...(labelled ? { label: input } : {}), ...extra } }, ...(result === undefined ? {} : { result: { type: result } }) };
   writeFileSync(join(dir, "schema.json"), JSON.stringify(schema));
   packages(world).set(name, dir);
+  return dir;
+}
+
+/** A-161: `unset` leaves the `required` key out. */
+const REQUIRED: Record<string, Record<string, unknown>> = { unset: {}, true: { required: true }, false: { required: false } };
+
+/**
+ * A-161: a schematic whose `schema.json` declares one input, for codegen and for a factory run;
+ * the run validates its input against that `schema.json`, as the factory's own package does.
+ */
+function declareRequired(world: World, name: string, input: string, type: string, required: string, extra: Record<string, unknown> = {}): void {
+  const presence = REQUIRED[required];
+  if (presence === undefined) throw new Error(`no required value "${required}"`);
+  factoryRun(world).packageDir = declare(world, name, input, type, undefined, true, { ...presence, ...extra });
 }
 
 type Codegen = { readonly exitCode: number; readonly stderr: string; readonly generated?: string };
@@ -78,11 +101,59 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
     run: (world, [name, input, type]) => declare(world, name as string, input as string, type as string, undefined, false),
   },
   {
+    phrase: 'a schematic "{name}" declaring the input "{input}" of type "{type}" whose required is "{required}"',
+    run: (world, [name, input, type, required]) => declareRequired(world, name as string, input as string, type as string, required as string),
+  },
+  {
+    phrase: 'a schematic "{name}" declaring the input "{input}" of type "{type}" with the default "{default}" whose required is "{required}"',
+    run: (world, [name, input, type, value, required]) =>
+      declareRequired(world, name as string, input as string, type as string, required as string, { default: value }),
+  },
+  {
     phrase: 'the codegen runs for the schematic "{name}"',
     run: (world, [name]) => {
       const dir = packages(world).get(name as string);
       if (dir === undefined) throw new Error(`no schematic "${name as string}" was declared`);
       world.codegen = runCodegen(dir, declaredRoles(world).get(name as string));
+    },
+  },
+  {
+    // Both schematics are registered in one project as "app:<name>", so one registry covers both.
+    phrase: 'the codegen runs for the schematics "{first}" and "{second}"',
+    run: (world, names) => {
+      const root = scratchDirectory("codegen-project-");
+      const collection: Record<string, { path: string }> = {};
+      for (const name of names as string[]) {
+        const dir = packages(world).get(name);
+        if (dir === undefined) throw new Error(`no schematic "${name}" was declared`);
+        mkdirSync(join(root, name));
+        copyFileSync(join(dir, "schema.json"), join(root, name, "schema.json"));
+        writeFileSync(join(root, name, "factory.ts"), "export default () => {};\n");
+        collection[name] = { path: `./${name}` };
+      }
+      writeFileSync(join(root, "project-builder.json"), JSON.stringify({ collections: { app: collection } }));
+      const ran = Bun.spawnSync(["bun", CODEGEN, "--project", "."], { cwd: root, stdout: "pipe", stderr: "pipe" });
+      expect(ran.exitCode).toBe(0);
+      world.codegenProject = root;
+    },
+  },
+  {
+    // The Input a parent passes is optional in a key when the schematic's own Input type makes it
+    // optional, or when the registry lifts it with Partial<Pick<...>> (A-161).
+    phrase: 'the generated typed invoke of the schematic "{name}" takes the input "{input}" as "{presence}"',
+    run: (world, [name, input, presence]) => {
+      const root = world.codegenProject as string | undefined;
+      if (root === undefined) throw new Error("the codegen has not run for a project");
+      const key = JSON.stringify(input as string);
+      const own = readFileSync(join(root, name as string, "schema.generated.ts"), "utf-8").split("\n");
+      const declared = own.find((line) => line === `  ${input as string}: string;` || line === `  ${input as string}?: string;`);
+      expect(declared).toBeDefined();
+      const entry = readFileSync(join(root, "invoke.generated.ts"), "utf-8")
+        .split("\n")
+        .find((line) => line.startsWith(`    "app:${name as string}": `));
+      expect(entry).toBeDefined();
+      const lifted = /Partial<Pick<Input\d+, ([^>]+)>>/.exec(entry!)?.[1]?.split(" | ").includes(key) ?? false;
+      expect(declared!.includes("?:") || lifted ? "optional" : "required").toBe(presence as string);
     },
   },
   {
@@ -92,6 +163,14 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
       if (emitted === undefined) throw new Error(`no emitted form for the type "${type as string}"`);
       const lines = generated(world).split("\n");
       expect(lines.some((line) => line === `  ${input as string}: ${emitted};` || line === `  ${input as string}?: ${emitted};`)).toBe(true);
+    },
+  },
+  {
+    phrase: 'the generated Input type has the property "{input}" as "{presence}"',
+    run: (world, [input, presence]) => {
+      const marker = { required: "", optional: "?" }[presence as string];
+      if (marker === undefined) throw new Error(`no presence "${presence as string}"`);
+      expect(generated(world).split("\n")).toContain(`  ${input as string}${marker}: string;`);
     },
   },
   {

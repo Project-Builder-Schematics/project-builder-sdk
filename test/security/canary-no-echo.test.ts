@@ -116,7 +116,7 @@ describe("REQ-RBV-04.1 — canary scan across every rejection branch", () => {
 
     const err = await runAgainst(dir, { extra: canary });
 
-    expect(err.message).toEqual("invalid input: port must be number");
+    expect(err.message).toEqual("invalid input: port is missing");
     expect(surfaceContains(err, canary)).toBe(false);
   });
 
@@ -192,7 +192,7 @@ describe("REQ-RBV-04.1 — canary scan across every rejection branch", () => {
     const missingDir = scratchDir();
     seedSchema(missingDir, schema);
     const missingErr = await runAgainst(missingDir, { extra: canary });
-    expect(missingErr.message).toEqual("invalid input: port must be number");
+    expect(missingErr.message).toEqual("invalid input: port is missing");
     expect(surfaceContains(missingErr, canary)).toBe(false);
 
     const nullDir = scratchDir();
