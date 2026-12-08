@@ -456,6 +456,33 @@ When the error is not caught, the runner writes one machine-readable line to std
 failure note, so the engine can tell this failure from any other factory failure without
 parsing the note (see the [wire spec](../contracts/engine-sdk-wire-spec.md#naming-the-factory-in-messages)).
 
+### A file the dialect cannot parse
+
+When a dialect cannot parse a file, the op, query or callback that needed the parse rejects
+with `DialectParseError`, from `@pbuilder/sdk/commons`, which carries the file's `path`. Its
+message is `dialect operation failed: could not parse "<path>"`. Catching it leaves the run
+usable: the factory's other handles keep working and its writes still commit. This holds in
+every role and for every dialect, whether the workspace or the run itself wrote the content.
+Uncaught, the factory fails and nothing is written.
+
+An evaluator runs over code it does not control, such as a generated file or a file in the
+middle of a merge. It can skip the file and report the others:
+
+```ts
+import { DialectParseError } from "@pbuilder/sdk/commons";
+import * as ts from "@pbuilder/sdk/typescript";
+
+for (const file of await ts.glob("src/**/*.ts")) {
+  try {
+    if ((await file.calls("crypto.createHash")).length > 0) {
+      items.push({ rule: "weak-hash", message: "use a stronger hash", severity: "warning", path: file.path });
+    }
+  } catch (error) {
+    if (!(error instanceof DialectParseError)) throw error;
+  }
+}
+```
+
 ## Many files at once: `glob(pattern, { ignore })`
 
 `find` opens one literal path. `glob` opens every file a pattern matches and resolves to their

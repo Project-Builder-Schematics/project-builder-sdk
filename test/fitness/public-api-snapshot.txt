@@ -41,6 +41,19 @@
   .template: string
   .options: JsonValue
   .force?: boolean | undefined
+. DialectParseError class: typeof DialectParseError
+  new (path: string, message: string): DialectParseError
+  .prototype: DialectParseError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (path: string, message: string): DialectParseError
+ static  .prototype: DialectParseError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 . find function: (path: string) => FoundHandle
 . FoundHandle interface: FoundHandle
   .remove: () => void
@@ -189,6 +202,19 @@
   .template: string
   .options: JsonValue
   .force?: boolean | undefined
+./commons DialectParseError class: typeof DialectParseError
+  new (path: string, message: string): DialectParseError
+  .prototype: DialectParseError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (path: string, message: string): DialectParseError
+ static  .prototype: DialectParseError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 ./commons find function: (path: string) => FoundHandle
 ./commons FoundHandle interface: FoundHandle
   .remove: () => void
@@ -764,6 +790,12 @@ reachable DialectFixture@index interface: DialectFixture<Library>
 reachable DialectModule@index interface: DialectModule<Library>
   .find: (path: string) => Handle<"found", unknown, {}>
   .astLibrary: Library
+reachable DialectParseError@parse-error class: DialectParseError
+  .path: string
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
 reachable DialectWriteOps@define-dialect type: { replaceContent(content: string): Edited<Ast, Ops>; rename(newName: string, opts?: { force?: boolean; }): Edited<Ast, Ops>; move(toDir: string, opts?: { force?: boolean; }): Edited<Ast, Ops>; copy(to: string, opts?: { force?: boolean; }): Edited<Ast, Ops>; }
   .replaceContent: (content: string) => Edited<Ast, Ops>
   .rename: (newName: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>

@@ -8,8 +8,14 @@
 // TYPE (define-dialect.ts) are frozen.
 
 import { currentRun, getSessionAls } from "../services/run-context.ts";
-import { dialectError, isContained } from "../valueobjects/dialect-error.ts";
+import { dialectError, dialectParseError, isContained } from "../valueobjects/dialect-error.ts";
+import { DialectParseError } from "../valueobjects/parse-error.ts";
 import { ReadTooLargeError } from "../valueobjects/read-error.ts";
+
+// Refusals that concern one file and leave the Session usable: E-41, A-162.
+type FileRefusal = ReadTooLargeError | DialectParseError;
+const isFileRefusal = (err: unknown): err is FileRefusal =>
+  err instanceof ReadTooLargeError || err instanceof DialectParseError;
 import type { DirectiveFactory } from "../services/directive-factory.ts";
 import type { OpPack, Handle, Query } from "../services/define-dialect.ts";
 import type { Session } from "../aggregates/session/session.ts";
@@ -129,9 +135,9 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   readonly #name: string | undefined;
   #live: Ast | undefined;
   #openDirective: Directive | undefined;
-  // engine#382: a read over the limit from a chainable op, which returns no promise of its own;
+  // engine#382: a file refusal from a chainable op, which returns no promise of its own;
   // the next `await` of the handle, or the run's end, throws it.
-  #undelivered: ReadTooLargeError | undefined;
+  #undelivered: FileRefusal | undefined;
   #registered = false;
   // Mutation-gate baseline (ADR-0037 clause 2), seeded from #ensureLive's own read — the
   // ORIGINAL file content, before any op runs. #ensureOpen compares a fresh print against
@@ -192,7 +198,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   // fresh operation) and set FIRST-WINS on catch (the earliest rejection in the Session is the
   // one every later op/read surfaces, unchanged).
   //
-  // engine#382: a ReadTooLargeError does not fail the Session, so the author can catch it and
+  // engine#382, A-162: a file refusal does not fail the Session, so the author can catch it and
   // continue; `delivers` says whether the author receives this step's promise. The handle's tail
   // recovers from it, and a later op on the same file meets the same limit.
   #chain<T>(step: () => T | Promise<T>, delivers = true): Promise<T> {
@@ -205,7 +211,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
         this.#assertDeclared(ctx);
         return await step();
       } catch (err) {
-        if (err instanceof ReadTooLargeError) {
+        if (isFileRefusal(err)) {
           this.#undelivered = delivers ? undefined : (this.#undelivered ?? err);
           throw err;
         }
@@ -219,7 +225,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
     this.#tail = result.then(
       () => undefined,
       (err: unknown) => {
-        if (!(err instanceof ReadTooLargeError)) throw err;
+        if (!isFileRefusal(err)) throw err;
       }
     );
     this.#tail.catch(() => {
@@ -286,7 +292,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
     try {
       next = this.#dialectAst.parse(content);
     } catch {
-      throw dialectError(`could not parse "${this.#path}"`);
+      throw dialectParseError(this.#path);
     }
     // The drained directive prints the AST it was built from; fix its content before retiring it.
     if (this.#openDirective?.op === "modify") void this.#openDirective.modify.content;

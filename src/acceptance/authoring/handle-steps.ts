@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import type { FunctionDeclaration, SourceFile } from "ts-morph";
 import * as commons from "../../commons/index.ts";
-import { ReadTooLargeError } from "../../commons/index.ts";
+import { DialectParseError, ReadTooLargeError } from "../../commons/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -111,6 +111,11 @@ export const HANDLE_STEPS: readonly StepDefinition[] = [
     run: (world, [handle]) => recordOutcome(world, handle as string, (h) => h),
   },
   {
+    phrase: 'the author adds the import "{name}" from "{module}" through the Dialect handle "{handle}" and records the outcome',
+    run: (world, [name, module, handle]) =>
+      recordOutcome(world, handle as string, (h) => h.addImport(name as string, module as string)),
+  },
+  {
     phrase: 'the author reads through the Dialect handle "{handle}" and records the outcome',
     run: (world, [handle]) => recordOutcome(world, handle as string, (h) => h.read()),
   },
@@ -161,6 +166,17 @@ export const HANDLE_STEPS: readonly StepDefinition[] = [
           world.outcome = { rejection } satisfies Outcome;
         }
       }),
+  },
+  {
+    phrase: 'the recorded outcome is a parse error naming the path "{path}"',
+    run: async (world, [path]) => {
+      await ranRun(world);
+      const outcome = world.outcome as Outcome | undefined;
+      if (outcome === undefined || !("rejection" in outcome)) throw new Error("no rejection was recorded");
+      expect(outcome.rejection).toBeInstanceOf(DialectParseError);
+      expect((outcome.rejection as DialectParseError).path).toBe(path as string);
+      expect((outcome.rejection as Error).message).toContain(`"${path as string}"`);
+    },
   },
   {
     phrase: 'the recorded outcome is a read-ceiling error naming the path "{path}", the size "{n}" bytes and the limit "{limit}" bytes',
