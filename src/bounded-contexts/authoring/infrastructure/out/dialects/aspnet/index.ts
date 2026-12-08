@@ -1,7 +1,8 @@
-import { defineDialect, defineOpPack, withOps, type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { defineDialect, defineOpPack, query, withOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { parse, print, type CsharpDocument } from "../csharp/ast.ts";
 import { csharpOps, type CsharpOps } from "../csharp/pack.ts";
 import { addService, type Lifetime, type ServiceOptions } from "./ops.ts";
+import { getServices } from "./queries.ts";
 
 export * as astLibrary from "web-tree-sitter";
 export { isValidCsharp, language, withTree } from "../csharp/ast.ts";
@@ -10,11 +11,12 @@ export type { Lifetime, ServiceOptions };
 
 type ServiceOps = {
   addService: (ast: CsharpDocument, lifetime: Lifetime, service: string, implementation?: string, options?: ServiceOptions) => void;
+  getServices: Query<CsharpDocument, [], ReturnType<typeof getServices>>;
 };
 
 type AspnetOps = CsharpOps & ServiceOps;
 
-const serviceOps = defineOpPack<CsharpDocument, ServiceOps>({ addService });
+const serviceOps = defineOpPack<CsharpDocument, ServiceOps>({ addService, getServices: query(getServices) });
 
 const aspnetDialect = withOps(defineDialect({ extensions: [".cs"], ast: { parse, print }, ops: {} }), csharpOps, serviceOps);
 
@@ -35,6 +37,9 @@ const aspnetDialect = withOps(defineDialect({ extensions: [".cs"], ast: { parse,
  * nothing (`Add<L><S>()` and `Add<L><S, S>()` are the same registration); the same pair with
  * another lifetime or with arguments such as a factory, or a file with no such place, rejects and
  * leaves the file as it is.
+ *
+ * The handle also carries the C# queries `calls`, `getUsings` and `getTypes`, and `getServices()`,
+ * which returns every `AddSingleton`, `AddScoped` and `AddTransient` invocation of the file.
  *
  * @example
  * import * as aspnet from "@pbuilder/sdk/aspnet";

@@ -68,7 +68,7 @@ export function splice(text: string, start: number, end: number, insert: string)
 }
 
 /** The type declarations at the top level of the file or inside a namespace; nested types are not targets. */
-function topLevelTypes(container: Node): Node[] {
+export function topLevelTypes(container: Node): Node[] {
   const types: Node[] = [];
   for (const child of container.namedChildren) {
     if (TYPE_DECLARATIONS.has(child.type)) types.push(child);

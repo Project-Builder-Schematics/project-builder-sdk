@@ -861,7 +861,10 @@ await csharp
 
 Named ops: `addUsing`, `addBaseType`, `addMember`, `addConstructorParameter`. `.modify(fn)` exposes
 [web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/master/lib/binding_web) and the
-C# `language`. See [the C# dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/csharp-dialect.md).
+C# `language`. The queries `calls(callee)`, `getUsings()` and `getTypes()` read the file back as
+plain data; `getTypes()` includes the attributes of each type and member. See
+[the C# dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/csharp-dialect.md) and
+[reading C# with queries](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/csharp-queries.md).
 
 ### `@pbuilder/sdk/aspnet`
 
@@ -877,7 +880,8 @@ await aspnet
   .addService("Scoped", "IOrders", "SqlOrders", { serviceFrom: "Shop.Application.Ports", implementationFrom: "Shop.Infrastructure" });
 ```
 
-See [the ASP.NET dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/aspnet-dialect.md).
+It also has the C# queries, and `getServices()` returns every `AddSingleton`, `AddScoped` and
+`AddTransient` registration of the file. See [the ASP.NET dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/aspnet-dialect.md).
 
 ### `@pbuilder/sdk/msbuild`
 
@@ -895,6 +899,8 @@ await msbuild.find("Shop.slnx").addProject("src/Shop.Api/Shop.Api.csproj", { fol
 ```
 
 Named ops: `addProjectReference`, `addProject`. `.modify(fn)` exposes [saxes](https://github.com/lddubeau/saxes).
+The queries `getProjectReferences()`, `getPackageReferences()` and `getProjects()` return the
+references of a project and the projects of a solution as plain data.
 See [the MSBuild dialect guide](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/msbuild-dialect.md).
 
 ### `@pbuilder/sdk/nestjs`

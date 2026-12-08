@@ -94,6 +94,79 @@ msbuild.find("Shop.slnx").addProject("src/Shop.Api/Shop.Api.csproj", { folder: "
 // </Solution>
 ```
 
+## Queries
+
+A query reads the file and returns plain data. It never changes the file, so it emits no
+directive, and its result is the same after a JSON round trip. Each entry has a 1-based `line` and
+`column` for the `<` that starts the element. Attribute values come back as written, with XML
+entities decoded, so `..\Core\Core.csproj` keeps its backslashes. Entries follow document order,
+and a query returns `[]` when nothing matches, when the root element is not the one it reads, or
+when the file is empty. An element without the attribute a query needs (`Include` or `Path`) is
+left out.
+
+### `getProjectReferences()`
+
+Lists every `ProjectReference` of a file whose root element is `Project`, wherever it sits. Use it
+to check which projects a project depends on, for example before `addProjectReference`.
+
+```ts
+// App.csproj:
+// <Project Sdk="Microsoft.NET.Sdk">
+//   <ItemGroup>
+//     <ProjectReference Include="..\Core\Core.csproj" />
+//   </ItemGroup>
+// </Project>
+const refs = await msbuild.find("App.csproj").getProjectReferences();
+// [{ path: "..\\Core\\Core.csproj", conditional: false, line: 3, column: 5 }]
+```
+
+Returns `{ path, conditional, line, column }[]`. `path` is the `Include` attribute, and
+`conditional` is `true` when the element or the `ItemGroup` that holds it has a `Condition`
+attribute. A `Condition` on any other ancestor, such as a `Choose` branch, is not read.
+
+### `getPackageReferences()`
+
+Lists every `PackageReference` of a file whose root element is `Project`. Use it to check the
+packages a project depends on and their versions.
+
+```ts
+// <ItemGroup>
+//   <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+//   <PackageReference Include="Serilog" />
+// </ItemGroup>
+const packages = await msbuild.find("App.csproj").getPackageReferences();
+// [{ name: "Newtonsoft.Json", version: "13.0.1", conditional: false, line: 2, column: 3 },
+//  { name: "Serilog", conditional: false, line: 3, column: 3 }]
+```
+
+Returns `{ name, version?, conditional, line, column }[]`. `name` is the `Include` attribute.
+`version` is the `Version` attribute, or the trimmed text of a `Version` child element, and is
+absent when the reference has neither, as with central package management. The query reads the
+reference itself and never `Directory.Packages.props`. `conditional` follows
+`getProjectReferences()`.
+
+### `getProjects()`
+
+Lists every `Project` of a `.slnx` file whose root element is `Solution`. Use it to check which
+projects a solution holds and in which solution folder.
+
+```ts
+// App.slnx:
+// <Solution>
+//   <Project Path="src/App/App.csproj" />
+//   <Folder Name="/tests/">
+//     <Project Path="tests/App.Tests/App.Tests.csproj" />
+//   </Folder>
+// </Solution>
+const projects = await msbuild.find("App.slnx").getProjects();
+// [{ path: "src/App/App.csproj", line: 2, column: 3 },
+//  { path: "tests/App.Tests/App.Tests.csproj", folder: "/tests/", line: 4, column: 5 }]
+```
+
+Returns `{ path, folder?, line, column }[]`. `path` is the `Path` attribute and `folder` is the
+`Name` of the nearest enclosing `Folder`, absent for a project outside any folder. A file whose
+root element is not `Solution`, such as a `.csproj`, returns `[]`.
+
 ## Rejections
 
 Every rejection throws before the file changes, with the `dialect operation failed: ` prefix and

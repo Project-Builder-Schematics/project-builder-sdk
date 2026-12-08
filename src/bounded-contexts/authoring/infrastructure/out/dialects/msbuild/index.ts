@@ -1,16 +1,27 @@
-import { defineDialect, defineOpPack, withOps, type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { defineDialect, defineOpPack, query, withOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { parse, print, type MsbuildDocument } from "./ast.ts";
 import { addProject, addProjectReference, type ProjectOptions } from "./ops.ts";
+import { getPackageReferences, getProjectReferences, getProjects } from "./queries.ts";
 
 export * as astLibrary from "saxes";
 export type { MsbuildDocument, ProjectOptions };
+export type { PackageReferenceEntry, ProjectReferenceEntry, SolutionProjectEntry } from "./queries.ts";
 
 type MsbuildOps = {
   addProjectReference: (ast: MsbuildDocument, path: string) => void;
   addProject: (ast: MsbuildDocument, path: string, options?: ProjectOptions) => void;
+  getProjectReferences: Query<MsbuildDocument, [], ReturnType<typeof getProjectReferences>>;
+  getPackageReferences: Query<MsbuildDocument, [], ReturnType<typeof getPackageReferences>>;
+  getProjects: Query<MsbuildDocument, [], ReturnType<typeof getProjects>>;
 };
 
-const opsPack = defineOpPack<MsbuildDocument, MsbuildOps>({ addProjectReference, addProject });
+const opsPack = defineOpPack<MsbuildDocument, MsbuildOps>({
+  addProjectReference,
+  addProject,
+  getProjectReferences: query(getProjectReferences),
+  getPackageReferences: query(getPackageReferences),
+  getProjects: query(getProjects),
+});
 
 const msbuildDialect = withOps(
   defineDialect({ extensions: [".csproj", ".props", ".targets", ".slnx"], ast: { parse, print }, ops: {} }),

@@ -18,6 +18,6 @@ describe("subpath resolves with the exact op-set", () => {
     });
     await run(undefined, { client });
 
-    expect(opKeys).toEqual(["addBaseType", "addConstructorParameter", "addMember", "addUsing"]);
+    expect(opKeys).toEqual(["addBaseType", "addConstructorParameter", "addMember", "addUsing", "calls", "getTypes", "getUsings"]);
   });
 });
