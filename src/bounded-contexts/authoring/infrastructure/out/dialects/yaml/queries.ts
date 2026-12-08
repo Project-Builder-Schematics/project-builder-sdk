@@ -95,7 +95,7 @@ const uncomment = (text: string | null | undefined): string | undefined =>
  */
 export function getValue(ast: YamlStream, path: YamlPath, options?: DocumentOption): YamlNodeInfo | undefined {
   assertPath("getValue", path);
-  const index = options?.document;
+  const index = options?.document ?? 0;
   if (typeof index === "number" && Number.isInteger(index) && index >= ast.documents.length) {
     return undefined;
   }

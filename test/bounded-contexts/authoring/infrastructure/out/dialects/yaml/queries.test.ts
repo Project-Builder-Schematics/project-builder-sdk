@@ -38,6 +38,18 @@ describe("getValue (A-159)", () => {
   });
 
   it.each([
+    ["", undefined],
+    ["", { document: 0 }],
+    ["# only a comment\n", undefined],
+  ])("reads nothing from a file with no document: %p %p", async (source, options) => {
+    const { result, outcome } = await read(source, ["kind"], options);
+    expect(outcome.error).toBeUndefined();
+    expect(result).toBeUndefined();
+    expect(outcome.modifies).toBe(0);
+    expect(outcome.after).toBe(source);
+  });
+
+  it.each([
     ["a missing key", ["nope"]],
     ["an out-of-range index", ["list", 5]],
     ["a segment through a scalar", ["name", "x"]],
