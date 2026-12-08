@@ -6,6 +6,17 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.31.1
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### YAML getValue reads an empty file
+
+- **Fixed**: `getValue` of the YAML dialect threw "document 0 is out of range" on a file with no
+  document, such as an empty file or one that holds only comments, when the call named no
+  `document`. It now returns `undefined`, as it already did for any other index past the last
+  document (A-159).
+
 ## 0.31.0
 
 No wire frame changes in this release. The runner takes a new optional flag, `--dialect-settings`,
