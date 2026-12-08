@@ -49,7 +49,7 @@ function isGiven(record: { [key: string]: unknown }, key: string): boolean {
 }
 
 /**
- * A-150: the input the factory receives. A declared input with no value takes its `default`,
+ * A-161: the input the factory receives. A declared input with no value takes its `default`,
  * whatever `required` says; one with neither has no key. Keys are defined, never assigned, so a
  * hostile `__proto__` key cannot reach a prototype.
  */
@@ -77,7 +77,7 @@ export function validateInput(schema: Schema, input: unknown, imposed: readonly 
 
   for (const property of schema.properties) {
     if (!isGiven(record, property.key)) {
-      // A-150: an input without `required` is required; a default, applied by `withDefaults`
+      // A-161: an input without `required` is required; a default, applied by `withDefaults`
       // before this check, has already satisfied it.
       if (property.required !== false) findings.push({ kind: "missing", field: property.key });
       continue;

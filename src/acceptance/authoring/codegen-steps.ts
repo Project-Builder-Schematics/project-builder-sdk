@@ -37,11 +37,11 @@ function declare(
   return dir;
 }
 
-/** A-150: `unset` leaves the `required` key out. */
+/** A-161: `unset` leaves the `required` key out. */
 const REQUIRED: Record<string, Record<string, unknown>> = { unset: {}, true: { required: true }, false: { required: false } };
 
 /**
- * A-150: a schematic whose `schema.json` declares one input, for codegen and for a factory run;
+ * A-161: a schematic whose `schema.json` declares one input, for codegen and for a factory run;
  * the run validates its input against that `schema.json`, as the factory's own package does.
  */
 function declareRequired(world: World, name: string, input: string, type: string, required: string, extra: Record<string, unknown> = {}): void {
@@ -139,7 +139,7 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
   },
   {
     // The Input a parent passes is optional in a key when the schematic's own Input type makes it
-    // optional, or when the registry lifts it with Partial<Pick<...>> (A-150).
+    // optional, or when the registry lifts it with Partial<Pick<...>> (A-161).
     phrase: 'the generated typed invoke of the schematic "{name}" takes the input "{input}" as "{presence}"',
     run: (world, [name, input, presence]) => {
       const root = world.codegenProject as string | undefined;

@@ -62,7 +62,7 @@ function sanitizeLabelForComment(label: string): string {
 
 function emitProperty(property: SchemaProperty): string {
   const key = emitPropertyKey(property.key);
-  // A-150: the factory always receives an input with a default, so only an input that says
+  // A-161: the factory always receives an input with a default, so only an input that says
   // `required: false` and has no default is optional.
   const optional = property.required === false && property.default === undefined ? "?" : "";
   const type = emitPropertyType(property);
@@ -128,7 +128,7 @@ export interface InvokeRegistryEntry {
   typesPath: string;
   /** Whether that file exports a Result type. */
   result: boolean;
-  /** The inputs with a default, non-optional in the factory's Input but optional to a parent (A-150). */
+  /** The inputs with a default, non-optional in the factory's Input but optional to a parent (A-161). */
   defaulted: readonly string[];
 }
 

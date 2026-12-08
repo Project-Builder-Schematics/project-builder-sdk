@@ -38,7 +38,7 @@ export interface GenerateResult {
   digest: string;
   /** Whether the generated file exports a Result type. */
   result: boolean;
-  /** The inputs with a default, which a parent may leave out of a typed invoke (A-150). */
+  /** The inputs with a default, which a parent may leave out of a typed invoke (A-161). */
   defaulted: string[];
 }
 

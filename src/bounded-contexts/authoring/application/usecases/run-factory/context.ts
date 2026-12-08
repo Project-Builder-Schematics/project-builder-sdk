@@ -187,7 +187,7 @@ function emptySchemaWarning(pkg: PackageRun): string {
 // a corrupt/unreadable schema file, only for author-input rejections (invalid-input /
 // reserved-name). A parsed-but-empty schema (zero declared properties) is distinct from no
 // schema at all (REQ-RBV-05.2) — it warns and skips validation, it does not opt out.
-// Returns the input the factory receives: with the schema's defaults applied (A-150).
+// Returns the input the factory receives: with the schema's defaults applied (A-161).
 function validateAtRunBoundary(pkg: PackageRun, input: unknown, imposed: readonly string[]): { schema?: Schema; input: unknown } {
   let raw: string | undefined;
   try {

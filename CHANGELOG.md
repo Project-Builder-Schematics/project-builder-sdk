@@ -12,7 +12,7 @@ for them, not a summary claiming no migration is needed.
 
 - **Fixed**: the factory's validator now applies each input's `default` before it checks the
   input, for the root and for an invoked child alike, so a default satisfies an input that gets
-  no value whatever `required` says (A-150). Before, a child that got no value for a defaulted
+  no value whatever `required` says (A-161). Before, a child that got no value for a defaulted
   input failed or ran without it.
 - **Changed**: a required input with no value and no default fails with
   `invalid input: <name> is missing`. It used to fail with the type error

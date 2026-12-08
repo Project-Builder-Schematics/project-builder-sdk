@@ -9,7 +9,7 @@
 //
 // Message literals are REQ-AEC-09's single source of truth (slices Load-bearing literals),
 // UNCHANGED by this upgrade — only the thrown value's shape changed, not its text:
-// `invalid input: {field} is missing` (missing, A-150);
+// `invalid input: {field} is missing` (missing, A-161);
 // `invalid input: {field} must be {expectedType}` (wrong-type);
 // `invalid input: {field} is a reserved or disallowed key` (excess/reserved-input-key/
 // proto-key — branch→template mapping, all three collapse to one template);
