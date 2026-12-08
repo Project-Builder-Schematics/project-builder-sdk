@@ -6,6 +6,21 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.30.2
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### TypeScript queries are linear in large files
+
+- **Fixed**: a query of the TypeScript, React or Angular dialect that follows a `let` or `var`
+  variable to its value (such as `calls`, `assignments` or `jsxAttributes`) scanned every
+  assignment in the file once for each variable it followed, so a large file took time quadratic in its size. The assignments are now
+  scanned once per file: `calls()` over a vendored three.js (853 KB) drops from 19 s to 1.5 s,
+  with the same results.
+- **Fixed**: after an op added a reassignment of a variable that an earlier query had already
+  read, a later query on the same handle still reported the variable as constant. It now sees
+  the reassignment.
+
 ## 0.30.1
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.
