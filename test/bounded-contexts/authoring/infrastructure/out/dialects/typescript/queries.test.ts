@@ -7,6 +7,15 @@ import { makeSpyClient, collectModifies } from "../../../../../../support/spy-cl
 
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
+describe("resolution in JavaScript files (A-140)", () => {
+  it("resolves a same-file const in a .js file as in a .ts file", () => {
+    const source = 'const alg = "md5";\ncrypto.createHash(alg);\nconst o = { secure: false };\nres.cookie("n", v, o);\n';
+    const lastArgs = (ast: Parameters<typeof calls>[0]) => calls(ast).map((call) => call.args.at(-1));
+    expect(json(lastArgs(parseJs(source)))).toEqual(json(lastArgs(parse(source))));
+    expect(calls(parseJs(source), "crypto.createHash")[0]!.args[0]).toEqual({ text: "alg", constant: true, value: "md5" });
+  });
+});
+
 describe("calls (A-141)", () => {
   it("returns each call of the callee with its arguments", () => {
     const source = 'import jwt from "jsonwebtoken";\nconst opts = { algorithms: ["HS256"], ...extra };\njwt.verify(token, key, opts);\n';
