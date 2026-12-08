@@ -10,6 +10,7 @@ import { GLOB_STEPS } from "./authoring/glob-steps.ts";
 import { HANDLE_STEPS } from "./authoring/handle-steps.ts";
 import { SESSION_STEPS } from "./authoring/session-steps.ts";
 import { ROOT_RESULT_STEPS } from "./execution/root-result-steps.ts";
+import { DIALECT_SETTINGS_REPORT_STEPS } from "./runner-hosting/dialect-settings-report-steps.ts";
 import { RUNNER_MANIFEST_STEPS } from "./runner-hosting/runner-manifest-steps.ts";
 import { INVOKE_STEPS } from "./authoring/invoke-steps.ts";
 import type { StepDefinition } from "./runner/steps.ts";
@@ -31,5 +32,6 @@ export const STEP_DEFINITIONS: readonly StepDefinition[] = [
   ...CODEGEN_STEPS,
   ...EVALUATION_STEPS,
   ...RUNNER_MANIFEST_STEPS,
+  ...DIALECT_SETTINGS_REPORT_STEPS,
   ...INVOKE_STEPS,
 ];

@@ -160,6 +160,15 @@ function isInside(root: string, file: string): boolean {
   }
 }
 
+/**
+ * The file a declared dialect loads from: the base file of a local one, and for a published one
+ * the file its name resolves to from `anchor`, the same resolution a factory's own `import` gets.
+ * `anchor` is a file URL or an absolute path. Throws when the name does not resolve.
+ */
+export function declaredDialectFile(dialect: DeclaredDialect, anchor: string): string {
+  return dialect.kind === "local" ? dialect.path : resolveSpecifierPath(dialect.name, anchor);
+}
+
 function resolvesInside(dialect: DeclaredDialect, factoryUrl: string, resolveSpecifier: (specifier: string, anchorUrl: string) => string): boolean {
   if (dialect.kind === "local") return isInside(dialect.root, dialect.path);
   try {

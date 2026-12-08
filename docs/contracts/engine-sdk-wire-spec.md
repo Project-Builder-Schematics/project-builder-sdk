@@ -213,6 +213,43 @@ rejection). The bridge carries the same object as `BridgeParams.dialectSettings`
 the same flag. The runner manifest lists the declared settings of the built-in dialects under
 `dialectSettings`, beside `dialects`.
 
+## Describing a Dialect (`--describe-dialect`, A-165 / CA-41)
+
+`--describe-dialect <json>` is a mode of its own. The runner loads one author-defined dialect, prints
+the settings schema it declares, and exits. It runs no factory, reads no stdin and sends no frame.
+The value is one entry in the shape of an item of `--dialects`: `{name, version, root}` or
+`{kind: "local", name, root, path}`. The only other flag the mode takes is `--project-root`; any
+other flag, `--factory` included, fails as an unrecognized flag (exit 1). Runners older than 0.32.0
+do not know the flag and refuse it, so a CLI picks the mode by the SDK version of the workspace.
+
+The runner checks the entry as it does for `--dialects`, resolution-only, then imports it. A
+published dialect's `name` is resolved from `root`, and a local dialect is read from `path`. The
+dialect is the export of the module whose `name` equals the entry's `name`, under any export name.
+
+On success stdout carries one JSON document and a newline, and nothing else:
+
+```json
+{"dialect":"@acme/ini","settings":{"comments":{"values":["semicolon","hash"],"default":"semicolon","workspaceFile":false}}}
+```
+
+Each setting has the shape of an entry of `dialectSettings` in `dist/runner-manifest.json`, so one
+decoder reads both: `values` for a setting with allowed values, otherwise `type`; `default` when
+the dialect declares one; and `workspaceFile`. A dialect that declares no settings prints
+`"settings":{}`. Whatever the dialect prints to stdout while it loads goes to stderr, as in a run.
+
+On failure stdout stays empty and stderr carries one bounded line that names the dialect. It never
+echoes the entry, and paths in a thrown message are scrubbed (REQ-WPS-07). The exit code and line
+are:
+
+| Exit | Line |
+|---|---|
+| 1 | `pbuilder-runner: --describe-dialect must be one JSON {name, version, root} or {kind: "local", name, root, path} string` |
+| 1 | `pbuilder-runner: dialect "<name>" could not be loaded: its base file is missing or outside its folder` (local) |
+| 1 | `pbuilder-runner: dialect "<name>" could not be loaded: it does not resolve inside the package the Lock pins` (published) |
+| 1 | `pbuilder-runner: dialect "<name>" could not be resolved or loaded` (a module that cannot be found or does not parse) |
+| 1 | `pbuilder-runner: dialect "<name>": its entry exports no dialect with that name` |
+| 4 | `pbuilder-runner: dialect "<name>" threw while it loaded: <message>` (the module throws at its top level, or `defineDialect` refuses its settings declaration) |
+
 ## Root Role and Name (`--role`, `--name`, CA-19)
 
 `--role <role>` and `--name <collection:schematic>` are optional, and the engine passes each as
@@ -275,10 +312,10 @@ The note and the exit code (2) are unchanged.
 | Code | Meaning |
 |---|---|
 | 0 | success — the factory run completed and its intent was accepted |
-| 1 | validation failure — bad argv, an invalid/mismatched greeting, a bridge contract version mismatch (`BridgeVersionMismatchError`, BRB-01.2), a rejected factory pointer, a rejected export, a failed single-instance probe, a malformed `--dialects`, `--role evaluation` without `--name`, a declared dialect resolving outside its pinned `root`, or a local dialect's base file outside its folder, an oversize/malformed `--input-file`, a factory module that cannot be FOUND OR LOADED (`ERR_MODULE_NOT_FOUND`, Bun's `ResolveMessage`/`BuildMessage` shapes, or a `SyntaxError` from the factory import — a module that never RAN, distinct from the module's own top-level code throwing during import, which is exit 4), or an `AuthoringError` whose `origin` **is** `"authoring-rejected"` (an SDK-side authoring misuse: `outside-session`, `invalid-input`, `reserved-name`, `invalid-result`, `source-*`) |
+| 1 | validation failure — bad argv, an invalid/mismatched greeting, a bridge contract version mismatch (`BridgeVersionMismatchError`, BRB-01.2), a rejected factory pointer, a rejected export, a failed single-instance probe, a malformed `--dialects`, `--role evaluation` without `--name`, a malformed `--describe-dialect`, a dialect that `--describe-dialect` cannot load or finds no dialect in, a declared dialect resolving outside its pinned `root`, or a local dialect's base file outside its folder, an oversize/malformed `--input-file`, a factory module that cannot be FOUND OR LOADED (`ERR_MODULE_NOT_FOUND`, Bun's `ResolveMessage`/`BuildMessage` shapes, or a `SyntaxError` from the factory import — a module that never RAN, distinct from the module's own top-level code throwing during import, which is exit 4), or an `AuthoringError` whose `origin` **is** `"authoring-rejected"` (an SDK-side authoring misuse: `outside-session`, `invalid-input`, `reserved-name`, `invalid-result`, `source-*`) |
 | 2 | emit-rejection / host refusal — an `AuthoringError` whose `origin` is NOT `"authoring-rejected"`, an `IntentRejectedError` (the host answered `ir.commit`/`ir.discard`/`tree.read` with an error envelope), or a `ReadTooLargeError` (`tree.read` answered `-32007`); the error's own message surfaces in the runner's bounded stderr note |
 | 3 | transport fault — a `TransportFault` (`kind`: `malformed`, `desync` (reserved: currently indistinguishable from and reported as `malformed`), `oversize`, `timeout`, or `eof`), including one at GREETING time (a malformed/oversize/EOF-truncated first frame), no greeting within `GREETING_TIMEOUT_MS`, or stdin closed before any frame |
-| 4 | crash — anything else: a non-`AuthoringError`/non-`TransportFault` thrown value, including the author's factory module throwing at its own top level during import |
+| 4 | crash — anything else: a non-`AuthoringError`/non-`TransportFault` thrown value, including the author's factory module, or the dialect that `--describe-dialect` loads, throwing at its own top level during import |
 
 Classification reads ONLY the terminal error's own identity (`instanceof` checks) — it NEVER
 consults `.cause`. A double-fault (e.g. a `discard()` call that itself fails while unwinding

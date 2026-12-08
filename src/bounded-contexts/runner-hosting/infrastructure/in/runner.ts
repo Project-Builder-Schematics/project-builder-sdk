@@ -13,10 +13,11 @@
 // SEC-07 (single-instance probe, before import), and EXC-01/02 (exit-code taxonomy via
 // exit-codes.ts). RUN-05/RUN-08/SEC-02 are S-000/S-003 territory, unchanged here.
 
-import { dirname, isAbsolute } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync, statSync } from "node:fs";
 import { defineFactory, describeFactory, type RunDialectSettings, type SettingsLayer } from "../../../authoring/application/usecases/run-factory/context.ts";
+import { describeSettings } from "../../../authoring/application/usecases/describe-dialect/describe-settings.ts";
 import { authoringOrigin, describeJsonSyntaxError } from "../../../authoring/application/usecases/run-factory/driving.ts";
 import { FrameReader, FrameFault } from "../../../../acl/irwire/frame-reader.ts";
 import { WIRE_PROTOCOL_VERSION, isStructurallyValidGreeting, versionMatches } from "../../../../shared-kernel/wire-protocol.ts";
@@ -30,8 +31,9 @@ import {
 } from "../../../../acl/irwire/stdio-engine-client.ts";
 import { boundMessage, composeWithToken, scrubAbsolutePaths, toProjectRelativePath } from "../../../../platform/error-text.ts";
 import { parseFactoryPointer, validateFactoryUrl, resolveFactoryExport } from "./factory-pointer.ts";
-import { probeDeclaredDialects, probeSingleInstance, type DeclaredDialect } from "./single-instance-probe.ts";
+import { declaredDialectFile, probeDeclaredDialects, probeSingleInstance, type DeclaredDialect } from "./single-instance-probe.ts";
 import { classifyExitCode } from "./exit-codes.ts";
+
 import { nodePackageFilesUnder } from "../../../authoring/infrastructure/out/fs/package-files.ts";
 
 export interface RunnerIo {
@@ -41,6 +43,8 @@ export interface RunnerIo {
   writeFrame: (value: unknown) => void;
   /** Bounded operator-visible notes (stderr on the spawned path). Never the wire. */
   writeStderr: (text: string) => void;
+  /** Writes the document `--describe-dialect` prints (stdout on the spawned path). */
+  writeText?: (text: string) => void;
   /** How long to wait for the host's `ready` frame; `GREETING_TIMEOUT_MS` when absent. */
   greetingTimeoutMs?: number;
 }
@@ -119,6 +123,17 @@ function fields(entry: unknown, keys: readonly string[]): Record<string, string>
 // A-16 / CA-5 / CA-18: the dialects the Frame's library declares, as the engine read them from the
 // Lock. An entry without `kind` is a published dialect. The value is never echoed: it holds
 // absolute paths.
+function parseDialectEntry(entry: unknown): DeclaredDialect | undefined {
+  const kind = typeof entry === "object" && entry !== null ? (entry as { kind?: unknown }).kind : undefined;
+  if (kind === "local") {
+    const local = fields(entry, ["name", "root", "path"]);
+    return local === undefined ? undefined : { kind: "local", name: local.name!, root: local.root!, path: local.path! };
+  }
+  if (kind !== undefined) return undefined;
+  const published = fields(entry, ["name", "version", "root"]);
+  return published === undefined ? undefined : { name: published.name!, version: published.version!, root: published.root! };
+}
+
 function parseDialects(value: string): DeclaredDialect[] | undefined {
   let parsed: unknown;
   try {
@@ -129,20 +144,47 @@ function parseDialects(value: string): DeclaredDialect[] | undefined {
   if (!Array.isArray(parsed)) return undefined;
   const dialects: DeclaredDialect[] = [];
   for (const entry of parsed) {
-    const kind = typeof entry === "object" && entry !== null ? (entry as { kind?: unknown }).kind : undefined;
-    if (kind === "local") {
-      const local = fields(entry, ["name", "root", "path"]);
-      if (local === undefined) return undefined;
-      dialects.push({ kind: "local", name: local.name!, root: local.root!, path: local.path! });
-    } else if (kind === undefined) {
-      const published = fields(entry, ["name", "version", "root"]);
-      if (published === undefined) return undefined;
-      dialects.push({ name: published.name!, version: published.version!, root: published.root! });
-    } else {
-      return undefined;
-    }
+    const dialect = parseDialectEntry(entry);
+    if (dialect === undefined) return undefined;
+    dialects.push(dialect);
   }
   return dialects;
+}
+
+const DESCRIBE_SHAPE =
+  'pbuilder-runner: --describe-dialect must be one JSON {name, version, root} or {kind: "local", name, root, path} string';
+
+interface DescribeRequest {
+  dialect: DeclaredDialect;
+  projectRoot: string;
+}
+
+// CA-41: `--describe-dialect <json>`, one entry shaped like an item of `--dialects`, is a mode of its
+// own. It takes only `--project-root` besides, and any other flag fails closed. Undefined when the
+// flag is absent, so argv goes on to parseArgv.
+function parseDescribeArgv(argv: string[]): DescribeRequest | { error: string } | undefined {
+  if (!argv.some((arg, i) => i % 2 === 0 && arg === "--describe-dialect")) return undefined;
+  let dialect: DeclaredDialect | undefined;
+  let projectRoot: string | undefined;
+  for (let i = 0; i < argv.length; i += 2) {
+    const flag = argv[i]!;
+    const value = argv[i + 1];
+    if (value === undefined) return { error: `pbuilder-runner: missing value for flag "${flag}"` };
+    if (flag === "--describe-dialect") {
+      try {
+        dialect = parseDialectEntry(JSON.parse(value));
+      } catch {
+        dialect = undefined;
+      }
+      if (dialect === undefined) return { error: DESCRIBE_SHAPE };
+    } else if (flag === "--project-root") {
+      if (!isAbsolute(value)) return { error: "pbuilder-runner: --project-root must be an absolute path" };
+      projectRoot = value;
+    } else {
+      return { error: composeWithToken("pbuilder-runner: unrecognized flag ", flag) };
+    }
+  }
+  return { dialect: dialect!, projectRoot: projectRoot ?? process.cwd() };
 }
 
 // REQ-RUN-01: `--factory <url>#<export>` required; exactly one of `--input <json>` XOR
@@ -282,6 +324,14 @@ function isModuleLoadFailure(err: unknown): boolean {
   return false;
 }
 
+// SANCTIONED-FACTORY-IMPORT — the ONE dynamic import() Constraint 2 permits in the runner
+// closure, and the deliberate author-code boundary: the factory, and the dialect that
+// `--describe-dialect` loads. The sanction is per-SITE, not per-file: a second import()
+// anywhere, including in this file, fails the build (fit-42).
+async function importAuthorModule(url: string): Promise<Record<string, unknown>> {
+  return (await import(url)) as Record<string, unknown>;
+}
+
 // REQ-SEC-02: the composition root's own reentrancy guard. A single spawned process (the
 // direct-argv path) only ever calls runRunner once by construction; the bridge is the
 // realistic reentrant caller (a single long-lived engine process CAN dynamic-import and
@@ -321,7 +371,54 @@ export async function runRunner(argv: string[], io: RunnerIo): Promise<number> {
   }
 }
 
+// CA-41: loads one dialect and prints the settings schema it declares. It runs no factory and
+// reads no wire; the failure names the dialect and what went wrong, never a path or the entry.
+async function describeDialect({ dialect, projectRoot }: DescribeRequest, io: RunnerIo): Promise<number> {
+  const fail = (code: number, cause: string): number => {
+    note(io, composeWithToken("pbuilder-runner: dialect ", JSON.stringify(dialect.name), cause));
+    return code;
+  };
+  if (io.writeText === undefined) {
+    note(io, "pbuilder-runner: --describe-dialect needs a writer for stdout");
+    return 1;
+  }
+  const anchor = join(dialect.root, "package.json");
+  if (!probeDeclaredDialects(anchor, [dialect]).ok) {
+    return fail(
+      1,
+      dialect.kind === "local"
+        ? " could not be loaded: its base file is missing or outside its folder"
+        : " could not be loaded: it does not resolve inside the package the Lock pins"
+    );
+  }
+  const file = new URL("file:///");
+  file.pathname = declaredDialectFile(dialect, anchor);
+  const url = file.href;
+
+  let moduleNamespace: Record<string, unknown>;
+  try {
+    moduleNamespace = await importAuthorModule(url);
+  } catch (err) {
+    if (isModuleLoadFailure(err)) return fail(1, " could not be resolved or loaded");
+    const reason = err instanceof Error ? scrubAbsolutePaths(err.message, projectRoot) : "a value that is not an error";
+    return fail(4, ` threw while it loaded: ${reason}`);
+  }
+  const document = describeSettings(moduleNamespace, dialect.name);
+  if (document === undefined) return fail(1, ": its entry exports no dialect with that name");
+  io.writeText(document);
+  return 0;
+}
+
 async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: FrameReader }): Promise<number> {
+  const describe = parseDescribeArgv(argv);
+  if (describe !== undefined) {
+    if ("error" in describe) {
+      note(io, describe.error);
+      return 1;
+    }
+    return await describeDialect(describe, io);
+  }
+
   const parsed = parseArgv(argv);
   if ("error" in parsed) {
     note(io, parsed.error);
@@ -417,10 +514,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
 
   let moduleNamespace: Record<string, unknown>;
   try {
-    // SANCTIONED-FACTORY-IMPORT — the ONE dynamic import() Constraint 2 permits in the runner
-    // closure, and the deliberate author-code boundary. The sanction is per-SITE, not
-    // per-file: a second import() anywhere, including in this file, fails the build (fit-42).
-    moduleNamespace = (await import(moduleUrl)) as Record<string, unknown>;
+    moduleNamespace = await importAuthorModule(moduleUrl);
   } catch (err) {
     if (isModuleLoadFailure(err)) {
       note(io, "pbuilder-runner: factory module could not be resolved or loaded");
