@@ -6,6 +6,20 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.29.1
+
+No wire frame changes in this release. Run it with CLI v0.24.0 or later.
+
+### Queries resolve constants in JavaScript files
+
+- **Fixed**: in a `.js`, `.mjs`, `.cjs` or `.jsx` file no query followed a same-file `const` to its
+  initializer, so `const alg = "md5"; crypto.createHash(alg)` read as not constant and an object
+  passed through a variable came back without `properties`. The TypeScript and React parsers left
+  JavaScript files out of the TypeScript program, where identifiers get no symbol. Both now set
+  `allowJs`, and a JavaScript file reads as the same source does in a `.ts` file (#341, #342).
+  An evaluator built on 0.29.0 that refuses a constant may have reported a fixed value in a
+  JavaScript file as user input; run it again on 0.29.1.
+
 ## 0.29.0
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.
