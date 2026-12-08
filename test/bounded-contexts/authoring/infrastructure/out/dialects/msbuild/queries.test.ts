@@ -135,3 +135,23 @@ describe("getProjects (A-157)", () => {
     expect(print(doc)).toBe(SOLUTION);
   });
 });
+
+describe("entry positions", () => {
+  it("places the entries of a file in time linear in their number", () => {
+    function timeQuery(count: number): number {
+      const items = Array.from({ length: count }, (_, i) => `    <PackageReference Include="P${i}" Version="1.0.${i}" />`).join("\r\n");
+      const doc = parse(`<Project Sdk="Microsoft.NET.Sdk">\r\n  <ItemGroup>\r\n${items}\r\n  </ItemGroup>\r\n</Project>\r\n`);
+      const start = performance.now();
+      const entries = getPackageReferences(doc);
+      const elapsed = performance.now() - start;
+      expect(entries).toHaveLength(count);
+      expect(entries.at(-1)).toEqual({ name: `P${count - 1}`, version: `1.0.${count - 1}`, conditional: false, line: count + 2, column: 5 });
+      return elapsed;
+    }
+    timeQuery(1000);
+    const small = timeQuery(10000);
+    const large = timeQuery(40000);
+    // Four times the entries: about 4x the time when linear, about 16x when quadratic.
+    expect(large / small).toBeLessThan(9);
+  });
+});
