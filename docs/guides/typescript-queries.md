@@ -26,6 +26,12 @@ queries. On a JavaScript file (`.js`, `.mjs`, `.cjs`) two ops refuse, because th
 TypeScript syntax: `addTypeImport`, and `addClassProperty` with `scope` or `readonly`. Every other
 op and every query works there as it does on a `.ts` file.
 
+### Reading settings
+
+`jsx` and `target` set how these files are read, and a `tsconfig` setting takes them from the
+workspace. React, NestJS and Angular files read with the same settings. See
+[dialect settings](./authoring-a-dialect.md#dialect-settings).
+
 ## What every query returns
 
 - Plain data that serializes to JSON, never an AST node. For a node, use `.inspect()`.

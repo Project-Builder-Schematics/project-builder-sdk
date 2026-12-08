@@ -185,6 +185,34 @@ any other author-defined dialect fails the factory when it ends, naming the dial
 is written (exit 4, as every dialect rejection). The bridge carries the same list as
 `BridgeParams.dialects` and converts it to the same flag.
 
+## Dialect Settings (`--dialect-settings`, A-163 to A-167 / CA-35 / CA-40)
+
+`--dialect-settings <json>` is optional: a JSON object with the settings layers of the Frame. An
+absent flag means no layer sets anything, and every dialect reads with its defaults. The object has
+three optional keys:
+
+- `workspace`: a layer, the settings of the workspace.
+- `overrides`: a list of `{files, dialects}`. `files` is a list of glob patterns in the syntax of
+  E-37, matched against the workspace-relative path of the file a handle opens, and `dialects` is a
+  layer.
+- `schematic`: a layer, the settings of the schematic that runs.
+
+A layer maps a dialect name to an object of its settings, for example
+`{"typescript": {"jsx": "react-jsx"}}`. Any other shape, an unknown key included, fails as bad argv
+(exit 1) with fixed text that never echoes the value.
+
+The runner hands the layers to the run, and the SDK resolves the settings of each file when a
+handle opens it, in this order, each level overriding the previous one key by key: the defaults of
+the dialect, the values read from the workspace file a setting names, `workspace`, each matching
+entry of `overrides` in list order, `schematic`. A composed dialect (`react`, `angular`, `nestjs`)
+reads with the settings of its base dialect, `typescript`.
+
+A setting the dialect does not declare, or a value its declaration does not allow, fails the run
+when the handle reads the file, naming the dialect and the setting (exit 4, as every dialect
+rejection). The bridge carries the same object as `BridgeParams.dialectSettings` and converts it to
+the same flag. The runner manifest lists the declared settings of the built-in dialects under
+`dialectSettings`, beside `dialects`.
+
 ## Root Role and Name (`--role`, `--name`, CA-19)
 
 `--role <role>` and `--name <collection:schematic>` are optional, and the engine passes each as

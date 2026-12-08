@@ -19,6 +19,12 @@ export const run = async () => {
 synchronously for anything else. Every named op you chain on the handle edits the same live AST,
 and the Session emits one `modify` directive for the file.
 
+## Reading settings
+
+The `version` setting picks the YAML version the dialect reads a file with: `1.2` by default, or
+`1.1`, which reads `yes` and `no` as booleans. It changes how values read, not how the file prints.
+See [dialect settings](./authoring-a-dialect.md#dialect-settings).
+
 ## Paths, values, and the `{ document }` option
 
 - A **path** is an array: a `string` names a mapping key, a `number` indexes a sequence, and `[]`

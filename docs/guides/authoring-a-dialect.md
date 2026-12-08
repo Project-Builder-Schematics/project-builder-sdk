@@ -537,6 +537,87 @@ prototype-pollution-shaped risk applies (e.g. `__proto__`).
 
 This closes a real vulnerability class, not a hypothetical one: ts-morph writes structured-API arguments like `JsxAttributeStructure.name` and import specifiers as RAW TEXT with no escaping of its own — an op that skips validation splices whatever string it is given straight into the printed file. The shipped `@pbuilder/sdk/typescript` dialect's ops do not yet validate their name arguments (a confirmed instance of this class, retrofit pending); `@pbuilder/sdk/react`'s ops are the pattern to FOLLOW going forward, not the exception — wrap any new op that takes a splice-bound name/identifier argument in `validatedOp`.
 
+## Dialect settings
+
+A dialect can read a file differently depending on settings, such as the JSX mode of a TypeScript
+file or the YAML version of a document. A setting changes how a file is read, never how it is
+printed, so an unedited file still prints byte for byte. The settings of one file resolve when a
+handle opens it, from these levels in order, each overriding the previous one key by key:
+
+1. the default the dialect declares;
+2. the values read from the workspace file a setting names, such as a `tsconfig.json`;
+3. the workspace settings;
+4. each override whose `files` patterns match the path, in order;
+5. the settings of the schematic that runs.
+
+The runner receives the levels through `--dialect-settings` (see the
+[wire spec](../contracts/engine-sdk-wire-spec.md#dialect-settings---dialect-settings-a-163-to-a-167--ca-35--ca-40)),
+and a factory does not read them. A setting the dialect does not declare, or a value outside its
+allowed values, fails the run when the handle reads the file, naming the dialect and the setting.
+In a test, pass the levels to `runFactoryForTest` as `dialectSettings`.
+
+```ts
+import { runFactoryForTest } from "@pbuilder/sdk/testing";
+
+await runFactoryForTest(run, input, {
+  seed: { "src/app.tsx": "export const App = () => <div />;\n" },
+  dialectSettings: {
+    workspace: { typescript: { jsx: "preserve" } },
+    overrides: [{ files: ["src/legacy/**"], dialects: { typescript: { target: "es5" } } }],
+  },
+});
+```
+
+### Built-in settings
+
+| Dialect | Setting | Values | Default |
+| --- | --- | --- | --- |
+| `typescript` | `jsx` | `preserve`, `react`, `react-native`, `react-jsx`, `react-jsxdev` | `preserve` |
+| `typescript` | `target` | `es5`, `es2015` to `es2025`, `esnext` | `esnext` |
+| `typescript` | `tsconfig` | a workspace path | none |
+| `yaml` | `version` | `1.1`, `1.2` | `1.2` |
+
+The React, Angular and NestJS dialects read with the settings of `typescript`, written under that
+name. The `json`, `css`, `msbuild` and `csharp` dialects declare no settings.
+
+`tsconfig` names a file of the workspace. The dialect takes `jsx` and `target` from its
+`compilerOptions`, following relative `extends` paths inside the workspace, and any value set at
+another level wins over them. A value the table does not allow, such as `"target": "es3"`, is
+ignored and the default stands. The `jsx` setting is passed to the compiler options of the file's
+project and does not change which files parse. The `target` setting does: an identifier that needs
+a newer target fails the parse under `es5`.
+
+`.inspect()` and `.modify()` stay tied to the library. They hand you the same AST library object
+the dialect reads with, now built with the resolved settings of that file, and no setting hides it
+or gives you another one.
+
+### Declaring settings in your own dialect
+
+Pass `settings` to `defineDialect`: the allowed `values` (or a `type` of `string`, `number` or
+`boolean`), a `default`, and `workspaceFile: true` for a setting that names a workspace file.
+Every setting needs a default except a workspace-file setting, and `defineDialect` throws when one
+is missing or when a default is not an allowed value. The settings are written under the dialect's
+name. `parse` receives the resolved settings of the file with its path.
+
+```ts
+import { defineDialect } from "@pbuilder/sdk/dialect";
+
+export const { find } = defineDialect({
+  name: "@acme/ini",
+  settings: {
+    schema: { comments: { values: ["semicolon", "hash"], default: "semicolon" } },
+  },
+  parse: (source, options) => parseIni(source, options?.settings.comments),
+  // ...print, extensions and ops as usual
+});
+```
+
+A dialect that extends another one, as React extends TypeScript, repeats the base dialect's
+`settings` object, with its `dialect` field set to the base name, to read with the same settings.
+The conformance kit probes a declared setting: give the fixture `settingEffects`, one entry per
+setting with a sample file, two allowed values and a `read` function, and `testDialect` checks that
+the file round-trips under every value and that each value changes what `read` returns.
+
 ## The `.modify()` escape hatch
 
 Every dialect handle carries one universal op alongside its named ops: `.modify(ast => { ... })`.
