@@ -4,7 +4,7 @@
 // printed from its original source slice; only touched documents are re-serialized.
 
 import { stringifyString } from "yaml/util";
-import { Document, isAlias, isMap, isNode, isScalar, isSeq, parseAllDocuments, visit, type DocumentOptions, type ParseOptions, type SchemaOptions, type ToStringOptions } from "yaml";
+import { Document, isAlias, isMap, isNode, isPair, isScalar, isSeq, parseAllDocuments, type DocumentOptions, type ParseOptions, type SchemaOptions, type ToStringOptions } from "yaml";
 
 /** The YAML dialect's AST: every document of a file, in order. */
 export interface YamlStream {
@@ -59,25 +59,40 @@ function inferOptions(source: string): ToStringOptions {
   return { indent, indentSeq, flowCollectionPadding: flow === null || flow[1] !== "", lineWidth: 0 };
 }
 
+// Calls `fn` on every node of `document` in document order, a key before its value, until `fn`
+// returns true. The library's visit() copies and freezes the path to each node it visits, which on
+// a large file costs more than the walk itself; these walks need no path.
+function walk(document: Document, fn: (node: import("yaml").Node) => boolean | void): void {
+  const visit = (node: unknown): boolean => {
+    if (!isNode(node)) return false;
+    if (fn(node) === true) return true;
+    if (!isMap(node) && !isSeq(node)) return false;
+    for (const item of node.items as unknown[]) {
+      if (isPair(item) ? visit(item.key) || visit(item.value) : visit(item)) return true;
+    }
+    return false;
+  };
+  visit(document.contents);
+}
+
 // The library checks each key of a mapping against every earlier key, which is quadratic in the
 // size of the mapping, so the stream is parsed without that check. This linear scan flags every
 // key the check would reject (and NaN, which it would not); a flagged stream is parsed again with
 // the check so its error is the library's own.
 function mayRepeatKey(document: Document): boolean {
   let repeated = false;
-  visit(document, {
-    Map(_, map) {
-      const seen = new Set<unknown>();
-      for (const pair of map.items) {
-        if (!isScalar(pair.key)) continue;
-        if (seen.has(pair.key.value)) {
-          repeated = true;
-          return visit.BREAK;
-        }
-        seen.add(pair.key.value);
+  walk(document, (node) => {
+    if (!isMap(node)) return false;
+    const seen = new Set<unknown>();
+    for (const pair of node.items) {
+      if (!isScalar(pair.key)) continue;
+      if (seen.has(pair.key.value)) {
+        repeated = true;
+        return true;
       }
-      return undefined;
-    },
+      seen.add(pair.key.value);
+    }
+    return false;
   });
   return repeated;
 }
@@ -85,10 +100,10 @@ function mayRepeatKey(document: Document): boolean {
 // The library accepts an alias to an undefined anchor at parse time and only fails later.
 function assertAliasesDefined(document: Document): void {
   const anchors = new Set<string>();
-  visit(document, (_, node) => {
+  walk(document, (node) => {
     if (isAlias(node)) {
       if (!anchors.has(node.source)) throw new Error(`invalid YAML: alias *${node.source} has no preceding anchor`);
-    } else if (isNode(node) && node.anchor) {
+    } else if (node.anchor) {
       anchors.add(node.anchor);
     }
   });
@@ -98,7 +113,7 @@ function assertAliasesDefined(document: Document): void {
 // itself; moving it onto that entry lets ops read, replace, remove, sort, and move it with the
 // entry. Both spellings print the same.
 function attachLeadingComments(document: Document): void {
-  visit(document, (_, node) => {
+  walk(document, (node) => {
     if (!(isMap(node) || isSeq(node)) || node.flow === true || !node.commentBefore || node.items.length === 0) return;
     const first = node.items[0];
     const holder = isMap(node) ? (first as { key: unknown }).key : first;
@@ -114,20 +129,18 @@ function attachLeadingComments(document: Document): void {
 function registerUnknownTags(document: Document): void {
   const known = new Set(document.schema.tags.map((tag) => tag.tag));
   const extra: typeof document.schema.tags = [];
-  visit(document, {
-    Scalar(_, scalar) {
-      if (scalar.tag === undefined || known.has(scalar.tag)) return;
-      known.add(scalar.tag);
-      extra.push({
-        tag: scalar.tag,
-        default: false,
-        resolve: (source: string) => source,
-        stringify: (item, ctx, onComment, onChompKeep) =>
-          isScalar(item) && typeof item.value === "string"
-            ? stringifyString(item, ctx, onComment, onChompKeep)
-            : String((item as { value: unknown }).value),
-      });
-    },
+  walk(document, (scalar) => {
+    if (!isScalar(scalar) || scalar.tag === undefined || known.has(scalar.tag)) return;
+    known.add(scalar.tag);
+    extra.push({
+      tag: scalar.tag,
+      default: false,
+      resolve: (source: string) => source,
+      stringify: (item, ctx, onComment, onChompKeep) =>
+        isScalar(item) && typeof item.value === "string"
+          ? stringifyString(item, ctx, onComment, onChompKeep)
+          : String((item as { value: unknown }).value),
+    });
   });
   if (extra.length > 0) document.schema.tags = [...document.schema.tags, ...extra];
 }
