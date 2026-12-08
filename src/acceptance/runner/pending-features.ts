@@ -34,9 +34,9 @@ const rowName = (row: PendingFeature): string => (row.scenario === undefined ? r
 
 /**
  * The strict pass must select at least this many scenarios (pending ones included), so a pin
- * bump or a retag that drops scenarios fails instead of passing on fewer. Measured at v0.26.101.
+ * bump or a retag that drops scenarios fails instead of passing on fewer. Measured at v0.26.103.
  */
-export const IMPLEMENTED_FLOOR = 611;
+export const IMPLEMENTED_FLOOR = 618;
 
 /** Rows that are no longer true: an unknown feature or scenario, a duplicate, or one with every step defined. */
 export function stalePendingRows(

@@ -15,8 +15,8 @@ Objective: implement A-145 to A-149 and bind their scenarios. Branch `feat/angul
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1-S6 | delegated writer (context backstop) | done: dialect tests pass; rules:implemented 618/618 with T2 retags; fitness only known env failures | (T1 commit) |
-| T2 | all | architecture PR: retag implemented; SDK pin and floor | pending | |
+| T1 | S1-S6 | delegated writer (context backstop) | done: dialect tests pass; rules:implemented 618/618 with T2 retags; fitness only known env failures | b5a0c0d |
+| T2 | all | architecture PR: retag implemented; SDK pin and floor | done: architecture #264 merged, tag v0.26.103, pin moved, floor 618, rules:implemented 618/618 | (pin commit) |
 
 ## Log
 
