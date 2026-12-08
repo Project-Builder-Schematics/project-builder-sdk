@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import Ajv2020, { type ErrorObject } from "ajv/dist/2020";
 import type { StepDefinition, World } from "../runner/steps.ts";
@@ -115,6 +115,45 @@ export const CODEGEN_STEPS: readonly StepDefinition[] = [
       const dir = packages(world).get(name as string);
       if (dir === undefined) throw new Error(`no schematic "${name as string}" was declared`);
       world.codegen = runCodegen(dir, declaredRoles(world).get(name as string));
+    },
+  },
+  {
+    // Both schematics are registered in one project as "app:<name>", so one registry covers both.
+    phrase: 'the codegen runs for the schematics "{first}" and "{second}"',
+    run: (world, names) => {
+      const root = scratchDirectory("codegen-project-");
+      const collection: Record<string, { path: string }> = {};
+      for (const name of names as string[]) {
+        const dir = packages(world).get(name);
+        if (dir === undefined) throw new Error(`no schematic "${name}" was declared`);
+        mkdirSync(join(root, name));
+        copyFileSync(join(dir, "schema.json"), join(root, name, "schema.json"));
+        writeFileSync(join(root, name, "factory.ts"), "export default () => {};\n");
+        collection[name] = { path: `./${name}` };
+      }
+      writeFileSync(join(root, "project-builder.json"), JSON.stringify({ collections: { app: collection } }));
+      const ran = Bun.spawnSync(["bun", CODEGEN, "--project", "."], { cwd: root, stdout: "pipe", stderr: "pipe" });
+      expect(ran.exitCode).toBe(0);
+      world.codegenProject = root;
+    },
+  },
+  {
+    // The Input a parent passes is optional in a key when the schematic's own Input type makes it
+    // optional, or when the registry lifts it with Partial<Pick<...>> (A-150).
+    phrase: 'the generated typed invoke of the schematic "{name}" takes the input "{input}" as "{presence}"',
+    run: (world, [name, input, presence]) => {
+      const root = world.codegenProject as string | undefined;
+      if (root === undefined) throw new Error("the codegen has not run for a project");
+      const key = JSON.stringify(input as string);
+      const own = readFileSync(join(root, name as string, "schema.generated.ts"), "utf-8").split("\n");
+      const declared = own.find((line) => line === `  ${input as string}: string;` || line === `  ${input as string}?: string;`);
+      expect(declared).toBeDefined();
+      const entry = readFileSync(join(root, "invoke.generated.ts"), "utf-8")
+        .split("\n")
+        .find((line) => line.startsWith(`    "app:${name as string}": `));
+      expect(entry).toBeDefined();
+      const lifted = /Partial<Pick<Input\d+, ([^>]+)>>/.exec(entry!)?.[1]?.split(" | ").includes(key) ?? false;
+      expect(declared!.includes("?:") || lifted ? "optional" : "required").toBe(presence as string);
     },
   },
   {

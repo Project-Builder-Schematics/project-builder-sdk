@@ -20,9 +20,11 @@ for them, not a summary claiming no migration is needed.
   value of the wrong type still gets that message.
 - **Changed**: `pbuilder-codegen` makes an `Input` property optional (`name?: T`) only when the
   input says `required: false` and has no `default`. An input with a default is now a
-  non-optional property, because the factory always receives a value for it. A parent that
-  calls a typed `invoke` on such a child now has to pass the value; regenerate with
-  `pbuilder-codegen` and pass it, or remove the `default` to keep the property optional.
+  non-optional property, because the factory always receives a value for it. A factory that
+  guarded such an input against `undefined` can drop the guard.
+- **Added**: the typed `invoke` registry (`invoke.generated.ts`) lets a parent leave out an
+  input that has a default, as well as one that says `required: false`. Only a required input
+  without a default must be passed. Regenerate with `pbuilder-codegen` to pick it up.
 - The `required` description in `schemas/schematic-input.schema.json` says an input is required
   unless `required` is `false`, and that a default satisfies it.
 

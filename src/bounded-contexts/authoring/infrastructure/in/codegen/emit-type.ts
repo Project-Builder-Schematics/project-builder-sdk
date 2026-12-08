@@ -128,6 +128,8 @@ export interface InvokeRegistryEntry {
   typesPath: string;
   /** Whether that file exports a Result type. */
   result: boolean;
+  /** The inputs with a default, non-optional in the factory's Input but optional to a parent (A-150). */
+  defaulted: readonly string[];
 }
 
 /**
@@ -146,7 +148,9 @@ export function emitInvokeRegistry(entries: readonly InvokeRegistryEntry[]): str
       const names = entry.result ? `Input as Input${index}, Result as Result${index}` : `Input as Input${index}`;
       imports.push(`import type { ${names} } from ${JSON.stringify(`./${entry.typesPath}`)};`);
     }
-    members.push(`    ${JSON.stringify(entry.name)}: { input: Input${index}; result: ${entry.result ? `Result${index}` : "undefined"} };`);
+    const keys = entry.defaulted.map((key) => JSON.stringify(key)).join(" | ");
+    const input = keys === "" ? `Input${index}` : `Omit<Input${index}, ${keys}> & Partial<Pick<Input${index}, ${keys}>>`;
+    members.push(`    ${JSON.stringify(entry.name)}: { input: ${input}; result: ${entry.result ? `Result${index}` : "undefined"} };`);
   }
   return [
     INVOKE_REGISTRY_HEADER,

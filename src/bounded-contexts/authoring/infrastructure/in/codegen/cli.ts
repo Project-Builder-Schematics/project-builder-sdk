@@ -38,6 +38,8 @@ export interface GenerateResult {
   digest: string;
   /** Whether the generated file exports a Result type. */
   result: boolean;
+  /** The inputs with a default, which a parent may leave out of a typed invoke (A-150). */
+  defaulted: string[];
 }
 
 // SEC-1/TFO-01 belt-and-suspenders: checkSufficiency's `nonsensical-type` rule already flags
@@ -114,7 +116,12 @@ export function generateSchema(packageDir: string, evaluation = false): Generate
   const digest = computeSchemaDigest(raw);
   const outputPath = join(packageDir, GENERATED_FILENAME);
   writeOutput(outputPath, emitInputType(schema, digest, evaluation));
-  return { outputPath, digest, result: evaluation || schema.result !== undefined };
+  return {
+    outputPath,
+    digest,
+    result: evaluation || schema.result !== undefined,
+    defaulted: schema.properties.filter((property) => property.default !== undefined).map((property) => property.key),
+  };
 }
 
 function writeOutput(outputPath: string, output: string): void {
@@ -319,8 +326,8 @@ function runProject(directory?: string): number {
   }
   // Output path -> the first entry that claimed it, so a second entry with another role is refused.
   const seen = new Map<string, { label: string; evaluation: boolean }>();
-  // Output path -> whether it exports a Result, for the schematics whose types were written.
-  const written = new Map<string, boolean>();
+  // Output path -> what the registry needs of it, for the schematics whose types were written.
+  const written = new Map<string, Pick<GenerateResult, "result" | "defaulted">>();
   const registry: InvokeRegistryEntry[] = [];
   let generated = 0;
   let failed = 0;
@@ -343,15 +350,15 @@ function runProject(directory?: string): number {
       }
       if (owner !== undefined) {
         duplicates++;
-        const result = written.get(output);
-        if (result !== undefined) registry.push(registryEntry(project.root, entry.name, output, result));
+        const types = written.get(output);
+        if (types !== undefined) registry.push(registryEntry(project.root, entry.name, output, types));
         continue;
       }
       seen.set(output, { label: entry.label, evaluation: entry.evaluation });
       if (!statSync(schemaPath).isFile()) throw new Error("nonregular schema");
-      const { result } = generateSchema(entry.directory, entry.evaluation);
-      written.set(output, result);
-      registry.push(registryEntry(project.root, entry.name, output, result));
+      const { result, defaulted } = generateSchema(entry.directory, entry.evaluation);
+      written.set(output, { result, defaulted });
+      registry.push(registryEntry(project.root, entry.name, output, { result, defaulted }));
       generated++;
     } catch (error) {
       failed++;
@@ -380,6 +387,6 @@ function runProject(directory?: string): number {
   return failed > 0 ? 1 : 0;
 }
 
-function registryEntry(root: string, name: string, output: string, result: boolean): InvokeRegistryEntry {
-  return { name, typesPath: relative(root, output).split(sep).join("/"), result };
+function registryEntry(root: string, name: string, output: string, types: Pick<GenerateResult, "result" | "defaulted">): InvokeRegistryEntry {
+  return { name, typesPath: relative(root, output).split(sep).join("/"), ...types };
 }

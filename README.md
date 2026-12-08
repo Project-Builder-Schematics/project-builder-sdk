@@ -149,7 +149,9 @@ whatever `required` says. A required input with no value and no default fails th
 the factory starts, with `invalid input: <name> is missing`. An optional input with no value
 and no default reaches the factory without its key. Codegen follows the same rule: an input
 is an optional property of `Input` (`name?: string`) only when it says `"required": false`
-and has no `default`.
+and has no `default`. The typed `invoke` takes the parent's view instead: a parent may leave
+out an input that has a `default` or says `"required": false`, and must pass only a required
+input without a default.
 
 **4. Regenerate the input types:**
 
