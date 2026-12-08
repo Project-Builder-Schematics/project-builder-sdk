@@ -6,7 +6,7 @@ import { defineFactory } from "../../../../../../../src/bounded-contexts/authori
 import { RESERVED_HANDLE_NAMES } from "../../../../../../../src/bounded-contexts/authoring/domain/services/define-dialect.ts";
 
 const BASE_HANDLE_KEYS: ReadonlySet<string> = new Set(RESERVED_HANDLE_NAMES);
-const REACT_OPS = ["addComponentProp", "addHookCall", "addJsxChild", "removeJsxProp", "renameJsxElement", "setJsxProp", "wrapJsxElement"];
+const REACT_OPS = ["addComponentProp", "addHookCall", "addJsxChild", "jsxAttributes", "removeJsxProp", "renameJsxElement", "setJsxProp", "wrapJsxElement"];
 
 async function opKeys(find: (path: string) => object, path: string): Promise<string[]> {
   const { client } = makeSpyClient({ [path]: "" });
@@ -22,6 +22,6 @@ describe("react dialect op set", () => {
   it("is every TypeScript op plus exactly the JSX ops", async () => {
     const inherited = await opKeys(typescript.find, "a.ts");
     expect(inherited.length).toBeGreaterThan(0);
-    expect(await opKeys(react.find, "a.tsx")).toEqual([...inherited, ...REACT_OPS, "extension"].sort());
+    expect(await opKeys(react.find, "a.tsx")).toEqual([...inherited, ...REACT_OPS].sort());
   });
 });

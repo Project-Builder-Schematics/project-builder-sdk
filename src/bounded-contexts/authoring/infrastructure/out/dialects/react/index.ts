@@ -6,10 +6,11 @@
 
 import { basename } from "node:path";
 import type { SourceFile } from "ts-morph";
-import { byExtension, defineDialect, defineOpPack, overrideOps, withOps, withoutOps, type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { byExtension, defineDialect, defineOpPack, overrideOps, query, withOps, withoutOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import { addClassProperty } from "../typescript/class-property.ts";
 import { typescriptOps } from "../typescript/pack.ts";
+import { jsxAttributes } from "./queries.ts";
 import { parse, parseJsx, print, retire } from "./ast.ts";
 import {
   addComponentProp,
@@ -33,11 +34,12 @@ type JsxOps = {
   addHookCall: (ast: SourceFile, component: string, statement: string) => void;
   addComponentProp: (ast: SourceFile, component: string, name: string, type: string, options?: { optional?: boolean }) => void;
   renameJsxElement: (ast: SourceFile, target: JsxTarget, tag: string) => void;
+  jsxAttributes: Query<SourceFile, [name: string], ReturnType<typeof jsxAttributes>>;
 };
 
 type ReactOps = typeof typescriptOps & JsxOps;
 
-const jsxOps = defineOpPack<SourceFile, JsxOps>({ setJsxProp, removeJsxProp, addJsxChild, wrapJsxElement, addHookCall, addComponentProp, renameJsxElement });
+const jsxOps = defineOpPack<SourceFile, JsxOps>({ setJsxProp, removeJsxProp, addJsxChild, wrapJsxElement, addHookCall, addComponentProp, renameJsxElement, jsxAttributes: query(jsxAttributes) });
 
 const tsxDialect = withOps(defineDialect({ extensions: [".tsx"], ast: { parse, print, retire }, ops: {} }), typescriptOps, jsxOps);
 

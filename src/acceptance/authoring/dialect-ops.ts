@@ -299,7 +299,8 @@ export const DIALECT_OP_STEPS: readonly StepDefinition[] = [
     run: (world, [op]) => {
       const message = dialectFailure(world);
       const extensions = [...dialectState(world).dialectOf.keys()].map((path) => /\.[^./]+$/.exec(path)?.[0] ?? path);
-      expect(extensions.some((extension) => message.includes(`${op as string} is not available for ${extension} files`))).toBe(true);
+      const listed = new RegExp(`${op as string} is not available for (.+?) files`).exec(message)?.[1]?.split(", ") ?? [];
+      expect(extensions.some((extension) => listed.includes(extension))).toBe(true);
     },
   },
   {

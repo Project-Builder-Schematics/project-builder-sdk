@@ -7,12 +7,13 @@
 // then `ts.find(path)`.
 
 import type { SourceFile } from "ts-morph";
-import { byExtension, defineDialect, defineOpPack, overrideOps, withOps, withoutOps, type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { byExtension, defineDialect, defineOpPack, overrideOps, withOps, withoutOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import type { ArrayElement, ArrayLocator } from "./array-element.ts";
 import type { ClassPropertyOptions } from "./class-property.ts";
 import { addClassProperty } from "./class-property.ts";
 import { parse, parseJs, print, retire } from "./ast.ts";
+import type { assignments, calls, getImports } from "./queries.ts";
 import { typescriptOps } from "./pack.ts";
 
 export * as astLibrary from "ts-morph";
@@ -40,6 +41,9 @@ type TypeScriptOps = {
   addArrayElement: (ast: SourceFile, locator: ArrayLocator, element: ArrayElement) => void;
   addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: ClassPropertyOptions) => void;
   sortImports: (ast: SourceFile) => void;
+  calls: Query<SourceFile, [callee?: string], ReturnType<typeof calls>>;
+  assignments: Query<SourceFile, [property: string], ReturnType<typeof assignments>>;
+  getImports: Query<SourceFile, [], ReturnType<typeof getImports>>;
 };
 
 const opsPack = defineOpPack<SourceFile, TypeScriptOps>(typescriptOps);
@@ -88,7 +92,8 @@ const typescriptDialect = byExtension({
  * escape hatch plus the dialect's named ops (`addImport`, `addDefaultImport`,
  * `addNamespaceImport`, `addTypeImport`, `addSideEffectImport`, `addReExport`, `addExportAll`,
  * `addFunction`, `addVariable`, `addClass`, `removeImport`, `removeExport`, `removeExportAll`,
- * `addArrayElement`, `addClassProperty`). Reads route through `Session.read` only (REQ-MC-03); edits
+ * `addArrayElement`, `addClassProperty`) and the queries `calls`, `assignments` and `getImports`, which
+ * resolve to plain data with 1-based `line`/`column`. Reads route through `Session.read` only (REQ-MC-03); edits
  * coalesce into a single `modify` at flush (REQ-MC-01/02).
  *
  * @example
