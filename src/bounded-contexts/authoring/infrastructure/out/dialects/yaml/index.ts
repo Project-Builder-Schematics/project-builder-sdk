@@ -3,6 +3,7 @@
 
 import { defineDialect, defineOpPack, query, withOps, type GlobOptions, type Handle, type Query } from "../../../../domain/services/define-dialect.ts";
 import { parse, print, type YamlStream } from "./ast.ts";
+import { YAML_SETTINGS } from "./settings.ts";
 import { addDocument, removeDocument } from "./documents.ts";
 import { getValue, type YamlNodeInfo } from "./queries.ts";
 import type { DocumentOption, YamlPath, YamlValue } from "./paths.ts";
@@ -108,6 +109,7 @@ const baseDialect = defineDialect({
   extensions: [".yaml", ".yml"],
   ast: { parse, print },
   ops: {},
+  settings: YAML_SETTINGS,
 });
 
 const yamlDialect = withOps(baseDialect, opsPack);

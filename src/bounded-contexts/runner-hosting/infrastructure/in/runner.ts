@@ -16,7 +16,7 @@
 import { dirname, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync, statSync } from "node:fs";
-import { defineFactory, describeFactory } from "../../../authoring/application/usecases/run-factory/context.ts";
+import { defineFactory, describeFactory, type RunDialectSettings, type SettingsLayer } from "../../../authoring/application/usecases/run-factory/context.ts";
 import { authoringOrigin, describeJsonSyntaxError } from "../../../authoring/application/usecases/run-factory/driving.ts";
 import { FrameReader, FrameFault } from "../../../../acl/irwire/frame-reader.ts";
 import { WIRE_PROTOCOL_VERSION, isStructurallyValidGreeting, versionMatches } from "../../../../shared-kernel/wire-protocol.ts";
@@ -64,6 +64,7 @@ interface ParsedArgv {
   factory: string;
   input: ParsedInput;
   dialects: DeclaredDialect[];
+  dialectSettings?: RunDialectSettings;
   role?: string;
   name?: string;
   projectRoot: string;
@@ -71,6 +72,37 @@ interface ParsedArgv {
 
 const DIALECTS_SHAPE =
   'pbuilder-runner: --dialects must be a JSON array of {name, version, root} or {kind: "local", name, root, path} strings';
+
+const DIALECT_SETTINGS_SHAPE =
+  'pbuilder-runner: --dialect-settings must be a JSON object with the optional keys "workspace", "overrides" and "schematic": ' +
+  'a layer maps a dialect to its settings, and an override is {files: [patterns], dialects: layer}';
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+function isLayer(value: unknown): value is SettingsLayer {
+  return isObject(value) && Object.keys(value).every((dialect) => isObject(value[dialect]));
+}
+
+// CA-40: the layers Launch hands the Run, which the SDK resolves per file when a handle opens it.
+function parseDialectSettings(value: string): RunDialectSettings | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+  if (!isObject(parsed) || Object.keys(parsed).some((key) => key !== "workspace" && key !== "overrides" && key !== "schematic")) return undefined;
+  const { workspace, overrides, schematic } = parsed;
+  if (workspace !== undefined && !isLayer(workspace)) return undefined;
+  if (schematic !== undefined && !isLayer(schematic)) return undefined;
+  if (overrides !== undefined) {
+    const valid =
+      Array.isArray(overrides) &&
+      overrides.every((entry) => isObject(entry) && Array.isArray(entry.files) && entry.files.every((file) => typeof file === "string") && isLayer(entry.dialects));
+    if (!valid) return undefined;
+  }
+  return parsed as RunDialectSettings;
+}
 
 function fields(entry: unknown, keys: readonly string[]): Record<string, string> | undefined {
   if (typeof entry !== "object" || entry === null) return undefined;
@@ -114,7 +146,8 @@ function parseDialects(value: string): DeclaredDialect[] | undefined {
 }
 
 // REQ-RUN-01: `--factory <url>#<export>` required; exactly one of `--input <json>` XOR
-// `--input-file <path>`; `--dialects <json>` optional, absent meaning none declared; `--role`
+// `--input-file <path>`; `--dialects <json>` optional, absent meaning none declared;
+// `--dialect-settings <json>` optional, absent meaning every dialect reads with its defaults; `--role`
 // and `--name` optional, the root's role and qualified name (CA-19), `--name` also naming a
 // factory outside the project root in the failure note;
 // `--project-root` optional, the absolute path every message names paths relative to; any
@@ -124,6 +157,7 @@ function parseArgv(argv: string[]): ParsedArgv | { error: string } {
   let inputJson: string | undefined;
   let inputFile: string | undefined;
   let dialects: DeclaredDialect[] = [];
+  let dialectSettings: RunDialectSettings | undefined;
   let role: string | undefined;
   let name: string | undefined;
   let projectRoot: string | undefined;
@@ -141,6 +175,9 @@ function parseArgv(argv: string[]): ParsedArgv | { error: string } {
       const declared = parseDialects(value);
       if (declared === undefined) return { error: DIALECTS_SHAPE };
       dialects = declared;
+    } else if (flag === "--dialect-settings") {
+      dialectSettings = parseDialectSettings(value);
+      if (dialectSettings === undefined) return { error: DIALECT_SETTINGS_SHAPE };
     } else if (flag === "--role") role = value;
     else if (flag === "--name") name = value;
     else if (flag === "--project-root") {
@@ -163,6 +200,7 @@ function parseArgv(argv: string[]): ParsedArgv | { error: string } {
   return {
     factory,
     dialects,
+    dialectSettings,
     role,
     name,
     // Engines older than --project-root start the runner in the workspace, so there the
@@ -449,7 +487,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
   const client = new StdioEngineClient(channel);
 
   try {
-    await run(resolvedInput.value, { client, role: parsed.role, name: parsed.name });
+    await run(resolvedInput.value, { client, role: parsed.role, name: parsed.name, dialectSettings: parsed.dialectSettings });
     return 0;
   } catch (err) {
     // EXC-01/02: classification reads ONLY err's own identity — a double-fault `.cause`

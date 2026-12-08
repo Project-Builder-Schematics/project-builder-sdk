@@ -6,6 +6,34 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.31.0
+
+No wire frame changes in this release. The runner takes a new optional flag, `--dialect-settings`,
+which a CLI that does not send it leaves unset.
+
+### Dialects read files with settings
+
+- **Added**: a dialect can declare settings that change how it reads a file, and a run can set
+  them for the whole workspace, for files that match a pattern, or for one schematic (A-163 to
+  A-167). The settings of a file resolve when its handle opens it, from the dialect's default, the
+  values of a workspace file the setting names, the workspace, the matching overrides in order,
+  and the schematic, each level overriding the previous one key by key. A setting a dialect does
+  not declare, or a value it does not allow, fails the run.
+- **Added**: the TypeScript dialect declares `jsx`, `target` and `tsconfig`, and the React,
+  Angular and NestJS dialects read with them. The YAML dialect declares `version` (`1.1` or
+  `1.2`). The defaults keep the previous behavior. `tsconfig` reads `jsx` and `target` from the
+  named file, following relative `extends` paths inside the workspace.
+- **Added**: `defineDialect` accepts `settings`, and `DialectAst.parse` receives
+  `{path, settings}` as an optional second argument. A setting needs a default unless it names a
+  workspace file. The conformance fixture takes `settingEffects` to probe each declared setting,
+  and `runFactoryForTest` takes `dialectSettings`.
+- **Added**: `dist/runner-manifest.json` lists the declared settings of the built-in dialects under
+  `dialectSettings`.
+- **Fixed**: the YAML dialect's `getValue` read the value again with the default YAML version, so
+  a value could read differently from the rest of the file. It now uses the version of the file.
+- **Changed**: the check that a TypeScript or React file parses no longer builds a second project.
+  It reads the parse diagnostics of the file, so it uses the settings the file was read with.
+
 ## 0.30.2
 
 No wire frame changes in this release. Run it with CLI v0.24.0 or later.

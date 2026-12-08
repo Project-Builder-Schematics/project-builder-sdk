@@ -1,6 +1,7 @@
 import type { Batch, Directive } from "../../domain/valueobjects/wire.ts";
 import { AuthoringError } from "../../domain/valueobjects/authoring-error.ts";
 import type { Role } from "../../domain/valueobjects/findings.ts";
+import type { RunDialectSettings } from "../../domain/services/dialect-settings.ts";
 /**
  * The outcome of running a factory via `runFactoryForTest`.
  *
@@ -40,7 +41,9 @@ export interface RunResult<R = unknown> {
 export type { Batch, Directive };
 /**
  * A child schematic a factory under test may invoke (A-9): its bare factory and, to validate its
- * inputs and declare a Result, the directory of its `schema.json`.
+ * inputs and declare a Result, the directory of its `schema.json`. With the role `evaluation` the
+ * child returns its Findings, each sourced with the child's qualified name, and runs in a
+ * read-only Frame: its edits never reach the parent (A-120, A-121, E-24).
  *
  * @example
  * const children: Record<string, ChildSchematic> = {
@@ -50,6 +53,7 @@ export type { Batch, Directive };
 export interface ChildSchematic {
     factory: (input: never) => unknown;
     packageDir?: string | URL;
+    role?: Role;
 }
 /**
  * Runs a bare author factory in-memory against a normative fake engine and returns what
@@ -122,4 +126,6 @@ export declare function runFactoryForTest<O, R = void>(fn: (input: O) => R | Pro
     role?: Role;
     name?: string;
     children?: Readonly<Record<string, ChildSchematic>>;
+    /** The dialect settings layers the runner would receive (CA-40). */
+    dialectSettings?: RunDialectSettings;
 }): Promise<RunResult<R>>;

@@ -11,6 +11,7 @@ import { currentRun, getSessionAls } from "../services/run-context.ts";
 import { dialectError, dialectParseError, isContained } from "../valueobjects/dialect-error.ts";
 import { DialectParseError } from "../valueobjects/parse-error.ts";
 import { ReadTooLargeError } from "../valueobjects/read-error.ts";
+import { resolveSettings, runSetsDialect, settingsKey, type DialectSettings, type ResolvedSettings, type RunDialectSettings } from "../services/dialect-settings.ts";
 
 // Refusals that concern one file and leave the Session usable: E-41, A-162.
 type FileRefusal = ReadTooLargeError | DialectParseError;
@@ -28,10 +29,11 @@ type HandleRun = {
   dialects: { register(handle: { readonly settle: () => Promise<void>; readonly idle: () => Promise<void> }): void };
   sessionFailure?: { reason: unknown };
   declaredDialects?: ReadonlySet<string>;
+  dialectSettings?: RunDialectSettings;
 };
 
 interface DialectAst<Ast> {
-  parse(source: string): Ast;
+  parse(source: string, options?: { readonly path: string; readonly settings: ResolvedSettings }): Ast;
   print(ast: Ast): string;
   retire?(ast: Ast): void;
 }
@@ -52,6 +54,15 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 // WeakMap entry lives exactly as long as the AST instance it's keyed on (set once in
 // #ensureLive, alongside `#live` itself) — no separate cleanup needed.
 const astHandlePaths = new WeakMap<object, string>();
+
+// The settings each handle last read its file with, kept for tests of the contract (A-163, A-166);
+// the factory has no way to reach or change them.
+const handleSettings = new WeakMap<object, () => ResolvedSettings | undefined>();
+
+/** @internal The settings the handle read its file with, or `undefined` before it resolved any. */
+export function settingsReadBy(handle: object): ResolvedSettings | undefined {
+  return handleSettings.get(handle)?.();
+}
 
 // The dispatcher must decide synchronously whether a method returns the handle or a promise,
 // and a function's return type is invisible at runtime — so `query()` brands the function.
@@ -151,12 +162,29 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   #epoch: number | undefined;
   // A-8: set once the handle re-parsed away from a tree, so a failing .modify() names the remedy.
   #retired = false;
+  readonly #declaration: DialectSettings | undefined;
+  #settings: ResolvedSettings | undefined;
 
-  constructor(dialectAst: DialectAst<Ast>, ops: Ops, path: string, name: string | undefined) {
+  constructor(dialectAst: DialectAst<Ast>, ops: Ops, path: string, name: string | undefined, declaration: DialectSettings | undefined) {
     this.#dialectAst = dialectAst;
     this.#ops = ops;
     this.#path = path;
     this.#name = name;
+    this.#declaration = declaration;
+  }
+
+  get settings(): ResolvedSettings | undefined {
+    return this.#settings;
+  }
+
+  // CA-35: the settings of this file, resolved from the layers the runner received.
+  async #resolveSettings(session: Session): Promise<ResolvedSettings | undefined> {
+    const declaration = this.#declaration;
+    if (declaration === undefined) return undefined;
+    const key = settingsKey(declaration, this.#name) as string;
+    const run = currentRun<HandleRun>().dialectSettings;
+    this.#settings = await resolveSettings(declaration, key, run, this.#path, (path) => session.read(path));
+    return this.#settings;
   }
 
   get path(): string {
@@ -166,7 +194,12 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   // A-16: a handle opened inside a run fails the run at its end even when no step follows.
   // Outside a run there is no declared set yet, so the first step checks instead.
   checkDeclaredInRun(): void {
-    if (this.#name !== undefined && getSessionAls().getStore() !== undefined) this.#enqueue(() => {});
+    const run = getSessionAls().getStore() as HandleRun | undefined;
+    if (run === undefined) return;
+    const declaration = this.#declaration;
+    const resolves = declaration !== undefined && runSetsDialect(run.dialectSettings, settingsKey(declaration, this.#name) as string);
+    if (resolves) this.#enqueue(() => this.#resolveSettings(run.session).then(() => undefined));
+    else if (this.#name !== undefined) this.#enqueue(() => {});
   }
 
   #assertDeclared(ctx: HandleRun): void {
@@ -288,9 +321,11 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
     if (content === undefined) {
       throw dialectError(`"${this.#path}" does not exist — create it first in this run`);
     }
+    const settings = await this.#resolveSettings(session);
+    if (session.versionOf(this.#path) !== version) return;
     let next: Ast;
     try {
-      next = this.#dialectAst.parse(content);
+      next = this.#dialectAst.parse(content, { path: this.#path, settings: settings ?? {} });
     } catch {
       throw dialectParseError(this.#path);
     }
@@ -557,9 +592,10 @@ export function createDialectHandle<Ast, Ops extends OpPack<Ast>>(
   dialectAst: DialectAst<Ast>,
   ops: Ops,
   path: string,
-  name?: string
+  name?: string,
+  settings?: DialectSettings
 ): Handle<"found", Ast, Ops> {
-  const controller = new DialectHandleController<Ast, Ops>(dialectAst, ops, path, name);
+  const controller = new DialectHandleController<Ast, Ops>(dialectAst, ops, path, name, settings);
   controller.checkDeclaredInRun();
 
   // Every chaining method returns `handle` (the PUBLIC wrapper below), never the
@@ -618,5 +654,6 @@ export function createDialectHandle<Ast, Ops extends OpPack<Ast>>(
   // A getter, not a copied value: a relocation returns this same handle, so `path` must report
   // whatever path the controller's next op acts on.
   Object.defineProperty(handle, "path", { get: () => controller.path, enumerable: true });
+  handleSettings.set(handle, () => controller.settings);
   return handle;
 }

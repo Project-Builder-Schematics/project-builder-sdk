@@ -304,7 +304,7 @@ describe("FIT-42 S-002 — the manifest agrees with the committed baseline", () 
 });
 
 describe("FIT-42 S-002 — the manifest's shape, exclusions, hygiene and ordering", () => {
-  it("REQ-RME-01.3: the top-level key set is exactly the six pinned fields", () => {
+  it("REQ-RME-01.3: the top-level key set is exactly the seven pinned fields", () => {
     expect(Object.keys(manifest)).toEqual([
       "manifestVersion",
       "algorithm",
@@ -312,6 +312,7 @@ describe("FIT-42 S-002 — the manifest's shape, exclusions, hygiene and orderin
       "packageVersion",
       "files",
       "dialects",
+      "dialectSettings",
     ]);
   });
 
@@ -1311,6 +1312,12 @@ describe("FIT-42 S-004 — REQ-RMD-01.2: no locale-sensitive API in the generato
         "scripts/generate-runner-manifest.ts",
         "scripts/derive-runner-closure.ts",
         "scripts/capability-admission.ts",
+        "src/bounded-contexts/authoring/domain/services/dialect-settings.ts",
+        "src/bounded-contexts/authoring/domain/services/glob-match.ts",
+        "src/bounded-contexts/authoring/domain/valueobjects/dialect-error.ts",
+        "src/bounded-contexts/authoring/domain/valueobjects/parse-error.ts",
+        "src/bounded-contexts/authoring/infrastructure/out/dialects/typescript/settings.ts",
+        "src/bounded-contexts/authoring/infrastructure/out/dialects/yaml/settings.ts",
       ].sort()
     );
     expect(findLocaleSensitiveApiUsage(files)).toEqual([]);

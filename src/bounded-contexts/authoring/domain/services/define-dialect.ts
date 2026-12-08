@@ -18,8 +18,10 @@ import { createDialectHandle } from "../entities/dialect-handle.ts";
 import type { Session } from "../aggregates/session/session.ts";
 import { currentRun } from "./run-context.ts";
 import { dialectError } from "../valueobjects/dialect-error.ts";
+import { assertDeclaration, type DialectSettings, type ResolvedSettings } from "./dialect-settings.ts";
 
-export { query } from "../entities/dialect-handle.ts";
+export { query, settingsReadBy } from "../entities/dialect-handle.ts";
+export type { DialectSettings, ResolvedSettings, SettingDeclaration, SettingsSchema } from "./dialect-settings.ts";
 
 // An op mutates the live AST in place; `never[]` at the descriptor level lets each op
 // declare its OWN trailing arg tuple (bound away from `ast` by `OpMethods` below).
@@ -45,7 +47,11 @@ export type OpPack<Ast = any> = Record<string, Op<Ast>>;
  * from before the re-parse never edits a tree no file reflects.
  */
 export interface DialectAst<Ast = any> {
-  parse(source: string): Ast;
+  /**
+   * `options` carries the workspace path of the file and the settings that resolved for it. A
+   * dialect that declares no settings ignores it.
+   */
+  parse(source: string, options?: { readonly path: string; readonly settings: ResolvedSettings }): Ast;
   print(ast: Ast): string;
   retire?(ast: Ast): void;
 }
@@ -59,6 +65,11 @@ export interface DialectDescriptor<Ast = any, Ops extends OpPack<Ast> = OpPack<A
   extensions: string[];
   ast: DialectAst<Ast>;
   ops: Ops;
+  /**
+   * The settings that change how the dialect reads a file, each with its default (A-165). A
+   * dialect that declares none takes none (CA-34).
+   */
+  settings?: DialectSettings;
 }
 
 // Strips the leading `ast: Ast` parameter from an Op's signature, exposing only the
@@ -127,6 +138,7 @@ export interface Dialect<Ast = any, Ops extends OpPack<Ast> = OpPack<Ast>> {
   readonly extensions: readonly string[];
   readonly ast: DialectAst<Ast>;
   readonly ops: Ops;
+  readonly settings?: DialectSettings;
   find(path: string): Handle<"found", Ast, Ops>;
   /**
    * Opens every file `pattern` matches whose extension the dialect declares, ordered by path; a
@@ -181,18 +193,20 @@ function hasDeclaredExtension(path: string, extensions: readonly string[]): bool
 export function defineDialect<Ast, Ops extends OpPack<Ast>>(d: DialectDescriptor<Ast, Ops>): Dialect<Ast, Ops> {
   // The handle spreads its ops over its verbs, so an op named after a verb would replace it.
   for (const name of Object.keys(d.ops)) assertNotReserved(name);
+  if (d.settings !== undefined) assertDeclaration(d.settings, d.name);
   const dialect: Dialect<Ast, Ops> = {
     name: d.name,
     extensions: d.extensions,
     ast: d.ast,
     ops: d.ops,
+    settings: d.settings,
     find(path: string): Handle<"found", Ast, Ops> {
       if (!hasDeclaredExtension(path, d.extensions)) {
         throw dialectError(
           `find(${JSON.stringify(path)}) — the file's extension is not one this dialect declares (${d.extensions.join(", ")}).`
         );
       }
-      return createDialectHandle(d.ast, d.ops, path, d.name);
+      return createDialectHandle(d.ast, d.ops, path, d.name, d.settings);
     },
     // A-133: written once here, so every dialect built from a descriptor has it.
     async glob(pattern: string, options?: GlobOptions): Promise<Handle<"found", Ast, Ops>[]> {
@@ -325,7 +339,7 @@ export function withOps<Ast, B extends OpPack<Ast>, P extends OpPack<Ast>[]>(
 ): Dialect<Ast, B & UnionToIntersection<P[number]>> {
   assertNoCompositionCollision(Object.keys(base.ops), packs);
   const merged = Object.assign({}, base.ops, ...packs) as B & UnionToIntersection<P[number]>;
-  return defineDialect({ name: base.name, extensions: [...base.extensions], ast: base.ast, ops: merged });
+  return defineDialect({ name: base.name, extensions: [...base.extensions], ast: base.ast, ops: merged, settings: base.settings });
 }
 
 function assertKnownOps(ops: OpPack, names: readonly string[], composer: string): void {
@@ -358,7 +372,7 @@ export function withoutOps<Ast, Ops extends OpPack<Ast>>(
       },
     ])
   );
-  return defineDialect({ name: dialect.name, extensions: [...dialect.extensions], ast: dialect.ast, ops: { ...dialect.ops, ...blocked } as Ops });
+  return defineDialect({ name: dialect.name, extensions: [...dialect.extensions], ast: dialect.ast, ops: { ...dialect.ops, ...blocked } as Ops, settings: dialect.settings });
 }
 
 /**
@@ -370,7 +384,7 @@ export function withoutOps<Ast, Ops extends OpPack<Ast>>(
  */
 export function overrideOps<Ast, Ops extends OpPack<Ast>>(dialect: Dialect<Ast, Ops>, overrides: Partial<Ops>): Dialect<Ast, Ops> {
   assertKnownOps(dialect.ops, Object.keys(overrides), "overrideOps");
-  return defineDialect({ name: dialect.name, extensions: [...dialect.extensions], ast: dialect.ast, ops: { ...dialect.ops, ...overrides } as Ops });
+  return defineDialect({ name: dialect.name, extensions: [...dialect.extensions], ast: dialect.ast, ops: { ...dialect.ops, ...overrides } as Ops, settings: dialect.settings });
 }
 
 // Keyed by file extension (`.tsx`), one dialect each.

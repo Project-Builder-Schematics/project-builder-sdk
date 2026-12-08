@@ -43,6 +43,8 @@ export interface FactoryRun {
   findings: Array<Record<string, unknown>>;
   /** The child schematics the factory may invoke (A-9), by qualified name. */
   children?: Record<string, ChildSchematic>;
+  /** The dialect settings layers the runner of the factory receives (CA-40). */
+  dialectSettings?: NonNullable<Parameters<typeof runFactoryForTest>[2]>["dialectSettings"];
   /** The input the factory body received in the last replay, absent when the body never ran. */
   received?: Record<string, unknown>;
 }
@@ -137,6 +139,7 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
       packageDir: run.packageDir,
       declaredDialects: run.library?.declares ?? run.declaredDialects,
       children: run.children,
+      dialectSettings: run.dialectSettings,
       ...(evaluation ? { role: "evaluation" as const, name: `app:${run.schematic}` } : {}),
     }
   );

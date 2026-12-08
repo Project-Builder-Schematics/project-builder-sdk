@@ -21,6 +21,7 @@ interface StreamState {
   preamble: string;
   finalNewline: boolean;
   options: ToStringOptions;
+  version: unknown;
 }
 
 interface DocumentState {
@@ -118,14 +119,20 @@ export function newDocument(value?: unknown): Document {
   return new Document(value, { ...DOCUMENT_OPTIONS, aliasDuplicateObjects: false });
 }
 
+/** The options that parse a text again as the stream was parsed, so a query reads what the handle read. */
+export function readingAs(ast: YamlStream): { readonly settings: Readonly<Record<string, unknown>> } {
+  return { settings: { version: streamStates.get(ast)?.version } };
+}
+
 /**
  * Parses YAML source into a `YamlStream`. Throws on the first syntax error of any document; the
  * dialect handle contains it.
  */
-export function parse(source: string): YamlStream {
+export function parse(source: string, options?: { readonly settings: Readonly<Record<string, unknown>> }): YamlStream {
   const bom = source.startsWith(BOM);
   const body = bom ? source.slice(BOM.length) : source;
-  const parsed = parseAllDocuments(body, DOCUMENT_OPTIONS);
+  const version = options?.settings.version;
+  const parsed = parseAllDocuments(body, version === "1.1" || version === "1.2" ? { ...DOCUMENT_OPTIONS, version } : DOCUMENT_OPTIONS);
   const documents = [...parsed];
   for (const document of documents) {
     if (document.errors.length > 0) throw new Error(`invalid YAML: ${document.errors[0]!.message}`);
@@ -139,6 +146,7 @@ export function parse(source: string): YamlStream {
     preamble: documents.length === 0 ? body : "",
     finalNewline: body === "" || body.endsWith("\n"),
     options: inferOptions(body),
+    version,
   });
   let start = 0;
   documents.forEach((document, index) => {
@@ -169,7 +177,7 @@ function printDocument(document: Document, position: number, stream: StreamState
 
 /** Prints the stream: untouched documents byte-identical, touched ones re-serialized. */
 export function print(ast: YamlStream): string {
-  const stream = streamStates.get(ast) ?? { bom: false, eol: "\n", preamble: "", finalNewline: true, options: inferOptions("") };
+  const stream = streamStates.get(ast) ?? { bom: false, eol: "\n", preamble: "", finalNewline: true, options: inferOptions(""), version: undefined };
   let out = stream.preamble;
   ast.documents.forEach((document, position) => {
     if (out !== "" && !out.endsWith("\n")) out += stream.eol;

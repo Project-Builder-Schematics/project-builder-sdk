@@ -1,6 +1,7 @@
 import { AUTHOR_DIALECT_STEPS } from "./authoring/author-dialect-steps.ts";
 import { CODEGEN_STEPS } from "./authoring/codegen-steps.ts";
 import { COMPOSITION_STEPS } from "./authoring/composition-steps.ts";
+import { DIALECT_SETTINGS_STEPS } from "./authoring/dialect-settings-steps.ts";
 import { DIALECT_OP_STEPS } from "./authoring/dialect-ops.ts";
 import { FILES_DIRECTORY_STEPS } from "./authoring/files-directory-steps.ts";
 import { CONFORMANCE_STEPS } from "./authoring/conformance-steps.ts";
@@ -18,6 +19,7 @@ import { FACTORY_RUN_STEPS } from "./shared/factory-run.ts";
 export const STEP_DEFINITIONS: readonly StepDefinition[] = [
   ...FACTORY_RUN_STEPS,
   ...DIALECT_OP_STEPS,
+  ...DIALECT_SETTINGS_STEPS,
   ...HANDLE_STEPS,
   ...SESSION_STEPS,
   ...FILES_DIRECTORY_STEPS,

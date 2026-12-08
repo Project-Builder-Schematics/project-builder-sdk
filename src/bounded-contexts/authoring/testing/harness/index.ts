@@ -18,6 +18,7 @@ import {
   type ChildFailureReason,
 } from "../../domain/valueobjects/invoke-error.ts";
 import type { Role } from "../../domain/valueobjects/findings.ts";
+import type { RunDialectSettings } from "../../domain/services/dialect-settings.ts";
 import { defineFactory } from "../../application/usecases/run-factory/context.ts";
 import { ContractFake } from "../contract-fake.ts";
 import { nodePackageFiles } from "../../infrastructure/out/fs/package-files.ts";
@@ -226,6 +227,8 @@ export async function runFactoryForTest<O, R = void>(
     role?: Role;
     name?: string;
     children?: Readonly<Record<string, ChildSchematic>>;
+    /** The dialect settings layers the runner would receive (CA-40). */
+    dialectSettings?: RunDialectSettings;
   }
 ): Promise<RunResult<R>> {
   if (options?.role === "evaluation" && options.name === undefined) {
@@ -269,7 +272,7 @@ export async function runFactoryForTest<O, R = void>(
 
   let error: AuthoringError | unknown;
   try {
-    await run(input, { client, role: options?.role, name: options?.name });
+    await run(input, { client, role: options?.role, name: options?.name, dialectSettings: options?.dialectSettings });
   } catch (caught) {
     error = caught;
   }

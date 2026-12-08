@@ -5,6 +5,7 @@
 // no `.formatText()`/language-service API anywhere.
 
 import { Node, Project, NewLineKind, QuoteKind, IndentationText, type SourceFile } from "ts-morph";
+import { compilerOptionsOf } from "./settings.ts";
 
 // In-memory-only path fed to ts-morph's virtual file system — never a real disk path; the
 // dialect handle (src/core/dialect-handle.ts) owns the AUTHOR-FACING path, this is purely an
@@ -23,6 +24,15 @@ const BOM = "﻿";
 // implementation-internal to this module only — it does not touch the frozen
 // `ast.parse(source): Ast` / `ast.print(ast): string` signatures.
 const hadBom = new WeakMap<SourceFile, boolean>();
+
+type ScriptExtension = ".ts" | ".js" | ".tsx" | ".jsx";
+
+/** What a handle hands `parse` (the settings resolved for the file), and the script kind of a snippet. */
+interface FileOptions {
+  readonly path?: string;
+  readonly settings?: Readonly<Record<string, unknown>>;
+  readonly extension?: ScriptExtension;
+}
 
 /**
  * Detects the dominant newline convention IN the source content itself — never the host OS
@@ -74,15 +84,19 @@ function detectQuoteKind(sourceFile: SourceFile): QuoteKind {
  * frozen contained-error prefix; this function's own thrown message is never surfaced
  * directly to the author.
  *
- * `extension` sets the script kind, for author code parsed as the file it goes into would be; the
- * dialect itself parses with the default.
+ * `how` is the script kind, for author code parsed as the file it goes into would be, or the
+ * options a handle passes: the settings resolved for the file, which become the Project's
+ * `compilerOptions`. A caller with no settings, such as an op parsing a snippet, gets the defaults
+ * of the library.
  *
  * Row-139 (stage-5b, executor-latitude, no REQ of its own): classification below reads off
  * `getSyntacticDiagnostics()`'s own diagnostic objects — never an assumption about a caught
  * error's own-enumerable-properties or call-stack shape. Verified already in this shape; no
  * heuristic-based classification exists in this function to sweep out.
  */
-export function parse(source: string, extension: ".ts" | ".js" | ".tsx" | ".jsx" = ".ts"): SourceFile {
+export function parse(source: string, how: ScriptExtension | FileOptions = ".ts"): SourceFile {
+  const extension = typeof how === "string" ? how : (how.extension ?? ".ts");
+  const settings = typeof how === "string" ? undefined : how.settings;
   const startsWithBom = source.startsWith(BOM);
   const body = startsWithBom ? source.slice(BOM.length) : source;
   const project = new Project({
@@ -92,7 +106,7 @@ export function parse(source: string, extension: ".ts" | ".js" | ".tsx" | ".jsx"
     skipLoadingLibFiles: true,
     // Without allowJs a JavaScript file stays out of the program, so its identifiers get no
     // symbol and the queries cannot follow a const to its initializer.
-    compilerOptions: { allowJs: true, noLib: true },
+    compilerOptions: { allowJs: true, noLib: true, ...compilerOptionsOf(settings) },
     manipulationSettings: {
       indentationText: IndentationText.TwoSpaces,
       quoteKind: QuoteKind.Double,
@@ -104,26 +118,24 @@ export function parse(source: string, extension: ".ts" | ".js" | ".tsx" | ".jsx"
   project.manipulationSettings.set({ quoteKind: detectQuoteKind(sourceFile) });
   if (startsWithBom) hadBom.set(sourceFile, true);
 
-  if (hasSyntaxErrors(`${VIRTUAL_STEM}${extension}`, body)) {
+  if (hasSyntaxErrors(project, sourceFile)) {
     throw new Error("syntactically invalid TypeScript source");
   }
   return sourceFile;
 }
 
-
-// Syntax errors are read in a separate Project without the lib declarations: a Program over them
-// costs tens of milliseconds per file, and syntactic diagnostics never depend on them. It is still
-// a Program, not the file's own parse diagnostics, because type syntax in a .jsx file is reported
-// only through the Program.
-function hasSyntaxErrors(fileName: string, body: string): boolean {
-  const check = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true, compilerOptions: { noLib: true } });
-  const sourceFile = check.createSourceFile(fileName, body);
-  return check.getProgram().getSyntacticDiagnostics(sourceFile).length > 0;
+// The file's own parse diagnostics are its syntax errors, read with the settings it was parsed
+// with. Type syntax in a JavaScript file is the exception: the parser accepts it and only the
+// Program reports it, so those files ask the Project's own Program.
+function hasSyntaxErrors(project: Project, sourceFile: SourceFile): boolean {
+  const node = sourceFile.compilerNode as unknown as { parseDiagnostics: readonly unknown[] };
+  if (node.parseDiagnostics.length > 0) return true;
+  return /\.jsx?$/.test(sourceFile.getFilePath()) && project.getProgram().getSyntacticDiagnostics(sourceFile).length > 0;
 }
 
 /** `parse` for `.js`, `.mjs` and `.cjs` files: `ScriptKind.JS`, which rejects type syntax. */
-export function parseJs(source: string): SourceFile {
-  return parse(source, ".js");
+export function parseJs(source: string, options?: FileOptions): SourceFile {
+  return parse(source, options === undefined ? ".js" : { ...options, extension: ".js" });
 }
 
 /**

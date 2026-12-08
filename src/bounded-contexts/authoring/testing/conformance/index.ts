@@ -17,6 +17,7 @@
 
 import type { Dialect, Handle, OpPack } from "../../domain/services/define-dialect.ts";
 import { isRepeatable } from "../../domain/services/repeatable.ts";
+import type { SettingDeclaration } from "../../domain/services/dialect-settings.ts";
 import type { Directive } from "../../domain/valueobjects/wire.ts";
 import { defineFactory } from "../../application/usecases/run-factory/context.ts";
 import { deepEqual } from "../../../../platform/deep-equal.ts";
@@ -84,6 +85,12 @@ export interface DialectFixture<Library extends object = object> {
     modify: (ast: unknown, library: Library) => void;
   };
   /**
+   * A-167, for a dialect that declares settings: for each declared setting that does not name a
+   * file, a `sample` that two of its `values` make `read` return differently. A declared setting
+   * the fixture does not prove, or one that changes nothing `read` can see, is rejected.
+   */
+  settingEffects?: Readonly<Record<string, SettingEffect>>;
+  /**
    * A-11 stale nodes, for a dialect whose AST hands out nodes: `keep` takes a node from a tree
    * parsed from `seed`, and `use` edits through it. After the tree is re-parsed and retired,
    * `use` must throw.
@@ -93,6 +100,23 @@ export interface DialectFixture<Library extends object = object> {
     keep: (ast: unknown) => unknown;
     use: (node: unknown) => void;
   };
+}
+
+/**
+ * What one declared setting changes about how a file is read (A-167): the dialect parses `sample`
+ * with each of two `values` of the setting, and `read` must return something different for the two.
+ *
+ * @example
+ * const effect: SettingEffect = {
+ *   sample: "enabled: yes\n",
+ *   values: ["1.1", "1.2"],
+ *   read: (ast) => (ast as { documents: { toJS(): unknown }[] }).documents[0]!.toJS(),
+ * };
+ */
+export interface SettingEffect {
+  sample: string;
+  values: readonly [unknown, unknown];
+  read: (ast: unknown) => unknown;
 }
 
 /**
@@ -270,6 +294,53 @@ function mandatoryAdversarialSamples(validSource: string): string[] {
 
 const UNDECLARED_EXTENSION = ".pbuilder-undeclared";
 
+// A-165: the values the fixture turns a declared setting to: each allowed one, and both of a boolean.
+function valuesOf(declaration: SettingDeclaration): readonly unknown[] {
+  if (declaration.values !== undefined) return declaration.values;
+  return declaration.type === "boolean" ? [true, false] : declaration.default === undefined ? [] : [declaration.default];
+}
+
+const probedSettings = (dialect: Dialect) =>
+  Object.entries(dialect.settings?.schema ?? {}).filter(([, declaration]) => declaration.workspaceFile !== true);
+
+function defaultsOf(dialect: Dialect): Record<string, unknown> {
+  const defaults: Record<string, unknown> = {};
+  for (const [name, declaration] of Object.entries(dialect.settings?.schema ?? {})) {
+    if (declaration.default !== undefined) defaults[name] = declaration.default;
+  }
+  return defaults;
+}
+
+function readingWith(dialect: Dialect, settings: Record<string, unknown>): Dialect["ast"] {
+  const options = { path: `conformance-probe${dialect.extensions[0] ?? ""}`, settings };
+  return { ...dialect.ast, parse: (source: string) => dialect.ast.parse(source, options) };
+}
+
+// A-165: the round trip runs with every declared setting turned to every value it allows. The
+// 4 MiB sample is left to the default round trip, as it would multiply with every value.
+function runSettingsRoundTrips(dialect: Dialect, allSamples: readonly string[], label: string): void {
+  const samples = allSamples.filter((sample) => sample.length < LARGE_SAMPLE_BYTES);
+  for (const [name, declaration] of probedSettings(dialect)) {
+    for (const value of valuesOf(declaration)) {
+      runRoundTripProbe(readingWith(dialect, { ...defaultsOf(dialect), [name]: value }), samples, `${label} (setting ${JSON.stringify(name)} as ${JSON.stringify(value)})`);
+    }
+  }
+}
+
+// A-167: a declared setting must change what a file reads as, which the fixture shows with a probe.
+function probeSettingEffects(dialect: Dialect, effects: DialectFixture["settingEffects"]): void {
+  for (const [name] of probedSettings(dialect)) {
+    const effect = effects?.[name];
+    if (effect === undefined) {
+      throw new Error(`testDialect: A-167 — the dialect declares the setting "${name}" but the fixture gives no settingEffects entry to show it changes how a file is read`);
+    }
+    const [first, second] = effect.values.map((value) => effect.read(readingWith(dialect, { ...defaultsOf(dialect), [name]: value }).parse(effect.sample)));
+    if (deepEqual(first, second)) {
+      throw new Error(`testDialect: A-167 — the setting "${name}" is declared but changes nothing about how a file is read`);
+    }
+  }
+}
+
 // Shared by `testDialect` and `testOpPack` (verify-in-loop-4 Finding #1): the round-trip +
 // real-base-probe loop is ONE mechanism, run against whichever dialect reference the caller
 // holds (`fixture.dialect` for testDialect, `fixture.baseDialect` for testOpPack) — REQ-DC-06's
@@ -350,6 +421,8 @@ export async function testDialect<Library extends object>(fixture: DialectFixtur
   }
   const samples = [...fixture.samples, ...mandatoryAdversarialSamples(fixture.libraryExercise.seed)];
   runRoundTripProbe(fixture.dialect.ast, samples, "testDialect");
+  runSettingsRoundTrips(fixture.dialect, samples, "testDialect");
+  probeSettingEffects(fixture.dialect, fixture.settingEffects);
   if (fixture.staleNode !== undefined) probeStaleNode(fixture.dialect.ast, fixture.staleNode);
 
   const exercise = fixture.libraryExercise;
@@ -487,5 +560,7 @@ export async function testOpPack(fixture: OpPackFixture): Promise<void> {
   // failure surface for its own reason first, while still running the probe unconditionally
   // on every call whose exercises pass, exactly as REQ-DC-06's "regardless of what samples
   // the contributor's own fixture supplies" demands.
-  runRoundTripProbe(fixture.baseDialect.ast, mandatoryAdversarialSamples(fixture.exercises[0]!.seed), "testOpPack");
+  const adversarial = mandatoryAdversarialSamples(fixture.exercises[0]!.seed);
+  runRoundTripProbe(fixture.baseDialect.ast, adversarial, "testOpPack");
+  runSettingsRoundTrips(fixture.baseDialect, adversarial, "testOpPack");
 }
