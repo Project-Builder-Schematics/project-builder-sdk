@@ -17,9 +17,9 @@ integrity record: no digest is attached to it. A manifest without the list is st
 
 ## What the manifest covers — and what it does not
 
-`dist/runner-manifest.json` lists 37 files: the 35 emitted `.js` files in the runner's static import
+`dist/runner-manifest.json` lists 38 files: the 36 emitted `.js` files in the runner's static import
 closure, the C# grammar the `csharp` and `aspnet` dialects load at run time
-(`tree-sitter-c_sharp.wasm`, see below), plus the package's root `package.json`. The 35 files and
+(`tree-sitter-c_sharp.wasm`, see below), plus the package's root `package.json`. The 36 files and
 `package.json` are the code that runs **before** the
 runner imports the author's factory — the *pre-factory bootstrap*, and nothing beyond it. They are
 not "the runner" in the sense a reader is likely to assume, and they are certainly not "the SDK".
@@ -36,7 +36,7 @@ code with the largest attack surface has been checked. Most of that code is outs
 purpose.
 
 If a one-line form of this is needed elsewhere, use this one rather than composing a new one: *the
-manifest covers the runner's pre-factory bootstrap — 35 closure files plus `package.json` — and
+manifest covers the runner's pre-factory bootstrap — 36 closure files plus `package.json` — and
 nothing that loads after it.*
 
 ## Why this exists
@@ -46,7 +46,7 @@ story, and pretending otherwise would not survive the first person who checked. 
 declared surface (the factory module, `schema.json`, argv) sits on the far side of the boundary this
 manifest draws. One route did reach the installed SDK tree in practice — a workspace `node_modules`
 write the containment gate did not exclude — and the engine now denies `SDKRoot`-subtree writes at
-ingestion: closed by a containment rule, not by any digest of ours. Hashing our own 37 files does
+ingestion: closed by a containment rule, not by any digest of ours. Hashing our own 38 files does
 not constrain them. This paragraph says so plainly on purpose: an engineer who works that out
 independently, six months from now, with nothing on the page to explain it, will reasonably conclude
 the mechanism is ceremony and delete it.
@@ -80,7 +80,7 @@ worth more than the digests. Weigh all three before removing any part of it.
 
 ## The five Constraints
 
-The engine's closure-sealing lemma — their argument that verifying 37 digests is equivalent to
+The engine's closure-sealing lemma — their argument that verifying 38 digests is equivalent to
 hashing the executed tree — holds only while all five of the properties below hold. Each is named
 and numbered, never cited by bare number, because the two repos number independently and a silent
 divergence would be invisible. Each carries an `enforced-by:` field naming the mechanism that
@@ -194,9 +194,9 @@ no closure walk can find it. It is the one file outside the pre-factory bootstra
 R-3, and R-7 verifies its digest before the runner starts. The dialects' own `.js` files stay
 unlisted, like every other file the factory loads.
 
-## Why `package.json` is entry #37
+## Why `package.json` is entry #38
 
-`package.json` is entry #37 because its `"type": "module"` field governs the parse mode of all 35
+`package.json` is entry #38 because its `"type": "module"` field governs the parse mode of all 36
 closure files: flipping it to `"commonjs"` reinterprets every hashed byte without editing one. It is
 **not** included because of `packageRootFor()` — hashing content cannot constrain a topology walk.
 

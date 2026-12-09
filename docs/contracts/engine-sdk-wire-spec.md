@@ -81,7 +81,7 @@ interface ResponseFrame { type: "response"; id: string; result?: unknown; error?
 | `tree.read` | `{path: string}` — project-relative, never absolute | `null` (not-found) \| `{content: string}` (an empty file is `{content: ""}`, never conflated with not-found) |
 | `tree.list` | `{pattern: string, ignore?: string[]}` — `*`, `?`, `**` and `{a,b}` match, every other character is literal (E-37); every `{a,b}` alternative passes the containment gate, and an escape is rejected `-32000 "path escapes workspace"` | `{paths: string[]}`: the files a `tree.read` of the same Run can open, sorted bytewise, `[]` when none matches; symbolic links are never listed (engine ADR-0070) |
 | `ir.emit` | `{batch: Batch}` — `Batch.protocolVersion` is the IR/emit envelope schema version | `{appliedCount: number}` on full acceptance |
-| `ir.commit` | `{}`, or `{result: <JSON>}` when the factory declares a Result (A-14); scoped to the current single run | `{}` acknowledgment |
+| `ir.commit` | `{}`, or `{result: <JSON>, modulesWithoutTypes: [<string>, ...]}` with each key present only when it applies: the Result when the factory declares one (A-14), the modules when the run built a type-aware program that resolved some to `any` (A-172, CA-48); scoped to the current single run | `{}` acknowledgment |
 | `ir.discard` | `{}` — same scoping as `ir.commit` | `{}` acknowledgment |
 | `invoke` | `{name: string, inputs: object}` — `name` is the child's `collection:schematic`; `inputs` is `{}` when the parent passes none | `{result: <JSON>}` for a Result, `{result: null}` for a declared null, `{}` for no Result: only the presence of the `result` key tells the last two apart |
 
@@ -259,6 +259,41 @@ the same content, so the same factory writes the same bytes with any limit. The 
 a handle with pending edits or with ops still queued, even when that keeps more ASTs than the
 limit. A handle whose AST was dropped keeps the text of its file, so parsing it again does not read
 the file from the engine while nothing else changed it.
+
+## Requirements (`--requires`, A-169 / CA-47)
+
+`--requires <json>` is optional: a JSON object that maps a dialect name to the list of capabilities
+the Frame's schematic declared in `requires` (CA-44), for example `{"typescript":["types"]}`. The
+engine passes the bytes Launch handed it, unread, to the runner of each Frame, so a child never
+takes the requirements of its parent. An absent flag means the schematic requires nothing. A value
+that is not an object, or whose values are not lists of strings, fails as bad argv (exit 1) with
+fixed text that never echoes the value. The runner does not check that the dialect or the
+capability exists, since registration refuses those (CA-45).
+
+The runner uses the requirements for one decision: `.types()` on a `typescript` handle, or on a
+handle of a dialect built on it, answers only when the list of `typescript` holds `types` (A-169).
+Otherwise the call rejects, naming the schematic and the missing declaration, and the run goes on
+when the factory catches it. The bridge carries the same object as `BridgeParams.requires` and
+converts it to the same flag. SDK runners older than 0.36.0 do not know the flag.
+
+## Type-Aware Program and Modules Without Types (A-170 to A-172 / CA-48)
+
+The first `.types()` call of a run that is allowed to ask builds one TypeScript program, and every
+later call of the same Frame reuses it. A call that builds it reads through the engine
+only, with `tree.list` and `tree.read`: the `tsconfig` and its `extends` chain, the files its
+`include` selects, the `package.json` files and the declaration files of the dependencies. Every
+read enters the Read Set, and a file over 8 MiB, a `.d.ts` included, rejects the call with the
+read-ceiling error of E-41 (exit 2 with the `pbuilder-runner-fault` line, when nothing catches it).
+The program describes the workspace as it was when the run started: the runner remembers a path as
+it was before the run first wrote it, so staged edits never reach the program. Each Frame is its own
+runner process and builds its own program, a child's included.
+
+The runner collects the modules a workspace file imports whose package resolves to JavaScript with
+no declaration file and no `@types` package, each by package name, once. When it commits, it adds
+them to the `ir.commit` params as `"modulesWithoutTypes": ["left-pad", ...]`. The key is absent when
+there is nothing to report or no program was built. The engine passes the lists of its Frames to
+Launch unread, and the CLI raises one `warn_modules_without_types`. A failed run sends no commit,
+so it reports nothing.
 
 ## Describing a Dialect (`--describe-dialect`, A-165 / CA-41)
 

@@ -6,6 +6,34 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.36.0
+
+This release adds `requires` and type-aware reads. A runner now accepts `--requires <json>`, and a
+commit can carry `modulesWithoutTypes`; both are optional, so an engine that sends neither sees no
+change.
+
+### `.types()` and the `types` requirement (A-169 to A-172)
+
+- **Added**: `.types()` on a `typescript` handle, and on the React, NestJS and Angular handles
+  built on it, returns `{ path, types }`, the type text of each top-level name in the file.
+- **Added**: a schematic may call it only when its Collection entry declared
+  `requires: { "typescript": ["types"] }`. Otherwise the call rejects with
+  `RequirementNotDeclaredError`, which names the missing declaration. The error is exported from
+  `@pbuilder/sdk/commons`.
+- **Added**: the runner reads `--requires <json>`, a JSON object that maps a dialect to a list of
+  capabilities, and the bridge carries it as `requires`. A value of any other shape exits 1.
+- **Added**: the first `.types()` call of a Frame builds that Frame's program, and the Frame reuses it for
+  its later calls. It takes the compiler options from the workspace `tsconfig`, reads only through
+  the engine, and describes the workspace as it was when the run started.
+- **Added**: packages that resolve to JavaScript without types are typed `any` and reported once, as
+  `modulesWithoutTypes` in the `ir.commit` params.
+- **Added**: `runFactoryForTest` takes `requires` to declare capabilities for the factory under
+  test.
+- **Changed**: `@ts-morph/common` is a direct dependency, pinned to 0.29.1, because the program
+  needs its bundled TypeScript library files. ts-morph resolves to the same copy. The bump moves
+  minimatch to 11 and brace-expansion to 5.1, which carry the fixes for the advisories reported
+  against the previous versions. The runner closure grows by one file.
+
 ## 0.35.0
 
 This release changes the wire: the `create`, `rename`, `move`, `copy` and `copyIn` directives

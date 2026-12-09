@@ -117,6 +117,19 @@
 . remove function: (path: string) => void
 . rename function: (path: string, newName: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
 . replaceContent function: (path: string, content: string) => WritableHandle
+. RequirementNotDeclaredError class: typeof RequirementNotDeclaredError
+  new (dialect: string, capability: string, schematic?: string): RequirementNotDeclaredError
+  .prototype: RequirementNotDeclaredError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (dialect: string, capability: string, schematic?: string): RequirementNotDeclaredError
+ static  .prototype: RequirementNotDeclaredError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 . scaffold function: (args: ScaffoldOptions) => void
 . ScaffoldOptions type: ScaffoldArgs
   .from: string
@@ -279,6 +292,19 @@
 ./commons remove function: (path: string) => void
 ./commons rename function: (path: string, newName: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
 ./commons replaceContent function: (path: string, content: string) => WritableHandle
+./commons RequirementNotDeclaredError class: typeof RequirementNotDeclaredError
+  new (dialect: string, capability: string, schematic?: string): RequirementNotDeclaredError
+  .prototype: RequirementNotDeclaredError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (dialect: string, capability: string, schematic?: string): RequirementNotDeclaredError
+ static  .prototype: RequirementNotDeclaredError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 ./commons scaffold function: (args: ScaffoldOptions) => void
 ./commons ScaffoldOptions type: ScaffoldArgs
   .from: string
@@ -425,9 +451,10 @@
   .factory: (input: never) => unknown
   .packageDir?: string | URL | undefined
   .role?: Role | undefined
+  .requires?: Readonly<Record<string, readonly string[]>> | undefined
 ./testing Directive type: { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; conflict?: ConflictStrategy; }; } | { op: "modify"; modify: { path: string; content: string; }; } | { op: "delete"; delete: { path: string; }; } | { op: "rename"; rename: { path: string; newName: string; conflict?: ConflictStrategy; }; } | { op: "move"; move: { path: string; toDir: string; conflict?: ConflictStrategy; }; } | { op: "copy"; copy: { from: string; to: string; conflict?: ConflictStrategy; }; } | { op: "copyIn"; copyIn: { from: string; to: string; conflict?: ConflictStrategy; }; }
   .op: "create" | "modify" | "rename" | "move" | "copy" | "copyIn" | "delete"
-./testing runFactoryForTest function: <O, R = void>(fn: (input: O) => R | Promise<R>, input: O, options?: { seed?: Record<string, string>; packageDir?: string | URL; declaredDialects?: readonly string[]; role?: Role; name?: string; children?: Readonly<Record<string, ChildSchematic>>; dialectSettings?: RunDialectSettings; astCacheLimit?: AstCacheLimit; }) => Promise<RunResult<R>>
+./testing runFactoryForTest function: <O, R = void>(fn: (input: O) => R | Promise<R>, input: O, options?: { seed?: Record<string, string>; packageDir?: string | URL; declaredDialects?: readonly string[]; role?: Role; name?: string; children?: Readonly<Record<string, ChildSchematic>>; dialectSettings?: RunDialectSettings; astCacheLimit?: AstCacheLimit; requires?: Requirements; }) => Promise<RunResult<R>>
 ./testing RunResult interface: RunResult<R>
   .tree: ReadonlyMap<string, string>
   .emitted: Batch[]
@@ -437,6 +464,9 @@
 ./typescript astLibrary namespace: typeof import("ts-morph")
 ./typescript find function: (path: string) => Handle<"found", SourceFile, TypeScriptOps>
 ./typescript glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", SourceFile, TypeScriptOps>[]>
+./typescript TypeView interface: TypeView
+  .path: string
+  .types: Readonly<Record<string, string>>
 ./react astLibrary namespace: typeof import("ts-morph")
 ./react find function: (path: string) => Handle<"found", SourceFile, ReactOps>
 ./react glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", SourceFile, ReactOps>[]>
@@ -723,6 +753,7 @@ reachable ChildSchematic@index interface: ChildSchematic
   .factory: (input: never) => unknown
   .packageDir?: string | URL | undefined
   .role?: Role | undefined
+  .requires?: Readonly<Record<string, readonly string[]>> | undefined
 reachable ClassPropertyOptions@class-property type: { scope?: "public" | "protected" | "private"; readonly?: boolean; }
   .scope?: "public" | "protected" | "private" | undefined
   .readonly?: boolean | undefined
@@ -1157,7 +1188,7 @@ reachable MsbuildOps@index type: { addProjectReference: (ast: MsbuildDocument, p
 reachable NamedImport@ops type: { name: string; from: string; }
   .name: string
   .from: string
-reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>; assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>; getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>; } & ModuleOps
+reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>; assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>; getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>; types: Query<unknown, [], import("…/type-view").TypeView>; } & ModuleOps
   .addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void
   .addDefaultImport: (ast: SourceFile, name: string, from: string) => void
   .addNamespaceImport: (ast: SourceFile, name: string, from: string) => void
@@ -1177,6 +1208,7 @@ reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from:
   .calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>
   .getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>
+  .types: Query<unknown, [], import("…/type-view").TypeView>
   .addProvider: (ast: SourceFile, name: string, from: string) => void
   .addController: (ast: SourceFile, name: string, from: string) => void
   .addModuleImport: (ast: SourceFile, name: string, from: string) => void
@@ -1281,7 +1313,7 @@ reachable ProjectReferenceEntry@queries type: { path: string; conditional: boole
 reachable Query@define-dialect type: ((ast: Ast, ...args: A) => R) & { readonly [QUERY]: true; }
   call (ast: Ast, ...args: A): R
   .[Symbol.QUERY]: true
-reachable ReactOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>; assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>; getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>; } & JsxOps
+reachable ReactOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; } & { kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: import("…/array-element").ArrayLocator, element: import("…/array-element").ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: import("…/class-property").ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>; assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>; getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>; types: Query<unknown, [], import("…/type-view").TypeView>; } & JsxOps
   .addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void
   .addDefaultImport: (ast: SourceFile, name: string, from: string) => void
   .addNamespaceImport: (ast: SourceFile, name: string, from: string) => void
@@ -1301,6 +1333,7 @@ reachable ReactOps@index type: { addImport: (ast: SourceFile, name: string, from
   .calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>
   .getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>
+  .types: Query<unknown, [], import("…/type-view").TypeView>
   .setJsxProp: (ast: SourceFile, target: JsxTarget, propName: string, value?: string) => void
   .removeJsxProp: (ast: SourceFile, target: JsxTarget, propName: string) => void
   .addJsxChild: (ast: SourceFile, target: JsxTarget, jsx: string) => void
@@ -1333,6 +1366,13 @@ reachable ReadValue@queries type: Omit<ReadProperty, "name"> & { properties?: Re
   .spread?: boolean | undefined
 reachable ReadWorkspaceFile@dialect-settings type: (path: string) => Promise<string | undefined>
   call (path: string): Promise<string | undefined>
+reachable RequirementNotDeclaredError@requirement-error class: RequirementNotDeclaredError
+  .dialect: string
+  .capability: string
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
 reachable Role@findings type: "generator" | "setup" | "teardown" | "evaluation"
 reachable RouteEntry@queries type: { path?: string; component?: string; loadComponent?: Loader; loadChildren?: Loader; guards: (PlacedValue & { kind: GuardKind; })[]; line: number; column: number; }
   .path?: string | undefined
@@ -1436,7 +1476,7 @@ reachable TypeEntry@queries type: { name: string; kind: "class" | "record" | "st
   .members: MemberEntry[]
   .line: number
   .column: number
-reachable TypeScriptOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: ArrayLocator, element: ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string], ReturnType<typeof calls>>; assignments: Query<SourceFile, [property: string], ReturnType<typeof assignments>>; getImports: Query<SourceFile, [], ReturnType<typeof getImports>>; }
+reachable TypeScriptOps@index type: { addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void; addDefaultImport: (ast: SourceFile, name: string, from: string) => void; addNamespaceImport: (ast: SourceFile, name: string, from: string) => void; addTypeImport: (ast: SourceFile, name: string, from: string) => void; addSideEffectImport: (ast: SourceFile, from: string) => void; addReExport: (ast: SourceFile, name: string, from: string) => void; addExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addFunction: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; addVariable: (ast: SourceFile, name: string, initializer: string, options?: { export?: boolean; kind?: "const" | "let" | "var"; }) => void; addClass: (ast: SourceFile, name: string, source: string, options?: { export?: boolean; }) => void; removeImport: (ast: SourceFile, name: string, from: string) => void; removeExport: (ast: SourceFile, name: string, from: string) => void; removeExportAll: (ast: SourceFile, from: string, options?: { as?: string; }) => void; addArrayElement: (ast: SourceFile, locator: ArrayLocator, element: ArrayElement) => void; addClassProperty: (ast: SourceFile, className: string, name: string, initializer: string, options?: ClassPropertyOptions) => void; sortImports: (ast: SourceFile) => void; calls: Query<SourceFile, [callee?: string], ReturnType<typeof calls>>; assignments: Query<SourceFile, [property: string], ReturnType<typeof assignments>>; getImports: Query<SourceFile, [], ReturnType<typeof getImports>>; types: Query<SourceFile, [], TypeView>; }
   .addImport: (ast: SourceFile, name: string, from: string, options?: { position?: "sorted"; }) => void
   .addDefaultImport: (ast: SourceFile, name: string, from: string) => void
   .addNamespaceImport: (ast: SourceFile, name: string, from: string) => void
@@ -1456,6 +1496,10 @@ reachable TypeScriptOps@index type: { addImport: (ast: SourceFile, name: string,
   .calls: Query<SourceFile, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .assignments: Query<SourceFile, [property: string], import("…/queries").AssignmentEntry[]>
   .getImports: Query<SourceFile, [], import("…/queries").ImportEntry[]>
+  .types: Query<SourceFile, [], TypeView>
+reachable TypeView@type-view interface: TypeView
+  .path: string
+  .types: Readonly<Record<string, string>>
 reachable UndeclaredCollectionError@invoke-error class: UndeclaredCollectionError
   .collection: string
   .name: string

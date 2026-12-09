@@ -58,6 +58,10 @@ export async function dispatchToFake(fake: ContractFake, request: HostRequestFra
       };
     }
   }
+  if (request.method === "tree.list") {
+    const { pattern, ignore } = request.params as { pattern: string; ignore?: string[] };
+    return { type: "response", id: request.id, result: { paths: await fake.list(pattern, ignore) } };
+  }
   if (request.method === "ir.emit") {
     const { batch } = request.params as { batch: Batch };
     try {

@@ -14,6 +14,7 @@ export { find, glob, invoke, replaceContent, remove, rename, move, copy, pending
 export type { InvokeRegistry } from "../../../application/usecases/authoring-verbs/index.ts";
 export { ChildFailedError, UndeclaredCollectionError, InvokeUnavailableError, FrameDepthExceededError, UnknownSchematicError } from "../../../domain/valueobjects/invoke-error.ts";
 export { ReadTooLargeError } from "../../../domain/valueobjects/read-error.ts";
+export { RequirementNotDeclaredError } from "../../../domain/valueobjects/requirement-error.ts";
 export { DialectParseError } from "../../../domain/valueobjects/parse-error.ts";
 export type { ChildFailureReason } from "../../../domain/valueobjects/invoke-error.ts";
 /**

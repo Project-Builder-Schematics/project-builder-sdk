@@ -19,6 +19,7 @@
     "bounded-contexts/authoring/domain/services/schema/schema-locate.js",
     "bounded-contexts/authoring/domain/services/schema/schema-parse.js",
     "bounded-contexts/authoring/domain/services/schema/schema-validate.js",
+    "bounded-contexts/authoring/domain/services/type-run.js",
     "bounded-contexts/authoring/domain/valueobjects/authoring-error.js",
     "bounded-contexts/authoring/domain/valueobjects/findings.js",
     "bounded-contexts/authoring/domain/valueobjects/invoke-error.js",
@@ -151,6 +152,16 @@
       "from": "bounded-contexts/authoring/application/usecases/run-factory/context.js",
       "to": "bounded-contexts/authoring/domain/services/schema/schema-validate.js",
       "specifier": "../../../domain/services/schema/schema-validate.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/application/usecases/run-factory/context.js",
+      "to": "bounded-contexts/authoring/domain/services/type-run.js",
+      "specifier": "../../../domain/services/type-run.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/application/usecases/run-factory/context.js",
+      "to": "bounded-contexts/authoring/domain/services/type-run.js",
+      "specifier": "../../../domain/services/type-run.js"
     },
     {
       "from": "bounded-contexts/authoring/application/usecases/run-factory/context.js",

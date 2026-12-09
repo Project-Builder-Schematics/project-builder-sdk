@@ -32,6 +32,39 @@ op and every query works there as it does on a `.ts` file.
 workspace. React, NestJS and Angular files read with the same settings. See
 [dialect settings](./authoring-a-dialect.md#dialect-settings).
 
+## Reading types with `.types()`
+
+`.types()` on a TypeScript handle returns the type of every top-level name in the file, as the compiler prints it. React, NestJS and Angular handles carry it too. Use it when an evaluator has to judge code by its types, which a syntax walk cannot tell: whether `total` is a `number`, what a `pad` import returns, which names of a file resolve to `any`.
+
+A schematic must declare the capability before it asks. In the Collection definition, the entry of the schematic carries `requires`:
+
+```json
+{ "name": "check-types", "requires": { "typescript": ["types"] } }
+```
+
+```ts
+import * as ts from "@pbuilder/sdk/typescript";
+
+const view = await ts.find("src/order.ts").types();
+// { path: "src/order.ts", types: { pad: "(s: string) => string", total: "number" } }
+```
+
+The view is plain data: `path`, and `types` mapping each name the file declares or imports (imports, variables including destructured ones, functions, classes, interfaces, type aliases, enums) to its type text. A child schematic that returns it as its Result gets the same JSON.
+
+How the program is built:
+
+- Each Frame builds its own program, on its first `.types()` call, and reuses it for its later calls. A child schematic that asks builds its own, and the engine merges the modules each Frame reports.
+- The compiler options come from the workspace `tsconfig` setting, or `tsconfig.json` when the setting is absent, and from the `extends` chain of that file. A per-path override of `tsconfig` does not apply, since one program cannot hold two configurations.
+- The program describes the workspace as it was when the run started. Files the run has staged, created or deleted never show in it.
+- Every read goes through the engine, declaration files under `node_modules` included, so the Read Set holds them. A file over 8 MiB rejects the call with the read-ceiling error (E-41).
+
+Errors and limits:
+
+- A schematic that did not declare `types` gets a rejection that names the missing declaration, and the file stays usable.
+- A file the `tsconfig` leaves out, or that the run created, is not in the program. The call rejects and names the path.
+- A package that ships JavaScript and no types resolves to `any`. The run still commits, and the commit reports each such package once, which the CLI shows as a warning.
+- `.types()` prints types. It does not report diagnostics, and it does not follow a `lib` or `types` entry the `tsconfig` lists for a package the workspace lacks.
+
 ## What every query returns
 
 - Plain data that serializes to JSON, never an AST node. For a node, use `.inspect()`.

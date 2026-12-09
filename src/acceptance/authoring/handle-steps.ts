@@ -10,7 +10,7 @@ import { endedRun, factoryRun, ranRun } from "../shared/factory-run.ts";
 import { PROJECT_ROOT, Refusal, serveRunner } from "../shared/runner-process.ts";
 
 /** A Dialect handle: thenable, with one method per op plus read, replaceContent and modify. */
-type DialectHandle = PromiseLike<unknown> & {
+export type DialectHandle = PromiseLike<unknown> & {
   addImport(name: string, from: string): DialectHandle;
   replaceContent(content: string): DialectHandle;
   read(): Promise<string | undefined>;
@@ -19,7 +19,7 @@ type DialectHandle = PromiseLike<unknown> & {
 
 let readCeilingRuns = 0;
 
-type Outcome = { readonly value: unknown } | { readonly rejection: unknown };
+export type Outcome = { readonly value: unknown } | { readonly rejection: unknown };
 
 /** E-41: the typed read-ceiling error, naming the path, the size when given, and the limit. */
 function expectReadCeiling(error: unknown, path: string, limit: string, size?: string): void {
@@ -39,12 +39,12 @@ function handleIn(handles: Map<string, unknown>, name: string): DialectHandle {
 }
 
 /** Adds an action on a handle. A Dialect handle is thenable, so an action that must not wait returns nothing. */
-function onHandle(world: World, name: string, act: (handle: DialectHandle, handles: Map<string, unknown>) => unknown): void {
+export function onHandle(world: World, name: string, act: (handle: DialectHandle, handles: Map<string, unknown>) => unknown): void {
   factoryRun(world).actions.push((handles) => act(handleIn(handles, name), handles));
 }
 
 /** `and records the outcome` never aborts the factory; the outcome replaces any earlier one. */
-function recordOutcome(world: World, name: string, outcomeOf: (handle: DialectHandle) => PromiseLike<unknown>): void {
+export function recordOutcome(world: World, name: string, outcomeOf: (handle: DialectHandle) => PromiseLike<unknown>): void {
   onHandle(world, name, async (handle) => {
     try {
       world.outcome = { value: await outcomeOf(handle) } satisfies Outcome;

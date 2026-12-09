@@ -22,8 +22,11 @@ import { handedOnFindings, scopeOf, type InScope } from "../../../domain/service
 import { SCOPE_INPUTS, SOURCED_FINDINGS } from "../../../domain/valueobjects/findings.ts";
 import type { ResultSchema, Schema } from "../../../domain/valueobjects/schema-model.ts";
 import type { RunDialectSettings } from "../../../domain/services/dialect-settings.ts";
+import { hasRequirements, TypeRun, type Requirements } from "../../../domain/services/type-run.ts";
 
 export type { RunDialectSettings, SettingsLayer } from "../../../domain/services/dialect-settings.ts";
+export { TypeRun } from "../../../domain/services/type-run.ts";
+export type { Requirements } from "../../../domain/services/type-run.ts";
 
 // ADR-0037: the run-boundary join registry. A dialect handle self-registers here at its
 // first op; `defineFactory` drains it (awaits every registered `settle()`) BEFORE
@@ -145,6 +148,11 @@ export interface SessionContext {
   declaredDialects?: ReadonlySet<string>;
   // CA-40: the dialect settings the runner received, resolved per file when a handle opens it.
   dialectSettings?: RunDialectSettings;
+  // CA-47: what the running schematic declared it requires of each dialect, and its qualified name.
+  requires?: Requirements;
+  name?: string;
+  // A-170: what the whole Run shares about the type-aware program.
+  typeRun: TypeRun;
 }
 
 // ADR-04 (stdio-engine-client, REQ-RUN-06): a non-enumerable, non-configurable brand
@@ -323,6 +331,10 @@ export interface RunDeps {
   dialectSettings?: RunDialectSettings;
   /** The limit CA-42 resolves for the schematic; absent means every AST stays, because Launch owns the defaults (CA-43). */
   astCacheLimit?: AstCacheLimit;
+  /** What the schematic declared it requires of each dialect (CA-47); absent means nothing. */
+  requires?: Requirements;
+  /** What the Run shares about the type-aware program (A-170); a run that gives none has its own. */
+  typeRun?: TypeRun;
 }
 
 /**
@@ -393,7 +405,7 @@ export function defineFactory<O, R = void>(
     declaredDialects?: readonly string[];
   }
 ): (o: O, deps: RunDeps) => Promise<R> {
-  const wrapped = async (o: O, { client, role, name, dialectSettings, astCacheLimit }: RunDeps): Promise<R> => {
+  const wrapped = async (o: O, { client, role, name, dialectSettings, astCacheLimit, requires, typeRun = new TypeRun() }: RunDeps): Promise<R> => {
     if (role === "evaluation" && name === undefined) {
       throw new Error("defineFactory: an evaluation factory needs the qualified name collection:schematic of the schematic");
     }
@@ -417,8 +429,9 @@ export function defineFactory<O, R = void>(
       packageAnchors = { packageDir: pkg.dir };
       packageFiles = pkg.files;
     }
+    if (hasRequirements(requires)) typeRun.track();
     const ctx: SessionContext = {
-      session: new Session(client, inScope),
+      session: new Session(client, inScope, (path, read) => typeRun.touched(path, read)),
       factory: new DirectiveFactory(),
       dialects: new DialectRegistryImpl(),
       astCache: new AstCache(astCacheLimit ?? "unbounded"),
@@ -426,6 +439,9 @@ export function defineFactory<O, R = void>(
       packageFiles,
       declaredDialects: new Set(options?.declaredDialects),
       dialectSettings,
+      requires,
+      name,
+      typeRun,
       receivedFindings: [],
     };
     // ADR-01: no `finally` — success (commit) and failure (discard) are distinct paths.
@@ -445,7 +461,7 @@ export function defineFactory<O, R = void>(
       await ctx.dialects.drain();
       const result = handOn(source === undefined ? schema?.result : SOURCED_FINDINGS, returned, source, inScope, ctx.receivedFindings);
       await ctx.session.flush();
-      await ctx.session.commit(result);
+      await ctx.session.commit(result, [...typeRun.modulesWithoutTypes]);
       return result as R;
     } catch (thrown) {
       // A thrown `undefined` or `null` would read as success to anyone testing the error.

@@ -1,6 +1,6 @@
 import type { PickleStep } from "@cucumber/messages";
 import type { RulePickle } from "./features.ts";
-import { matchStep, type StepDefinition, type World } from "./steps.ts";
+import { AFTER_SCENARIO, matchStep, type StepDefinition, type World } from "./steps.ts";
 
 function stepArgument(step: PickleStep): unknown[] {
   const argument = step.argument;
@@ -26,4 +26,5 @@ export async function runScenario(pickle: RulePickle, definitions: readonly Step
     if (match.kind === "ambiguous") throw new Error(`ambiguous step: ${step.text} (${match.phrases.join(" | ")})`);
     await match.definition.run(world, [...match.args, ...stepArgument(step)], step);
   }
+  for (const check of (world[AFTER_SCENARIO] as Array<() => void | Promise<void>> | undefined) ?? []) await check();
 }

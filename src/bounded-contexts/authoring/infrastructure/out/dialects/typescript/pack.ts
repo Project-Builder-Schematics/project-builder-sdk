@@ -1,6 +1,6 @@
 // The runtime op pack lives apart from index.ts so a dialect that extends TypeScript
 // (src/dialects/nestjs) composes the same ops without importing the `find` entry point.
-import { query } from "../../../../domain/services/define-dialect.ts";
+import { query, typeQuery } from "../../../../domain/services/define-dialect.ts";
 import {
   addImport,
   addDefaultImport,
@@ -20,6 +20,7 @@ import { addArrayElement } from "./array-element.ts";
 import { sortImports } from "./import-order.ts";
 import { addClassProperty } from "./class-property.ts";
 import { assignments, calls, getImports } from "./queries.ts";
+import { typesOf } from "./type-view.ts";
 
 export const typescriptOps = {
   addImport,
@@ -41,4 +42,5 @@ export const typescriptOps = {
   calls: query(calls),
   assignments: query(assignments),
   getImports: query(getImports),
+  types: typeQuery("typescript", "types", typesOf),
 };

@@ -3,6 +3,8 @@ import { type GlobOptions, type Handle, type Query } from "../../../../domain/se
 import type { ArrayElement, ArrayLocator } from "./array-element.ts";
 import type { ClassPropertyOptions } from "./class-property.ts";
 import type { assignments, calls, getImports } from "./queries.ts";
+import type { TypeView } from "./type-view.ts";
+export type { TypeView };
 export * as astLibrary from "ts-morph";
 type TypeScriptOps = {
     addImport: (ast: SourceFile, name: string, from: string, options?: {
@@ -37,6 +39,7 @@ type TypeScriptOps = {
     calls: Query<SourceFile, [callee?: string], ReturnType<typeof calls>>;
     assignments: Query<SourceFile, [property: string], ReturnType<typeof assignments>>;
     getImports: Query<SourceFile, [], ReturnType<typeof getImports>>;
+    types: Query<SourceFile, [], TypeView>;
 };
 /**
  * Opens a TypeScript file for dialect-aware editing — the dialect's entry verb into a Session

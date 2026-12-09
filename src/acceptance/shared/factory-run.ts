@@ -46,6 +46,8 @@ export interface FactoryRun {
   children?: Record<string, ChildSchematic>;
   /** The dialect settings layers the runner of the factory receives (CA-40). */
   dialectSettings?: NonNullable<Parameters<typeof runFactoryForTest>[2]>["dialectSettings"];
+  /** What the runner of the factory receives it requires of each dialect (CA-47). */
+  requires?: NonNullable<Parameters<typeof runFactoryForTest>[2]>["requires"];
   /** The limit of the Session's AST cache (A-168); absent means every AST stays (CA-43). */
   astCacheLimit?: NonNullable<Parameters<typeof runFactoryForTest>[2]>["astCacheLimit"];
   /** What the Session held of each handle once the last action ran, before the run's own end drained it. */
@@ -151,6 +153,7 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
       children: run.children,
       dialectSettings: run.dialectSettings,
       astCacheLimit: run.astCacheLimit,
+      requires: run.requires,
       ...(evaluation ? { role: "evaluation" as const, name: `app:${run.schematic}` } : {}),
     }
   );

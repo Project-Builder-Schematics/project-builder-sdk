@@ -24,7 +24,7 @@
 // (mirrors single-instance-probe.ts's injectable resolver).
 
 import type { DeclaredDialect } from "./single-instance-probe.ts";
-import type { AstCacheLimit, RunDialectSettings } from "../../../authoring/application/usecases/run-factory/context.ts";
+import type { AstCacheLimit, Requirements, RunDialectSettings } from "../../../authoring/application/usecases/run-factory/context.ts";
 import { runRunner, type RunnerIo } from "./runner.ts";
 import { captureFd1FrameWriter, redirectConsoleToStderr } from "../../../../shared-kernel/framing.ts";
 import { BRIDGE_CONTRACT_VERSION } from "../../../../shared-kernel/wire-protocol.ts";
@@ -49,6 +49,8 @@ export interface BridgeParams {
   dialectSettings?: RunDialectSettings;
   /** The AST cache limit CA-42 resolves for the schematic; absent means the default of its role. */
   astCacheLimit?: AstCacheLimit;
+  /** What the Frame's schematic declared it requires of each dialect (CA-47); absent means nothing. */
+  requires?: Requirements;
   /** The root's role and qualified name (CA-19); absent when the engine has none to pass. */
   role?: string;
   name?: string;
@@ -79,6 +81,7 @@ function toArgv(params: BridgeParams): string[] {
   if (params.dialects !== undefined) argv.push("--dialects", JSON.stringify(params.dialects));
   if (params.dialectSettings !== undefined) argv.push("--dialect-settings", JSON.stringify(params.dialectSettings));
   if (params.astCacheLimit !== undefined) argv.push("--ast-cache-limit", String(params.astCacheLimit));
+  if (params.requires !== undefined) argv.push("--requires", JSON.stringify(params.requires));
   if (params.role !== undefined) argv.push("--role", params.role);
   if (params.name !== undefined) argv.push("--name", params.name);
   return argv;

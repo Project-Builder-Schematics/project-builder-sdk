@@ -19,7 +19,8 @@ import {
 } from "../../domain/valueobjects/invoke-error.ts";
 import type { Role } from "../../domain/valueobjects/findings.ts";
 import type { RunDialectSettings } from "../../domain/services/dialect-settings.ts";
-import { defineFactory, type AstCacheLimit } from "../../application/usecases/run-factory/context.ts";
+import { defineFactory, TypeRun, type AstCacheLimit, type Requirements } from "../../application/usecases/run-factory/context.ts";
+import { hasRequirements } from "../../domain/services/type-run.ts";
 import { ContractFake } from "../contract-fake.ts";
 import { nodePackageFiles } from "../../infrastructure/out/fs/package-files.ts";
 
@@ -27,7 +28,7 @@ interface RecordingClient {
   emit(batch: Batch): Promise<void>;
   read(path: string): Promise<string | undefined>;
   list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]>;
-  commit(result?: unknown): Promise<void>;
+  commit(result?: unknown, modulesWithoutTypes?: readonly string[]): Promise<void>;
   discard(): Promise<void>;
   invoke(name: string, inputs?: InvokeInputs): Promise<unknown>;
 }
@@ -69,6 +70,7 @@ export interface RunResult<R = unknown> {
   result: R | undefined;
 }
 
+
 export type { Batch, Directive };
 
 /**
@@ -86,6 +88,8 @@ export interface ChildSchematic {
   factory: (input: never) => unknown;
   packageDir?: string | URL;
   role?: Role;
+  /** What the child declares it requires of each dialect (CA-44); absent means nothing. */
+  requires?: Requirements;
 }
 
 function failureReason(err: unknown): ChildFailureReason {
@@ -112,7 +116,8 @@ async function runChild(
   name: string,
   inputs: InvokeInputs | undefined,
   children: Readonly<Record<string, ChildSchematic>>,
-  depth: number
+  depth: number,
+  frames: TypeRun[]
 ): Promise<unknown> {
   if (depth >= FRAME_DEPTH_LIMIT) throw new FrameDepthExceededError();
   if (!/^[^:]+:[^:]+$/.test(name)) throw new Error(`runFactoryForTest: "${name}" is not a qualified name collection:schematic`);
@@ -132,16 +137,20 @@ async function runChild(
     discard: () => fork.discard(),
     invoke: oneAtATime((childName, childInputs) => {
       running++;
-      return runChild(fork, childName, childInputs, children, depth + 1).finally(() => running--);
+      return runChild(fork, childName, childInputs, children, depth + 1, frames).finally(() => running--);
     }),
   };
+  // Each Frame builds its own program, as each Frame is its own runner process (A-170).
+  const typeRun = new TypeRun();
+  if (hasRequirements(child.requires)) typeRun.track();
+  frames.push(typeRun);
   const run = defineFactory(
     child.factory as (input: unknown) => unknown,
     child.packageDir !== undefined ? { packageDir: child.packageDir, packageFiles: nodePackageFiles } : undefined
   );
   let result: unknown;
   try {
-    result = await run(inputs ?? {}, { client, role: child.role, name });
+    result = await run(inputs ?? {}, { client, role: child.role, name, requires: child.requires, typeRun });
   } catch (err) {
     throw new ChildFailedError(name, failureReason(err), err instanceof Error ? err.message : String(err));
   }
@@ -231,6 +240,8 @@ export async function runFactoryForTest<O, R = void>(
     dialectSettings?: RunDialectSettings;
     /** The AST cache limit CA-42 resolves for the schematic (A-168); absent means every AST stays (CA-43). */
     astCacheLimit?: AstCacheLimit;
+    /** What the schematic declares it requires of each dialect (CA-47); absent means nothing. */
+    requires?: Requirements;
   }
 ): Promise<RunResult<R>> {
   if (options?.role === "evaluation" && options.name === undefined) {
@@ -240,6 +251,11 @@ export async function runFactoryForTest<O, R = void>(
   const emitted: Batch[] = [];
   const reads = new Map<string, number>();
   let committed: R | undefined;
+  let reported: readonly string[] = [];
+  const typeRun = new TypeRun();
+  if (hasRequirements(options?.requires)) typeRun.track();
+  const frames: TypeRun[] = [typeRun];
+  const children = options?.children;
   const client: RecordingClient = {
     emit(batch) {
       emitted.push(batch);
@@ -252,16 +268,16 @@ export async function runFactoryForTest<O, R = void>(
     list(pattern, ignore) {
       return fake.list(pattern, ignore);
     },
-    commit(result) {
+    commit(result, modulesWithoutTypes) {
       committed = result as R | undefined;
+      reported = modulesWithoutTypes ?? [];
       return fake.commit();
     },
     discard() {
       return fake.discard();
     },
     invoke: oneAtATime((name, inputs) => {
-      const children = options?.children;
-      return children === undefined ? fake.invoke(name, inputs) : runChild(fake, name, inputs, children, 1);
+      return children === undefined ? fake.invoke(name, inputs) : runChild(fake, name, inputs, children, 1, frames);
     }),
   };
 
@@ -274,10 +290,13 @@ export async function runFactoryForTest<O, R = void>(
 
   let error: AuthoringError | unknown;
   try {
-    await run(input, { client, role: options?.role, name: options?.name, dialectSettings: options?.dialectSettings, astCacheLimit: options?.astCacheLimit });
+    await run(input, { client, role: options?.role, name: options?.name, dialectSettings: options?.dialectSettings, astCacheLimit: options?.astCacheLimit, requires: options?.requires, typeRun });
   } catch (caught) {
     error = caught;
   }
 
-  return { tree: fake.committedTree(), emitted, reads, error, result: committed };
+  const outcome: RunResult<R> = { tree: fake.committedTree(), emitted, reads, error, result: committed };
+  // Not a field of the result (A-170, A-172 are checked by the acceptance suite only): a symbol the result does not list.
+  Object.defineProperty(outcome, Symbol.for("@pbuilder/sdk:test/type-report"), { value: { builds: frames.reduce((sum, frame) => sum + frame.builds, 0), modulesWithoutTypes: [...new Set([...reported, ...frames.flatMap((frame) => [...frame.modulesWithoutTypes])])] } });
+  return outcome;
 }
