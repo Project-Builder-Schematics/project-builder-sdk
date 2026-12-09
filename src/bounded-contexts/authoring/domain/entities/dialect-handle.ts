@@ -22,11 +22,23 @@ import type { OpPack, Handle, Query } from "../services/define-dialect.ts";
 import type { Session } from "../aggregates/session/session.ts";
 import type { Directive } from "../valueobjects/wire.ts";
 
+type RegisteredHandle = { readonly settle: () => Promise<void>; readonly idle: () => Promise<void> };
+
+// What the Session's AST cache asks of a handle (A-168).
+interface CachedAst {
+  droppable(): boolean;
+  drop(): void;
+}
+
 // The fields of the run store `defineFactory` installs that a handle step reads.
 type HandleRun = {
   session: Session;
   factory: DirectiveFactory;
-  dialects: { register(handle: { readonly settle: () => Promise<void>; readonly idle: () => Promise<void> }): void };
+  dialects: {
+    register(handle: RegisteredHandle): void;
+    unregister(handle: RegisteredHandle): void;
+  };
+  astCache: { use(handle: CachedAst): void };
   sessionFailure?: { reason: unknown };
   declaredDialects?: ReadonlySet<string>;
   dialectSettings?: RunDialectSettings;
@@ -67,6 +79,14 @@ export function printedForQuery(ast: object): string | undefined {
 // The settings each handle last read its file with, kept for tests of the contract (A-163, A-166);
 // the factory has no way to reach or change them.
 const handleSettings = new WeakMap<object, () => ResolvedSettings | undefined>();
+
+// What the Session holds of each handle, kept for tests of A-168; the factory has no way to reach it.
+const handleCacheState = new WeakMap<object, () => { live: boolean; registered: boolean }>();
+
+/** @internal Whether the handle holds a live AST and whether the Session registry holds the handle. */
+export function cacheStateOf(handle: object): { live: boolean; registered: boolean } | undefined {
+  return handleCacheState.get(handle)?.();
+}
 
 /** @internal The settings the handle read its file with, or `undefined` before it resolved any. */
 export function settingsReadBy(handle: object): ResolvedSettings | undefined {
@@ -147,7 +167,7 @@ function lazyModifyDirective(path: string, resolveFn: () => string): Directive {
  * handle. `createDialectHandle` below wraps this in the public-shaped object literal the
  * `Handle<State, Ast, Ops>` type describes.
  */
-class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
+class DialectHandleController<Ast, Ops extends OpPack<Ast>> implements CachedAst {
   #tail: Promise<void> = Promise.resolve();
   readonly #dialectAst: DialectAst<Ast>;
   readonly #ops: Ops;
@@ -159,6 +179,10 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   // the next `await` of the handle, or the run's end, throws it.
   #undelivered: FileRefusal | undefined;
   #registered = false;
+  readonly #registration: RegisteredHandle = { settle: () => this.settle(), idle: () => this.#tail };
+  // A-168: steps chained and not finished, and whether a step failed; either keeps the AST.
+  #queued = 0;
+  #failed = false;
   // Mutation-gate baseline (ADR-0037 clause 2), seeded from #ensureLive's own read — the
   // ORIGINAL file content, before any op runs. #ensureOpen compares a fresh print against
   // this to decide whether an op actually changed anything (REQ-TSD-08.4's zero-directive
@@ -174,6 +198,9 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   // The print #live had when the last query ended. Only a query that succeeds sets it, and an op or
   // a modify clears it, so the next query can start from it instead of printing again.
   #settledPrint: { ast: Ast; text: string } | undefined;
+  // A-168: the content of #path when its AST was dropped. The next parse starts from it while the
+  // path's version and the epoch are the ones #live reflected, and reads the file otherwise.
+  #droppedContent: string | undefined;
   readonly #declaration: DialectSettings | undefined;
   #settings: ResolvedSettings | undefined;
 
@@ -201,6 +228,10 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
 
   get path(): string {
     return this.#path;
+  }
+
+  get cacheState(): { live: boolean; registered: boolean } {
+    return { live: this.#live !== undefined, registered: this.#registered };
   }
 
   // A-16: a handle opened inside a run fails the run at its end even when no step follows.
@@ -250,6 +281,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
     const guardedStep = async (): Promise<T> => {
       const ctx = currentRun<HandleRun>();
       if (ctx.sessionFailure !== undefined) {
+        this.#queued -= 1;
         throw ctx.sessionFailure.reason;
       }
       try {
@@ -260,12 +292,16 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
           this.#undelivered = delivers ? undefined : (this.#undelivered ?? err);
           throw err;
         }
+        this.#failed = true;
         if (ctx.sessionFailure === undefined) {
           ctx.sessionFailure = { reason: err };
         }
         throw ctx.sessionFailure.reason;
+      } finally {
+        this.#queued -= 1;
       }
     };
+    this.#queued += 1;
     const result = this.#tail.then(guardedStep);
     this.#tail = result.then(
       () => undefined,
@@ -300,7 +336,35 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   #registerOnce(): void {
     if (this.#registered) return;
     this.#registered = true;
-    currentRun<HandleRun>().dialects.register({ settle: () => this.settle(), idle: () => this.#tail });
+    currentRun<HandleRun>().dialects.register(this.#registration);
+  }
+
+  // A-168: called after the freshness loop, so #live is the AST the step is about to use.
+  #use(): void {
+    currentRun<HandleRun>().astCache.use(this);
+  }
+
+  droppable(): boolean {
+    const { session } = currentRun<HandleRun>();
+    return (
+      this.#live !== undefined &&
+      this.#queued === 0 &&
+      !this.#failed &&
+      this.#undelivered === undefined &&
+      !this.#hasOpenPendingDirective(session)
+    );
+  }
+
+  // A drained directive prints the AST it was built from, so its content is read before the AST goes.
+  drop(): void {
+    this.#droppedContent = this.#openDirective?.op === "modify" ? this.#openDirective.modify.content : this.#lastEmittedText;
+    this.#dialectAst.retire?.(this.#live as Ast);
+    this.#retired = true;
+    this.#live = undefined;
+    this.#openDirective = undefined;
+    this.#settledPrint = undefined;
+    this.#registered = false;
+    currentRun<HandleRun>().dialects.unregister(this.#registration);
   }
 
   // A-7: #live is a cache of the path's content, fresh while no other writer moved the path's
@@ -324,7 +388,14 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
     const epoch = session.epoch;
     // Only the epoch moved: an invoke ran, and the file is re-parsed only if the child changed it.
     const recheck = this.#live !== undefined && session === this.#session && version === this.#version;
-    const content = await session.read(this.#path);
+    const retained = this.#live === undefined && session === this.#session && version === this.#version && epoch === this.#epoch;
+    let content: string | undefined;
+    if (retained && this.#droppedContent !== undefined) {
+      await session.flush();
+      content = this.#droppedContent;
+    } else {
+      content = await session.read(this.#path);
+    }
     if (session.versionOf(this.#path) !== version) return;
     if (recheck && content === this.#printContained()) {
       this.#epoch = epoch;
@@ -348,6 +419,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
       this.#retired = true;
     }
     this.#live = next;
+    this.#droppedContent = undefined;
     astHandlePaths.set(next as object, this.#path);
     this.#lastEmittedText = content;
     this.#openDirective = undefined;
@@ -461,6 +533,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   runOp(fn: (ast: Ast, ...args: unknown[]) => void, args: unknown[], opName: string): void {
     this.#enqueue(async () => {
       while (!this.#isFresh()) await this.#reparse();
+      this.#use();
       this.#settledPrint = undefined;
       const pending = this.#invokeContained(() => fn(this.#live as Ast, ...args), `${opName}() on "${this.#path}" threw`);
       if (pending !== undefined) await pending;
@@ -481,6 +554,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   ): Promise<unknown> {
     return this.#chain(async () => {
       while (!this.#isFresh()) await this.#reparse();
+      this.#use();
       const live = this.#live as Ast;
       const settled = this.#settledPrint;
       this.#settledPrint = undefined;
@@ -512,6 +586,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> {
   runModify(fn: (ast: Ast) => void): void {
     this.#enqueue(async () => {
       while (!this.#isFresh()) await this.#reparse();
+      this.#use();
       this.#settledPrint = undefined;
       const remedy = this.#retired
         ? ` — if it uses a node kept from before "${this.#path}" was re-parsed, look the node up again inside .modify()`
@@ -679,5 +754,6 @@ export function createDialectHandle<Ast, Ops extends OpPack<Ast>>(
   // whatever path the controller's next op acts on.
   Object.defineProperty(handle, "path", { get: () => controller.path, enumerable: true });
   handleSettings.set(handle, () => controller.settings);
+  handleCacheState.set(handle, () => controller.cacheState);
   return handle;
 }

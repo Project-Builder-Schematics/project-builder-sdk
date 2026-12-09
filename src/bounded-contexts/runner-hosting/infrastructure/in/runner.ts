@@ -16,7 +16,7 @@
 import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync, statSync } from "node:fs";
-import { defineFactory, describeFactory, type RunDialectSettings, type SettingsLayer } from "../../../authoring/application/usecases/run-factory/context.ts";
+import { defineFactory, describeFactory, type AstCacheLimit, type RunDialectSettings, type SettingsLayer } from "../../../authoring/application/usecases/run-factory/context.ts";
 import { describeSettings } from "../../../authoring/application/usecases/describe-dialect/describe-settings.ts";
 import { authoringOrigin, describeJsonSyntaxError } from "../../../authoring/application/usecases/run-factory/driving.ts";
 import { FrameReader, FrameFault } from "../../../../acl/irwire/frame-reader.ts";
@@ -69,6 +69,7 @@ interface ParsedArgv {
   input: ParsedInput;
   dialects: DeclaredDialect[];
   dialectSettings?: RunDialectSettings;
+  astCacheLimit?: AstCacheLimit;
   role?: string;
   name?: string;
   projectRoot: string;
@@ -80,6 +81,15 @@ const DIALECTS_SHAPE =
 const DIALECT_SETTINGS_SHAPE =
   'pbuilder-runner: --dialect-settings must be a JSON object with the optional keys "workspace", "overrides" and "schematic": ' +
   'a layer maps a dialect to its settings, and an override is {files: [patterns], dialects: layer}';
+
+const AST_CACHE_LIMIT_SHAPE = 'pbuilder-runner: --ast-cache-limit must be a positive integer or "unbounded"';
+
+// CA-42: the limit Launch resolved for the schematic of this Run.
+function parseAstCacheLimit(value: string): AstCacheLimit | undefined {
+  if (value === "unbounded") return value;
+  // At most 15 digits keeps the number exact.
+  return /^[1-9]\d{0,14}$/.test(value) ? Number(value) : undefined;
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -189,7 +199,8 @@ function parseDescribeArgv(argv: string[]): DescribeRequest | { error: string } 
 
 // REQ-RUN-01: `--factory <url>#<export>` required; exactly one of `--input <json>` XOR
 // `--input-file <path>`; `--dialects <json>` optional, absent meaning none declared;
-// `--dialect-settings <json>` optional, absent meaning every dialect reads with its defaults; `--role`
+// `--dialect-settings <json>` optional, absent meaning every dialect reads with its defaults;
+// `--ast-cache-limit <n|unbounded>` optional, absent meaning the default of the role (A-168); `--role`
 // and `--name` optional, the root's role and qualified name (CA-19), `--name` also naming a
 // factory outside the project root in the failure note;
 // `--project-root` optional, the absolute path every message names paths relative to; any
@@ -200,6 +211,7 @@ function parseArgv(argv: string[]): ParsedArgv | { error: string } {
   let inputFile: string | undefined;
   let dialects: DeclaredDialect[] = [];
   let dialectSettings: RunDialectSettings | undefined;
+  let astCacheLimit: AstCacheLimit | undefined;
   let role: string | undefined;
   let name: string | undefined;
   let projectRoot: string | undefined;
@@ -220,6 +232,9 @@ function parseArgv(argv: string[]): ParsedArgv | { error: string } {
     } else if (flag === "--dialect-settings") {
       dialectSettings = parseDialectSettings(value);
       if (dialectSettings === undefined) return { error: DIALECT_SETTINGS_SHAPE };
+    } else if (flag === "--ast-cache-limit") {
+      astCacheLimit = parseAstCacheLimit(value);
+      if (astCacheLimit === undefined) return { error: AST_CACHE_LIMIT_SHAPE };
     } else if (flag === "--role") role = value;
     else if (flag === "--name") name = value;
     else if (flag === "--project-root") {
@@ -243,6 +258,7 @@ function parseArgv(argv: string[]): ParsedArgv | { error: string } {
     factory,
     dialects,
     dialectSettings,
+    astCacheLimit,
     role,
     name,
     // Engines older than --project-root start the runner in the workspace, so there the
@@ -590,7 +606,7 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
   const client = new StdioEngineClient(channel);
 
   try {
-    await run(resolvedInput.value, { client, role: parsed.role, name: parsed.name, dialectSettings: parsed.dialectSettings });
+    await run(resolvedInput.value, { client, role: parsed.role, name: parsed.name, dialectSettings: parsed.dialectSettings, astCacheLimit: parsed.astCacheLimit });
     return 0;
   } catch (err) {
     // EXC-01/02: classification reads ONLY err's own identity — a double-fault `.cause`

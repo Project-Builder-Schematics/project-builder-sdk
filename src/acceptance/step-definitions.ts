@@ -1,6 +1,7 @@
 import { AUTHOR_DIALECT_STEPS } from "./authoring/author-dialect-steps.ts";
 import { CODEGEN_STEPS } from "./authoring/codegen-steps.ts";
 import { COMPOSITION_STEPS } from "./authoring/composition-steps.ts";
+import { AST_CACHE_STEPS } from "./authoring/ast-cache-steps.ts";
 import { DIALECT_CASCADE_STEPS } from "./authoring/dialect-cascade-steps.ts";
 import { DIALECT_SETTINGS_STEPS } from "./authoring/dialect-settings-steps.ts";
 import { DIALECT_OP_STEPS } from "./authoring/dialect-ops.ts";
@@ -23,6 +24,7 @@ export const STEP_DEFINITIONS: readonly StepDefinition[] = [
   ...FACTORY_RUN_STEPS,
   ...DIALECT_OP_STEPS,
   ...DIALECT_SETTINGS_STEPS,
+  ...AST_CACHE_STEPS,
   ...DIALECT_CASCADE_STEPS,
   ...HANDLE_STEPS,
   ...SESSION_STEPS,

@@ -20,7 +20,7 @@ import { currentRun } from "./run-context.ts";
 import { dialectError } from "../valueobjects/dialect-error.ts";
 import { assertDeclaration, type DialectSettings, type ResolvedSettings } from "./dialect-settings.ts";
 
-export { query, settingsReadBy } from "../entities/dialect-handle.ts";
+export { cacheStateOf, query, settingsReadBy } from "../entities/dialect-handle.ts";
 export type { DialectSettings, ResolvedSettings, SettingDeclaration, SettingsSchema } from "./dialect-settings.ts";
 
 // An op mutates the live AST in place; `never[]` at the descriptor level lets each op
