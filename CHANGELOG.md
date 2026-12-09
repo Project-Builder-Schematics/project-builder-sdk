@@ -29,9 +29,10 @@ change.
   `modulesWithoutTypes` in the `ir.commit` params.
 - **Added**: `runFactoryForTest` takes `requires` to declare capabilities for the factory under
   test.
-- **Changed**: `@ts-morph/common` is a direct dependency, pinned to the version ts-morph already
-  uses, because the program needs its bundled TypeScript library files. The runner closure grows by
-  one file.
+- **Changed**: `@ts-morph/common` is a direct dependency, pinned to 0.29.1, because the program
+  needs its bundled TypeScript library files. ts-morph resolves to the same copy. The bump moves
+  minimatch to 11 and brace-expansion to 5.1, which carry the fixes for the advisories reported
+  against the previous versions. The runner closure grows by one file.
 
 ## 0.35.0
 

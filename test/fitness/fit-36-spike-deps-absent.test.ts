@@ -34,7 +34,7 @@ describe("FIT-36 — spike dependencies never ship (REQ-RXD-14.1)", () => {
   });
 
   it("dependencies deep-equals exactly the authorized set — no spike dependency added", () => {
-    expect(pkgJson.dependencies).toEqual({ "@ts-morph/common": "0.29.0", "jsonc-parser": "3.3.1", postcss: "8.5.30", saxes: "6.0.0", "ts-morph": "28.0.0", "web-tree-sitter": "0.27.2", yaml: "2.9.1" });
+    expect(pkgJson.dependencies).toEqual({ "@ts-morph/common": "0.29.1", "jsonc-parser": "3.3.1", postcss: "8.5.30", saxes: "6.0.0", "ts-morph": "28.0.0", "web-tree-sitter": "0.27.2", yaml: "2.9.1" });
   });
 
   // RED-PROOF: a fixture manifest naming a spike library is caught.
