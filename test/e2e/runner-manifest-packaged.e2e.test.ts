@@ -198,6 +198,15 @@ describe("R-8 — the packed package.json declares the codegen bin and the Node 
   });
 });
 
+// Architecture rule R-15: before the first runner starts, the engine checks that it satisfies the
+// range the root's package.json declares as `engines.pbuilder-engine`. The floor is the first
+// engine that reads the per-Instruction conflict strategy (E-4).
+describe("R-15 — the packed package.json declares the engine range", () => {
+  it("engines.pbuilder-engine is >=0.22.0", () => {
+    expect(packedPackageJson(extracted).engines?.["pbuilder-engine"]).toBe(">=0.22.0");
+  });
+});
+
 describe("PMF-02.1 — every digest holds against the packed bytes", () => {
   it("the packed manifest still carries exactly 38 records, package.json last", () => {
     expect(packedManifest.files.length).toBe(EXPECTED_RECORD_COUNT);

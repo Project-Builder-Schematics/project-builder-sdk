@@ -6,6 +6,15 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.36.1
+
+- **Added**: `package.json` declares `engines.pbuilder-engine: ">=0.22.0"` (R-15). An engine that
+  checks the range (v0.26.0 and later) refuses to run this SDK when its own version falls outside
+  it, and names both versions and the CLI upgrade instead of failing later in the runner. The
+  floor is v0.22.0, the first engine that reads the per-Instruction conflict strategy (E-4).
+  `requires` and `modulesWithoutTypes` stay optional, so they do not raise it. Older engines do
+  not read the field.
+
 ## 0.36.0
 
 This release adds `requires` and type-aware reads. A runner now accepts `--requires <json>`, and a
