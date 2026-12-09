@@ -32,7 +32,8 @@
   },
   "files": [
     "dist",
-    "schemas"
+    "schemas",
+    "conformance/collection-definitions"
   ],
   "bin": {
     "pbuilder-build": "dist/bin/pbuilder-build.js",

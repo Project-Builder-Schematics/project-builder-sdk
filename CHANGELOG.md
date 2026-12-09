@@ -23,7 +23,8 @@ for them, not a summary claiming no migration is needed.
   a `$defs` entry; `collectionDefinition`, `schematicEntry` and `pathModeCollection` replace it.
 - **Added**: the shared Collection definition fixtures in `conformance/collection-definitions/`
   (CA-53), each with what the CLI does with it, so the CLI suite reads the files the SDK suite
-  validates against the schema. The format is in that directory's `README.md`.
+  validates against the schema. The directory ships in the package, so the CLI reads it from the
+  SDK root it resolves. The format is in that directory's `README.md`.
 - **Added**: the guide `docs/guides/collection-definition-schema.md`.
 
 ## 0.36.1
