@@ -6,6 +6,34 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.34.0
+
+Architecture rules pinned at v0.26.119. The runner takes one new argument, `--ast-cache-limit`;
+no wire frame changes.
+
+### A Session keeps a bounded number of live ASTs (A-168, CA-43)
+
+- **Added**: the runner argument `--ast-cache-limit <n|unbounded>`. Past the limit, a Session drops
+  the least recently used live AST and re-parses that file on its handle's next op. An AST with
+  pending edits or queued ops is never dropped, and a handle whose AST was dropped leaves the Run's
+  registry until it is used again. The limit changes only time and memory; every op sees the same
+  content. Launch resolves the limit from `settings.astCache` and the role defaults (CA-42, CA-43)
+  and always passes it; a runner that receives no limit keeps every AST, as before.
+- **Added**: `runFactoryForTest` takes an `astCacheLimit` option, unbounded when omitted.
+- **Measured**: an evaluation that opens 3,500 files with `inspect` retained 371 MB of heap after a
+  forced GC on 0.33.0 and 52 MB with a limit of 16.
+- **Migration**: none for authors. The engine and Launch pass `--ast-cache-limit` per Frame once
+  they implement CA-43; until then the behaviour is unchanged.
+
+### Query values resolve without a type checker (A-140)
+
+- **Changed**: `calls()`, `assignments()` and `jsxAttributes()` resolve a same-file value by walking
+  the file's lexical scopes instead of asking the TypeScript type checker, so a query no longer
+  builds a Program per file. On 2,000 files, parse plus `calls()` used about 28% less CPU, with the
+  same entries and values.
+- **Changed**: a global declared in another file of the same project no longer resolves. A-140
+  limits resolution to the file; the checker resolved it before.
+
 ## 0.33.0
 
 No wire frame changes in this release. Architecture rules pinned at v0.26.116.
