@@ -119,7 +119,7 @@ describe("S-003 — matrix-row assertions beyond the generic corpus-compare", ()
       include: (a: ScaffoldOptions) => Array.isArray(a.include) && a.include.length > 0,
       exclude: (a: ScaffoldOptions) => Array.isArray(a.exclude) && a.exclude.length > 0,
       rename: (a: ScaffoldOptions) => a.rename !== undefined && Object.keys(a.rename).length > 0,
-      force: (a: ScaffoldOptions) => a.force === true,
+      conflict: (a: ScaffoldOptions) => a.conflict === "overwrite",
     };
 
     const coverage = Object.fromEntries(
@@ -136,7 +136,7 @@ describe("S-003 — matrix-row assertions beyond the generic corpus-compare", ()
       include: true,
       exclude: true,
       rename: true,
-      force: true,
+      conflict: true,
     });
   });
 

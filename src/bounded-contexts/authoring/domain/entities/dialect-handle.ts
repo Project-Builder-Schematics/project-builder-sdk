@@ -20,7 +20,7 @@ const isFileRefusal = (err: unknown): err is FileRefusal =>
 import type { DirectiveFactory } from "../services/directive-factory.ts";
 import type { OpPack, Handle, Query } from "../services/define-dialect.ts";
 import type { Session } from "../aggregates/session/session.ts";
-import type { Directive } from "../valueobjects/wire.ts";
+import type { ConflictStrategy, Directive } from "../valueobjects/wire.ts";
 
 type RegisteredHandle = { readonly settle: () => Promise<void>; readonly idle: () => Promise<void> };
 
@@ -618,12 +618,12 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> implements CachedAst
     });
   }
 
-  runRename(newName: string, opts?: { force?: boolean }): void {
-    this.#relocate((factory) => factory.rename({ path: this.#path, newName, force: opts?.force }));
+  runRename(newName: string, opts?: { conflict?: ConflictStrategy }): void {
+    this.#relocate((factory) => factory.rename({ path: this.#path, newName, conflict: opts?.conflict }));
   }
 
-  runMove(toDir: string, opts?: { force?: boolean }): void {
-    this.#relocate((factory) => factory.move({ path: this.#path, toDir, force: opts?.force }));
+  runMove(toDir: string, opts?: { conflict?: ConflictStrategy }): void {
+    this.#relocate((factory) => factory.move({ path: this.#path, toDir, conflict: opts?.conflict }));
   }
 
   // The handle's own rename or move, buffered after its still-pending edit, is not another writer:
@@ -638,8 +638,8 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> implements CachedAst
     });
   }
 
-  runCopy(to: string, opts?: { force?: boolean }): void {
-    this.#bufferDirective((factory) => factory.copy({ from: this.#path, to, force: opts?.force }));
+  runCopy(to: string, opts?: { conflict?: ConflictStrategy }): void {
+    this.#bufferDirective((factory) => factory.copy({ from: this.#path, to, conflict: opts?.conflict }));
   }
 
   runRemove(): void {
@@ -713,15 +713,15 @@ export function createDialectHandle<Ast, Ops extends OpPack<Ast>>(
       controller.runReplaceContent(content);
       return handle;
     },
-    rename: (newName: string, opts?: { force?: boolean }) => {
+    rename: (newName: string, opts?: { conflict?: ConflictStrategy }) => {
       controller.runRename(newName, opts);
       return handle;
     },
-    move: (toDir: string, opts?: { force?: boolean }) => {
+    move: (toDir: string, opts?: { conflict?: ConflictStrategy }) => {
       controller.runMove(toDir, opts);
       return handle;
     },
-    copy: (to: string, opts?: { force?: boolean }) => {
+    copy: (to: string, opts?: { conflict?: ConflictStrategy }) => {
       controller.runCopy(to, opts);
       return handle;
     },

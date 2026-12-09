@@ -2,9 +2,8 @@
 // run's Session and returns the handle for the path it leaves behind.
 
 import { posix } from "node:path";
-import type { JsonValue } from "../../../domain/valueobjects/wire.ts";
+import type { ConflictStrategy, JsonValue } from "../../../domain/valueobjects/wire.ts";
 import { currentContext } from "../run-factory/context.ts";
-import { forceEntry } from "../../../domain/services/directive-factory.ts";
 import type { FoundHandle, WritableHandle } from "../../../domain/entities/handle-state.ts";
 import { renderPendingDirectives } from "../pending-directives/index.ts";
 import type { PendingDirective } from "../pending-directives/render.ts";
@@ -24,20 +23,20 @@ function buildWritableHandle(path: string): WritableHandle {
       session.buffer(factory.modify({ path, content }));
       return buildWritableHandle(path);
     },
-    rename(newName: string, opts?: { force?: boolean }): WritableHandle {
+    rename(newName: string, opts?: { conflict?: ConflictStrategy }): WritableHandle {
       const { session, factory } = currentContext();
-      session.buffer(factory.rename({ path, newName, ...forceEntry(opts?.force) }));
+      session.buffer(factory.rename({ path, newName, conflict: opts?.conflict }));
       const dir = posix.dirname(path);
       return buildWritableHandle(dir === "." ? newName : posix.join(dir, newName));
     },
-    move(toDir: string, opts?: { force?: boolean }): WritableHandle {
+    move(toDir: string, opts?: { conflict?: ConflictStrategy }): WritableHandle {
       const { session, factory } = currentContext();
-      session.buffer(factory.move({ path, toDir, ...forceEntry(opts?.force) }));
+      session.buffer(factory.move({ path, toDir, conflict: opts?.conflict }));
       return buildWritableHandle(posix.join(toDir, posix.basename(path)));
     },
-    copy(to: string, opts?: { force?: boolean }): WritableHandle {
+    copy(to: string, opts?: { conflict?: ConflictStrategy }): WritableHandle {
       const { session, factory } = currentContext();
-      session.buffer(factory.copy({ from: path, to, ...forceEntry(opts?.force) }));
+      session.buffer(factory.copy({ from: path, to, conflict: opts?.conflict }));
       return buildWritableHandle(to);
     },
   };
@@ -56,20 +55,20 @@ function buildFoundHandle(path: string): FoundHandle {
       session.buffer(factory.modify({ path, content }));
       return buildWritableHandle(path);
     },
-    rename(newName: string, opts?: { force?: boolean }): WritableHandle {
+    rename(newName: string, opts?: { conflict?: ConflictStrategy }): WritableHandle {
       const { session, factory } = currentContext();
-      session.buffer(factory.rename({ path, newName, ...forceEntry(opts?.force) }));
+      session.buffer(factory.rename({ path, newName, conflict: opts?.conflict }));
       const dir = posix.dirname(path);
       return buildWritableHandle(dir === "." ? newName : posix.join(dir, newName));
     },
-    move(toDir: string, opts?: { force?: boolean }): WritableHandle {
+    move(toDir: string, opts?: { conflict?: ConflictStrategy }): WritableHandle {
       const { session, factory } = currentContext();
-      session.buffer(factory.move({ path, toDir, ...forceEntry(opts?.force) }));
+      session.buffer(factory.move({ path, toDir, conflict: opts?.conflict }));
       return buildWritableHandle(posix.join(toDir, posix.basename(path)));
     },
-    copy(to: string, opts?: { force?: boolean }): WritableHandle {
+    copy(to: string, opts?: { conflict?: ConflictStrategy }): WritableHandle {
       const { session, factory } = currentContext();
-      session.buffer(factory.copy({ from: path, to, ...forceEntry(opts?.force) }));
+      session.buffer(factory.copy({ from: path, to, conflict: opts?.conflict }));
       return buildWritableHandle(to);
     },
     remove(): void {
@@ -165,7 +164,7 @@ export async function invoke(name: string, inputs?: { readonly [key: string]: Js
 // call outside a run fails before any template file is read.
 export function create(
   path: string,
-  opts: { options: JsonValue | undefined; force?: boolean },
+  opts: { options: JsonValue | undefined; conflict?: ConflictStrategy },
   template: (options: JsonValue) => string
 ): WritableHandle {
   const { session, factory } = currentContext();
@@ -176,7 +175,7 @@ export function create(
     pathTemplate: path,
     template: template(options),
     options,
-    ...forceEntry(opts.force),
+    conflict: opts.conflict,
   }));
   return buildWritableHandle(path);
 }
@@ -209,58 +208,59 @@ export function remove(path: string): void {
 
 /**
  * Schedules a file rename (basename only) and returns a `WritableHandle` for the new path.
- * Renaming onto an existing path is rejected at the engine seam unless
- * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
- * rejected Session throws `AuthoringError`. A rename to the file's own name is a no-op: nothing
+ * When the new name already exists in the workspace, `conflict` decides (E-4): `"error"`
+ * (the default) rejects and both files stay intact, `"overwrite"` replaces it, and
+ * `"keep-existing"` skips the rename. A rejected Session throws `AuthoringError`. A rename to the file's own name is a no-op: nothing
  * is sent.
  *
  * @example
  * rename("src/foo.ts", "bar.ts");
  */
-export function rename(path: string, newName: string, opts?: { force?: boolean }): WritableHandle {
+export function rename(path: string, newName: string, opts?: { conflict?: ConflictStrategy }): WritableHandle {
   const { session, factory } = currentContext();
   const dir = posix.dirname(path);
   const destination = dir === "." ? newName : posix.join(dir, newName);
   // The engine refuses an Instruction onto its own source (E8): the no-op is the SDK's to filter.
   if (posix.normalize(destination) !== posix.normalize(path)) {
-    session.buffer(factory.rename({ path, newName, ...forceEntry(opts?.force) }));
+    session.buffer(factory.rename({ path, newName, conflict: opts?.conflict }));
   }
   return buildWritableHandle(destination);
 }
 
 /**
  * Schedules a file move to a different directory and returns a `WritableHandle`.
- * Moving onto an existing destination is rejected at the engine seam unless
- * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
- * rejected Session throws `AuthoringError`.
+ * When the destination already exists in the workspace, `conflict` decides (E-4): `"error"`
+ * (the default) rejects and both files stay intact, `"overwrite"` gives the destination the
+ * source's content and removes the source, and `"keep-existing"` skips the move, leaving both
+ * files intact. A rejected Session throws `AuthoringError`.
  * A move whose destination equals its source is a no-op, never a collision: nothing is sent
  * (ADR-0017 self-move amendment).
  *
  * @example
  * move("src/utils/helper.ts", "src/shared");
  */
-export function move(path: string, toDir: string, opts?: { force?: boolean }): WritableHandle {
+export function move(path: string, toDir: string, opts?: { conflict?: ConflictStrategy }): WritableHandle {
   const { session, factory } = currentContext();
   const destination = posix.join(toDir, posix.basename(path));
   // The engine refuses an Instruction onto its own source (E8): the no-op is the SDK's to filter.
   if (destination !== posix.normalize(path)) {
-    session.buffer(factory.move({ path, toDir, ...forceEntry(opts?.force) }));
+    session.buffer(factory.move({ path, toDir, conflict: opts?.conflict }));
   }
   return buildWritableHandle(destination);
 }
 
 /**
  * Schedules a file copy to a new path and returns a `WritableHandle` for the destination.
- * Copying onto an existing destination is rejected at the engine seam unless
- * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
- * rejected Session throws `AuthoringError`.
+ * When the destination already exists in the workspace, `conflict` decides (E-4): `"error"`
+ * (the default) rejects, `"overwrite"` replaces it and `"keep-existing"` skips the copy.
+ * A rejected Session throws `AuthoringError`.
  *
  * @example
  * copy("src/template.ts", "src/generated/output.ts");
  */
-export function copy(from: string, to: string, opts?: { force?: boolean }): WritableHandle {
+export function copy(from: string, to: string, opts?: { conflict?: ConflictStrategy }): WritableHandle {
   const { session, factory } = currentContext();
-  session.buffer(factory.copy({ from, to, ...forceEntry(opts?.force) }));
+  session.buffer(factory.copy({ from, to, conflict: opts?.conflict }));
   return buildWritableHandle(to);
 }
 

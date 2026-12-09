@@ -71,7 +71,7 @@ describe("M-20 — ContractFake <-> conformance-vehicle parity on this change's 
     expect(vehicleVerdict).toEqual("rejected");
   });
 
-  it("collision without force (destination already exists): both surfaces reject", async () => {
+  it("collision without a conflict strategy (destination already exists): both surfaces reject", async () => {
     const fake = new ContractFake({ seed: { "m20-parity/logo.png": "already here" } });
     const fakeVerdict = await driveVerdict(fake, () => copyIn("assets/logo.png", "m20-parity/logo.png"));
 
@@ -82,15 +82,15 @@ describe("M-20 — ContractFake <-> conformance-vehicle parity on this change's 
     expect(vehicleVerdict).toEqual("rejected");
   });
 
-  it("collision with force: true (destination already exists): both surfaces accept (overwrite)", async () => {
+  it("collision with conflict overwrite (destination already exists): both surfaces accept (overwrite)", async () => {
     const fake = new ContractFake({ seed: { "m20-parity/logo.png": "already here" } });
     const fakeVerdict = await driveVerdict(fake, () =>
-      copyIn("assets/logo.png", "m20-parity/logo.png", { force: true })
+      copyIn("assets/logo.png", "m20-parity/logo.png", { conflict: "overwrite" })
     );
 
     const { client: vehicle } = createRunVehicle({ "m20-parity/logo.png": "already here" });
     const vehicleVerdict = await driveVerdict(vehicle, () =>
-      copyIn("assets/logo.png", "m20-parity/logo.png", { force: true })
+      copyIn("assets/logo.png", "m20-parity/logo.png", { conflict: "overwrite" })
     );
 
     expect(fakeVerdict).toEqual("accepted");

@@ -70,3 +70,15 @@ file it names.
 `isSelfMove = dst === src` and excludes it from the collision check
 (`!isSelfMove && this.#exists(dst) && !effective`) — landed in Stage 1's S-1.3 slice, pinned
 by `REQ-FAKE-04.m4` in `test/fake/move-fail-closed.test.ts`.
+
+## Amendment: the conflict strategy replaces `force`
+
+Architecture rule E-4 replaces the boolean `force` on `create`, `rename`, `move`, `copy` and
+`copyIn` with a per-Instruction conflict strategy: `error` (the default, fail-closed),
+`overwrite` or `keep-existing`. The fail-closed default this ADR ratified is unchanged, and
+`overwrite` is the old `force: true`. The strategy never applies to a batch as a whole, so the
+envelope `force` is gone from the wire. For a `move`, `error` rejects and leaves both paths
+intact, `overwrite` gives the destination the source's content and removes the source, and
+`keep-existing` skips the move. `rename` behaves exactly like `move`. A path the Run created is
+not in conflict, and a path the Run deleted is free to write. Read the `force` mentions above
+as the strategy `overwrite`.

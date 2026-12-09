@@ -27,7 +27,7 @@ describe("SDK #306 — create() checks its option keys", () => {
     expect(error).toBeInstanceOf(AuthoringError);
     expect((error as AuthoringError).reason).toBe("invalid-input");
     expect((error as AuthoringError).message).toBe(
-      'invalid input: create("src/x.ts"): the option "content" is not one create accepts; it takes "template" or "templateFile", "options" and "force"'
+      'invalid input: create("src/x.ts"): the option "content" is not one create accepts; it takes "template" or "templateFile", "options" and "conflict"'
     );
     expect(creates).toBe(0);
   });
@@ -36,7 +36,7 @@ describe("SDK #306 — create() checks its option keys", () => {
     const { error } = await rejectionOf({ template: "x", options: {}, src: "a", overwrite: true });
 
     expect((error as AuthoringError).message).toBe(
-      'invalid input: create("src/x.ts"): the option "src" is not one create accepts; the option "overwrite" is not one create accepts; it takes "template" or "templateFile", "options" and "force"'
+      'invalid input: create("src/x.ts"): the option "src" is not one create accepts; the option "overwrite" is not one create accepts; it takes "template" or "templateFile", "options" and "conflict"'
     );
   });
 
@@ -73,11 +73,11 @@ describe("SDK #306 — create() checks its option keys", () => {
     expect((error as AuthoringError).message).not.toContain("CANARY-306");
   });
 
-  it("valid inline and templateFile calls, with and without force, are still emitted", async () => {
+  it("valid inline and templateFile calls, with and without conflict, are still emitted", async () => {
     const dir = scratchDir();
     writeFileSync(join(dir, "b.txt.template"), "b", "utf-8");
     const run = (): void => {
-      create("a.txt", { template: "a", options: {}, force: true });
+      create("a.txt", { template: "a", options: {}, conflict: "overwrite" });
       create("b.txt", { templateFile: "b.txt.template", options: {} });
     };
 

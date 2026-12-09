@@ -249,7 +249,6 @@ describe("REQ-ATH-09 — emission-validity boundaries", () => {
     function createEnvelope(template: string): Batch {
       return {
         protocolVersion: 1,
-        force: false,
         instructions: [{ op: "create", create: { pathTemplate: CAP_FIXTURE_PATH, template, options: {} } }],
       };
     }

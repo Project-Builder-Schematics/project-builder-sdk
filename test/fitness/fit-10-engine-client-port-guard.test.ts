@@ -97,7 +97,7 @@ describe("REQ-FIT-09 [file: fit-10] — structural EngineClient port guard", () 
 import type { EngineClient } from "../core/engine-client.ts";
 
 export async function bypass(client: EngineClient) {
-  return client.emit({ protocolVersion: 1, force: false, instructions: [] });
+  return client.emit({ protocolVersion: 1, instructions: [] });
 }
 `;
     const violations = scanPortBleed(fixtureSource, "src/sneaky/bypass.ts");
@@ -145,7 +145,7 @@ export function bypass(): never {
 import type { EngineClient } from "../core/engine-client.ts";
 
 export async function bypass(client: EngineClient) {
-  return client.emit({ protocolVersion: 1, force: false, instructions: [] });
+  return client.emit({ protocolVersion: 1, instructions: [] });
 }
 `;
     const violations = scanPortBleed(fixtureSource, "src/transport/sneaky-bypass.ts");
@@ -235,7 +235,7 @@ export function makeClient(): EngineClient {
 import { EngineClient } from "../core/engine-client.ts";
 
 export async function bypass(client: EngineClient) {
-  return client.emit({ protocolVersion: 1, force: false, instructions: [] });
+  return client.emit({ protocolVersion: 1, instructions: [] });
 }
 `;
       const violations = scanPortBleed(fixtureSource, "src/testing/helpers.ts");

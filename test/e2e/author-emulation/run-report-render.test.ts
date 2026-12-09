@@ -91,8 +91,8 @@ describe("run-report-render — committed entries show verb+path+kind, derived v
       normative: {
         outcome: "committed",
         directives: [
-          { op: "create", pathTemplate: "src/widget.entity.ts", template: "x", options: {}, force: false },
-          { op: "copyIn", from: "assets/logo.png", to: "assets/logo.png", force: false },
+          { op: "create", pathTemplate: "src/widget.entity.ts", template: "x", options: {}, conflict: "error" },
+          { op: "copyIn", from: "assets/logo.png", to: "assets/logo.png", conflict: "error" },
         ],
       },
     });

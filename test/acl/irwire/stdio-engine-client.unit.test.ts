@@ -148,7 +148,7 @@ describe("REQ-SEC-01 — EngineClient port conformance", () => {
 
   it("each of the four methods' returned promise settles to a single outcome", async () => {
     const client = new StdioEngineClient(ackChannel());
-    await expect(client.emit({ protocolVersion: 1, force: false, instructions: [] })).resolves.toBeUndefined();
+    await expect(client.emit({ protocolVersion: 1, instructions: [] })).resolves.toBeUndefined();
     await expect(client.commit()).resolves.toBeUndefined();
     await expect(client.discard()).resolves.toBeUndefined();
   });
@@ -169,7 +169,7 @@ describe("REQ-WPS-10 — per-method reverse-callback payload schemas", () => {
   it("Scenario REQ-WPS-10.2: ir.emit request carries the Batch envelope with its own protocolVersion, no top-level wire-version field", async () => {
     const channel = new ScriptedChannel((req) => ({ type: "response", id: req.id, result: { appliedCount: 0 } }));
     const client = new StdioEngineClient(channel);
-    const batch = { protocolVersion: 1 as const, force: false, instructions: [] };
+    const batch = { protocolVersion: 1 as const, instructions: [] };
 
     await client.emit(batch);
 
@@ -218,7 +218,7 @@ describe("REQ-WPS-05 — reverse-callback allowlist, realized by StdioEngineClie
     const client = new StdioEngineClient(channel);
 
     await client.read("a.ts");
-    await client.emit({ protocolVersion: 1, force: false, instructions: [] });
+    await client.emit({ protocolVersion: 1, instructions: [] });
     await client.commit();
     await client.discard();
 
@@ -723,7 +723,7 @@ describe("REQ-SEC-04 — EmitRejection mapping with failedIndex precondition", (
 
     let caught: unknown;
     try {
-      await client.emit({ protocolVersion: 1, force: false, instructions: [] });
+      await client.emit({ protocolVersion: 1, instructions: [] });
     } catch (err) {
       caught = err;
     }
@@ -744,7 +744,7 @@ describe("REQ-SEC-04 — EmitRejection mapping with failedIndex precondition", (
 
     let caught: unknown;
     try {
-      await client.emit({ protocolVersion: 1, force: false, instructions: [] });
+      await client.emit({ protocolVersion: 1, instructions: [] });
     } catch (err) {
       caught = err;
     }
@@ -768,7 +768,7 @@ describe("REQ-SEC-04 — EmitRejection mapping with failedIndex precondition", (
 
       let caught: unknown;
       try {
-        await client.emit({ protocolVersion: 1, force: false, instructions: [] });
+        await client.emit({ protocolVersion: 1, instructions: [] });
       } catch (err) {
         caught = err;
       }
@@ -796,7 +796,7 @@ describe("REQ-WPS-08 — factory-pointer/ir.emit rejection wire shape", () => {
 
     let caught: unknown;
     try {
-      await client.emit({ protocolVersion: 1, force: false, instructions: [] });
+      await client.emit({ protocolVersion: 1, instructions: [] });
     } catch (err) {
       caught = err;
     }
@@ -817,7 +817,7 @@ describe("REQ-WPS-08 — factory-pointer/ir.emit rejection wire shape", () => {
 
     let caught: unknown;
     try {
-      await client.emit({ protocolVersion: 1, force: false, instructions: [] });
+      await client.emit({ protocolVersion: 1, instructions: [] });
     } catch (err) {
       caught = err;
     }
@@ -994,7 +994,7 @@ describe("invoke — running a child schematic (A-9, engine contract on sdk#94)"
       failing({ code: -32001, message: "child running", data: { emitRejectionCode: "child-running", appliedCount: 0 } })
     );
 
-    const caught = await client.emit({ protocolVersion: 1, force: false, instructions: [] }).catch((err: unknown) => err);
+    const caught = await client.emit({ protocolVersion: 1, instructions: [] }).catch((err: unknown) => err);
 
     expect(caught).toBeInstanceOf(EmitRejection);
     expect((caught as EmitRejection).code).toBe("unknown");

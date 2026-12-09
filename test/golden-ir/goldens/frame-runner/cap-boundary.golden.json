@@ -2,13 +2,12 @@
   "emitted": [
     {
       "protocolVersion": 1,
-      "force": false,
       "instructions": [
         {
           "op": "create",
           "create": {
             "pathTemplate": "boundary.txt",
-            "template": "<sha256:a5dbba84a390403f46bdc3b94570943497aca9ad8da951f9dca65538b738dd66:67108728>",
+            "template": "<sha256:d5a5ef9998a323bf9605464d20e259b15ac6b675b475d1c3ec515072c4fc5a52:67108742>",
             "options": {}
           }
         }

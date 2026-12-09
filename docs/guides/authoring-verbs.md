@@ -39,13 +39,15 @@ should rely on for containment.
 ```ts
 function create<S>(
   path: string,
-  opts: { template: string; options: { [K in keyof S]: S[K] }; force?: boolean }
+  opts: { template: string; options: { [K in keyof S]: S[K] }; conflict?: ConflictStrategy }
 ): WritableHandle;
-function create(path: string, opts: { template: string; options: JsonValue; force?: boolean }): WritableHandle;
+function create(path: string, opts: { template: string; options: JsonValue; conflict?: ConflictStrategy }): WritableHandle;
 function create(
   path: string,
-  opts: { templateFile: string; options: JsonValue; force?: boolean }
+  opts: { templateFile: string; options: JsonValue; conflict?: ConflictStrategy }
 ): WritableHandle;
+
+type ConflictStrategy = "error" | "overwrite" | "keep-existing";
 ```
 
 Schedules a file-creation directive and returns a `WritableHandle` for chaining — nothing
@@ -82,8 +84,13 @@ create("src/index.ts", {
 
 **Edge and error semantics:**
 
-- An existing target path rejects unless `{ force: true }` is passed (fail-closed on
-  overwrite) — `AuthoringError` with `verb: "create"`, `reason: "path-collision"`.
+- A target path that already exists in the workspace rejects unless the create declares
+  `conflict: "overwrite"` or `conflict: "keep-existing"` (`"error"` is the default, so it
+  fails closed) — `AuthoringError` with `verb: "create"`, `reason: "path-collision"`. Under
+  `"overwrite"` the file is replaced; under `"keep-existing"` the create is skipped and the
+  file stays. A path this run created is never in conflict: the later write wins. An option
+  that is not one of the three strategies, or a leftover `force` key, rejects with
+  `reason: "invalid-input"`.
 - `templateFile` is only usable inside a Session started with `packageDir` — there is no
   resolution anchor otherwise (`reason: "invalid-input"`, never a silent cwd fallback).
 - A `templateFile` that is binary (a null byte or invalid UTF-8 anywhere in the file) or
@@ -136,12 +143,13 @@ remove("src/legacy.ts");
 ### `rename`
 
 ```ts
-function rename(path: string, newName: string, opts?: { force?: boolean }): WritableHandle;
+function rename(path: string, newName: string, opts?: { conflict?: ConflictStrategy }): WritableHandle;
 ```
 
 Schedules a basename-only rename, returning a handle for the new path (the directory is
-unchanged — only the last path segment is replaced). Renaming onto an existing path is
-rejected unless `{ force: true }` is passed — `reason: "path-collision"`. A rename to the
+unchanged — only the last path segment is replaced). When the new name already exists in the workspace, `conflict` decides: `"error"` (the
+default) rejects with `reason: "path-collision"`, `"overwrite"` replaces the file and
+`"keep-existing"` skips the rename. A rename behaves exactly like a move. A rename to the
 file's own name is a no-op: nothing is sent to the engine.
 
 ```ts
@@ -153,12 +161,14 @@ rename("src/foo.ts", "bar.ts");
 ### `move`
 
 ```ts
-function move(path: string, toDir: string, opts?: { force?: boolean }): WritableHandle;
+function move(path: string, toDir: string, opts?: { conflict?: ConflictStrategy }): WritableHandle;
 ```
 
-Schedules a move to a different directory, returning a handle for the new location. Moving
-onto an existing destination is rejected unless `{ force: true }` (`reason:
-"path-collision"`); a move whose destination equals its source is a no-op, never a collision:
+Schedules a move to a different directory, returning a handle for the new location. When
+the destination already exists in the workspace, `conflict` decides: `"error"` (the default)
+rejects with `reason: "path-collision"` and both paths stay intact, `"overwrite"` gives the
+destination the source's content and the source is gone, and `"keep-existing"` skips the move,
+leaving both paths intact. A move whose destination equals its source is a no-op, never a collision:
 nothing is sent to the engine.
 
 ```ts
@@ -170,13 +180,14 @@ move("src/utils/helper.ts", "src/shared");
 ### `copy`
 
 ```ts
-function copy(from: string, to: string, opts?: { force?: boolean }): WritableHandle;
+function copy(from: string, to: string, opts?: { conflict?: ConflictStrategy }): WritableHandle;
 ```
 
 Schedules a tree-to-tree copy, returning a handle you can chain further edits onto — the
 fake test harness stages its content, so a chained `.read()` on the returned handle sees it.
-Copying onto an existing destination is rejected unless `{ force: true }` (`reason:
-"path-collision"`).
+When the destination already exists in the workspace, `conflict` decides: `"error"` (the
+default) rejects with `reason: "path-collision"`, `"overwrite"` replaces it and
+`"keep-existing"` skips the copy.
 
 ```ts
 import { copy } from "@pbuilder/sdk/commons";
@@ -187,7 +198,7 @@ copy("src/template.ts", "src/generated/output.ts");
 ### `copyIn`
 
 ```ts
-function copyIn(from: string, to: string, opts?: { force?: boolean }): void;
+function copyIn(from: string, to: string, opts?: { conflict?: ConflictStrategy }): void;
 ```
 
 Copies ONE package-local file (`from`, resolved against the Session's `packageDir`) into the
@@ -222,8 +233,8 @@ copyIn("assets/logo.svg", "src/generated/logo.svg");
   (see [SECURITY.md](../../SECURITY.md)) — a source path with no literal `..` segment that
   resolves through an in-package symlink to a file outside the package is read
   successfully, not rejected.
-- A destination collision without `{ force: true }` rejects `reason: "path-collision"`,
-  `verb: "copyIn"` — the author never called `copy`, but the label still names the actual
+- A destination that already exists in the workspace rejects `reason: "path-collision"`,
+  `verb: "copyIn"`, unless the call declares `conflict: "overwrite"` or `"keep-existing"` — the author never called `copy`, but the label still names the actual
   offending call.
 
 ## `scaffold`
@@ -236,7 +247,7 @@ interface ScaffoldOptions {
   include?: string[];
   exclude?: string[];
   rename?: Record<string, string>;
-  force?: boolean;
+  conflict?: ConflictStrategy;
 }
 
 function scaffold(args: ScaffoldOptions): void;
@@ -248,7 +259,7 @@ not itself in the `AuthoringVerb` label union above; a rejection it triggers sur
 whichever underlying verb (`create`/`copyIn`) or `invalid-input` reason applies. `from`/`to`
 are mandatory; `options` defaults to `{}`, `include` defaults to matching everything,
 `exclude` defaults to matching nothing (`exclude` wins on overlap), `rename` defaults to no
-remap, and `force` defaults to `false`.
+remap, and `conflict` defaults to `"error"`.
 
 Each source-relative path runs through a pinned three-step pipeline before it becomes a
 destination:
@@ -344,9 +355,9 @@ scaffold({
   "source-not-regular-file" | "source-unreadable"` — the same three reasons `copyIn` and
   `create({ templateFile })` share. A per-entry source path with a literal `../` segment or
   an absolute form rejects `reason: "invalid-input"` instead, before any read.
-- Once past the filters, a downstream `create`/`copyIn` collision without `force` still
-  rejects `reason: "path-collision"` like any other write; `force` (default `false`) passes
-  through unchanged to every emitted directive, with no per-file override.
+- Once past the filters, a downstream `create`/`copyIn` collision under the default `"error"` still
+  rejects `reason: "path-collision"` like any other write; `conflict` (default `"error"`)
+  passes through unchanged to every emitted directive, with no per-file override.
 
 `scaffold` returns `void` — fire-and-forget, no chainable handle, unlike `create`/`copy`.
 

@@ -29,8 +29,8 @@
 import { posix, join } from "node:path";
 import { currentContext, requirePackageAnchors } from "../run-factory/context.ts";
 import { invalidInput } from "../../../domain/valueobjects/authoring-error.ts";
-import { forceEntry } from "../../../domain/services/directive-factory.ts";
-import type { JsonValue } from "../../../domain/valueobjects/wire.ts";
+import { conflictEntry } from "../../../domain/services/directive-factory.ts";
+import type { ConflictStrategy, JsonValue } from "../../../domain/valueobjects/wire.ts";
 import { serializedBatchSize } from "../../../domain/valueobjects/wire.ts";
 import { EMIT_BATCH_BUDGET_BYTES } from "../../../../../shared-kernel/batch-cap.ts";
 import { walkFolder } from "./walk.ts";
@@ -48,7 +48,7 @@ import { validateDestinationLexical, validateSourceLexical } from "./path-guards
 /**
  * Argument shape for the `scaffold` author verb (REQ-FSC-01). `from`/`to` are mandatory;
  * every other field defaults per REQ-FSC-01: `options` → `{}`, `include` → match
- * everything, `exclude` → match nothing, `rename` → no remap, `force` → `false`.
+ * everything, `exclude` → match nothing, `rename` → no remap, `conflict` → the engine default (`error`).
  */
 export interface ScaffoldArgs {
   from: string;
@@ -57,7 +57,7 @@ export interface ScaffoldArgs {
   include?: string[];
   exclude?: string[];
   rename?: Record<string, string>;
-  force?: boolean;
+  conflict?: ConflictStrategy;
   binary?: string[];
 }
 
@@ -138,7 +138,7 @@ const EMPTY_BATCH_SIZE = serializedBatchSize([]);
  * classified. Each surviving source classifies by-value or by-reference
  * (`content-classification`); by-value sources emit a `create` directive through the
  * existing IR. A truly-empty `from` folder no-ops (REQ-FSC-04.1); filters eliminating
- * every entry fail loud, naming them (REQ-FSC-04.2). `force` passes through unchanged to
+ * every entry fail loud, naming them (REQ-FSC-04.2). `conflict` passes through unchanged to
  * every emitted directive (REQ-FSC-06). The destination lexical guard (`ir-path-well-formedness`
  * REQ-IPF-02, re-homed from the retired `package-root-containment` REQ-PRC-09) applies
  * to the FINAL computed destination, immediately pre-emit. Aggregate size never blocks the
@@ -236,7 +236,7 @@ export function runScaffold(args: ScaffoldArgs): void {
     // destPath computed BEFORE classify (reordered from the source-only call this
     // replaces): REQ-CCL-02's budget is evaluated against the PROSPECTIVE `create`
     // directive this source would emit, so classifyTransport needs the same
-    // pathTemplate/options/force this loop will put on that directive below.
+    // pathTemplate/options/conflict this loop will put on that directive below.
     const destPath = posix.join(toPrefix, result.destRelPath);
     const verdict = classifyTransport({
       files,
@@ -247,7 +247,7 @@ export function runScaffold(args: ScaffoldArgs): void {
       binaryPattern: result.sourceRelPath,
       destPath,
       options: args.options ?? {},
-      force: args.force,
+      conflict: args.conflict,
     });
 
     validateDestinationLexical(destPath);
@@ -264,12 +264,12 @@ export function runScaffold(args: ScaffoldArgs): void {
             pathTemplate: destPath,
             template: verdict.content,
             options: args.options ?? {},
-            ...forceEntry(args.force),
+            ...conflictEntry(args.conflict, "create", destPath),
           })
         : factory.copyIn({
             from: sourceRelPath,
             to: destPath,
-            ...forceEntry(args.force),
+            ...conflictEntry(args.conflict, "copyIn", sourceRelPath),
           });
 
     // REQ-04: if adding this directive to the CURRENTLY pending (not-yet-flushed) group

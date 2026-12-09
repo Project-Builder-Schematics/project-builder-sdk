@@ -16,7 +16,7 @@
           }
         },
         "options": {},
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "create",
@@ -29,7 +29,7 @@
           }
         },
         "options": {},
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "create",
@@ -42,7 +42,7 @@
           }
         },
         "options": {},
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "create",
@@ -55,7 +55,7 @@
           }
         },
         "options": {},
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "create",
@@ -68,7 +68,7 @@
           }
         },
         "options": {},
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "create",
@@ -81,7 +81,7 @@
           }
         },
         "options": {},
-        "force": false
+        "conflict": "error"
       }
     ]
   },

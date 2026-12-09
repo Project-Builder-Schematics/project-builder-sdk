@@ -8,16 +8,16 @@ import { describe, expect, it } from "bun:test";
 import { ContractFake } from "../../../support/contract-fake.ts";
 import { EmitRejection } from "../../../../src/bounded-contexts/authoring/domain/ports/emit-rejection.ts";
 import type { Directive } from "../../../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
-import { batch, copyInOp, copyOp, createOp, deleteOp, modifyOp, moveOp, renameOp } from "./directive-builders.ts";
+import { batchOf, copyInOp, copyOp, createOp, deleteOp, modifyOp, moveOp, renameOp } from "./directive-builders.ts";
 
 async function staged(seed: Record<string, string>, ...ops: Directive[]): Promise<ContractFake> {
   const fake = new ContractFake({ seed });
-  for (const op of ops) await fake.emit(batch(false, op));
+  for (const op of ops) await fake.emit(batchOf(op));
   return fake;
 }
 
 async function rejection(fake: ContractFake, op: Directive): Promise<EmitRejection> {
-  const caught = await fake.emit(batch(false, op)).catch((err: unknown) => err);
+  const caught = await fake.emit(batchOf(op)).catch((err: unknown) => err);
   expect(caught).toBeInstanceOf(EmitRejection);
   return caught as EmitRejection;
 }
@@ -82,9 +82,9 @@ describe("E-4 — a workspace file keeps its origin, and the default strategy pr
     expect((await rejection(await staged(seed), renameOp("b.ts", "a.ts"))).code).toBe("collision");
   });
 
-  it("a modify, a forced copy or a forced copyIn over a workspace file keeps it workspace-owned", async () => {
+  it("a modify, an overwriting copy or an overwriting copyIn over a workspace file keeps it workspace-owned", async () => {
     const seed = { "a.ts": "A", "b.ts": "B" };
-    for (const over of [modifyOp("a.ts", "edited"), copyOp("b.ts", "a.ts", true), copyInOp("tpl/a.ts", "a.ts", true)]) {
+    for (const over of [modifyOp("a.ts", "edited"), copyOp("b.ts", "a.ts", "overwrite"), copyInOp("tpl/a.ts", "a.ts", "overwrite")]) {
       const fake = await staged(seed, over);
       expect((await rejection(fake, createOp("a.ts", "x"))).code).toBe("collision");
     }
@@ -99,8 +99,8 @@ describe("E-4 — a workspace file keeps its origin, and the default strategy pr
     expect(await movedAway.read("lib/a.ts")).toBe("A");
   });
 
-  it("force still overwrites a workspace file", async () => {
-    const fake = await staged({ "a.ts": "A" }, createOp("a.ts", "forced", true));
+  it("conflict overwrite replaces a workspace file", async () => {
+    const fake = await staged({ "a.ts": "A" }, createOp("a.ts", "forced", "overwrite"));
     expect(await fake.read("a.ts")).toBe("forced");
   });
 });
@@ -135,8 +135,8 @@ describe("X2 — an Instruction on an absent path is not-found", () => {
 
 describe("E-4 — a swap cycle between two workspace files is refused on the Instruction that closes it", () => {
   it("through copies", async () => {
-    const fake = await staged({ "a.ts": "A", "b.ts": "B" }, copyOp("a.ts", "tmp.ts"), copyOp("b.ts", "a.ts", true));
-    const caught = await rejection(fake, copyOp("tmp.ts", "b.ts", true));
+    const fake = await staged({ "a.ts": "A", "b.ts": "B" }, copyOp("a.ts", "tmp.ts"), copyOp("b.ts", "a.ts", "overwrite"));
+    const caught = await rejection(fake, copyOp("tmp.ts", "b.ts", "overwrite"));
     expect(caught.code).toBe("collision");
     expect(await fake.read("b.ts")).toBe("B");
   });
@@ -150,7 +150,7 @@ describe("E-4 — a swap cycle between two workspace files is refused on the Ins
   });
 
   it("copying a file back where it came from is no cycle", async () => {
-    const fake = await staged({ "a.ts": "A", "b.ts": "B" }, copyOp("a.ts", "b.ts", true), copyOp("b.ts", "a.ts", true));
+    const fake = await staged({ "a.ts": "A", "b.ts": "B" }, copyOp("a.ts", "b.ts", "overwrite"), copyOp("b.ts", "a.ts", "overwrite"));
     expect(await fake.read("a.ts")).toBe("A");
     expect(await fake.read("b.ts")).toBe("A");
   });
@@ -160,7 +160,7 @@ describe("a child's claim on a path its parent vacated survives absorb", () => {
   it("a child renaming back the file its parent renamed away restores it in the parent", async () => {
     const parent = await staged({ "a.ts": "A" }, renameOp("a.ts", "tmp.ts"));
     const child = parent.fork();
-    await child.emit(batch(false, renameOp("tmp.ts", "a.ts")));
+    await child.emit(batchOf(renameOp("tmp.ts", "a.ts")));
     parent.absorb(child);
 
     expect(await parent.read("a.ts")).toBe("A");
@@ -170,7 +170,7 @@ describe("a child's claim on a path its parent vacated survives absorb", () => {
   it("a child copying back the file its parent deleted restores it in the parent", async () => {
     const parent = await staged({ "a.ts": "A" }, copyOp("a.ts", "b.ts"), deleteOp("a.ts"));
     const child = parent.fork();
-    await child.emit(batch(false, copyOp("b.ts", "a.ts")));
+    await child.emit(batchOf(copyOp("b.ts", "a.ts")));
     parent.absorb(child);
 
     expect(await parent.read("a.ts")).toBe("A");

@@ -30,7 +30,7 @@ import * as rejectionMessages from "../support/rejection-messages.ts";
 import {
   CONTRACT_FAKE_PREFIX,
   ALREADY_EXISTS,
-  USE_FORCE_TO_OVERWRITE,
+  DECLARE_CONFLICT_OVERWRITE,
   NOT_FOUND,
   EXCEEDS_SIZE_CAP,
   ROUND_TRIP_FIDELITY_CHECK,
@@ -147,7 +147,7 @@ describe("REQ-AEC-05.1 — no leak across any rejection family", () => {
       build: () =>
         directiveLevelRejection(
           "collision",
-          `${CONTRACT_FAKE_PREFIX} create collision — "a.ts" ${ALREADY_EXISTS} (${USE_FORCE_TO_OVERWRITE})`
+          `${CONTRACT_FAKE_PREFIX} create collision — "a.ts" ${ALREADY_EXISTS} (${DECLARE_CONFLICT_OVERWRITE})`
         ),
     },
     {

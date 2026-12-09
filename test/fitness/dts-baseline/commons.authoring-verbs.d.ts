@@ -1,4 +1,4 @@
-import type { JsonValue } from "../../../domain/valueobjects/wire.ts";
+import type { ConflictStrategy, JsonValue } from "../../../domain/valueobjects/wire.ts";
 import type { FoundHandle, WritableHandle } from "../../../domain/entities/handle-state.ts";
 import type { PendingDirective } from "../pending-directives/render.ts";
 import type { GlobOptions } from "../../../domain/services/define-dialect.ts";
@@ -32,9 +32,42 @@ export declare function find(path: string): FoundHandle;
  * }
  */
 export declare function glob(pattern: string, options?: GlobOptions): Promise<FoundHandle[]>;
+/**
+ * The typed `invoke` names of a project: `pbuilder-codegen --project` writes
+ * `invoke.generated.ts`, which adds one `{ input; result }` entry per declared schematic,
+ * keyed `collection:schematic`. Empty until a project adds to it.
+ *
+ * @example
+ * declare module "@pbuilder/sdk/commons" {
+ *   interface InvokeRegistry {
+ *     "ports:allocate": { input: { service: string }; result: number };
+ *   }
+ * }
+ */
+export interface InvokeRegistry {
+}
+/**
+ * A-9: runs the child schematic `name` (`collection:schematic`) with `inputs` and resolves its
+ * Result, `undefined` when it returns none. Every edit made before the call is visible to the
+ * child, and the child's edits are visible after it. A failed child rejects with a
+ * `ChildFailedError` and leaves its edits out; an undeclared collection rejects with an
+ * `UndeclaredCollectionError`, an engine that cannot launch a child with an
+ * `InvokeUnavailableError`, and an invoke past the run's 32 nested schematics with a
+ * `FrameDepthExceededError`. Catching any of them keeps the run going.
+ *
+ * A name listed in `InvokeRegistry` is typed: its inputs must match the child's Input and the
+ * call resolves to its Result. Any other name takes any inputs and resolves to `unknown`.
+ *
+ * @example
+ * const port = await invoke("@company/ports:allocate", { service: "api" });
+ */
+export declare function invoke<K extends keyof InvokeRegistry>(name: K, ...inputs: {} extends InvokeRegistry[K]["input"] ? [inputs?: InvokeRegistry[K]["input"]] : [inputs: InvokeRegistry[K]["input"]]): Promise<InvokeRegistry[K]["result"]>;
+export declare function invoke<N extends string>(name: N extends keyof InvokeRegistry ? never : N, inputs?: {
+    readonly [key: string]: JsonValue;
+}): Promise<unknown>;
 export declare function create(path: string, opts: {
     options: JsonValue | undefined;
-    force?: boolean;
+    conflict?: ConflictStrategy;
 }, template: (options: JsonValue) => string): WritableHandle;
 /**
  * Schedules an in-place content replacement for an existing file and returns a `WritableHandle`.
@@ -45,7 +78,9 @@ export declare function create(path: string, opts: {
  */
 export declare function replaceContent(path: string, content: string): WritableHandle;
 /**
- * Schedules a file deletion. Idempotent — deleting an absent file is not an error.
+ * Schedules a file deletion. The file must be present when the deletion reaches the engine:
+ * deleting a file that does not exist, or that this run already deleted or moved away, is
+ * rejected with an `AuthoringError` whose reason is `path-not-found`.
  *
  * @example
  * remove("src/legacy.ts");
@@ -53,41 +88,43 @@ export declare function replaceContent(path: string, content: string): WritableH
 export declare function remove(path: string): void;
 /**
  * Schedules a file rename (basename only) and returns a `WritableHandle` for the new path.
- * Renaming onto an existing path is rejected at the engine seam unless
- * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
- * rejected Session throws `AuthoringError`.
+ * When the new name already exists in the workspace, `conflict` decides (E-4): `"error"`
+ * (the default) rejects and both files stay intact, `"overwrite"` replaces it, and
+ * `"keep-existing"` skips the rename. A rejected Session throws `AuthoringError`. A rename to the file's own name is a no-op: nothing
+ * is sent.
  *
  * @example
  * rename("src/foo.ts", "bar.ts");
  */
 export declare function rename(path: string, newName: string, opts?: {
-    force?: boolean;
+    conflict?: ConflictStrategy;
 }): WritableHandle;
 /**
  * Schedules a file move to a different directory and returns a `WritableHandle`.
- * Moving onto an existing destination is rejected at the engine seam unless
- * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
- * rejected Session throws `AuthoringError`.
- * A move whose destination equals its source is a no-op, never a collision
+ * When the destination already exists in the workspace, `conflict` decides (E-4): `"error"`
+ * (the default) rejects and both files stay intact, `"overwrite"` gives the destination the
+ * source's content and removes the source, and `"keep-existing"` skips the move, leaving both
+ * files intact. A rejected Session throws `AuthoringError`.
+ * A move whose destination equals its source is a no-op, never a collision: nothing is sent
  * (ADR-0017 self-move amendment).
  *
  * @example
  * move("src/utils/helper.ts", "src/shared");
  */
 export declare function move(path: string, toDir: string, opts?: {
-    force?: boolean;
+    conflict?: ConflictStrategy;
 }): WritableHandle;
 /**
  * Schedules a file copy to a new path and returns a `WritableHandle` for the destination.
- * Copying onto an existing destination is rejected at the engine seam unless
- * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
- * rejected Session throws `AuthoringError`.
+ * When the destination already exists in the workspace, `conflict` decides (E-4): `"error"`
+ * (the default) rejects, `"overwrite"` replaces it and `"keep-existing"` skips the copy.
+ * A rejected Session throws `AuthoringError`.
  *
  * @example
  * copy("src/template.ts", "src/generated/output.ts");
  */
 export declare function copy(from: string, to: string, opts?: {
-    force?: boolean;
+    conflict?: ConflictStrategy;
 }): WritableHandle;
 /**
  * Returns the Directives still pending in the active Session's buffer, rendered in

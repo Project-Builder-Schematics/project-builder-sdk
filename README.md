@@ -217,8 +217,8 @@ builder execute default:hello --name=orders
 
 `services.txt` grows by one line instead of being clobbered — that's the read-back loop
 from step 5 doing its job. Re-running with the **same** name, on the other hand, rejects
-with `path-collision`: `create` is fail-closed on an existing path (pass `force: true` to
-overwrite deliberately), and since a failed run writes nothing, your tree is left exactly
+with `path-collision`: `create` is fail-closed on an existing path (declare `conflict: "overwrite"`
+to replace it deliberately, or `conflict: "keep-existing"` to leave it), and since a failed run writes nothing, your tree is left exactly
 as it was.
 
 **7. Test it** without the CLI or a running engine — see
@@ -418,9 +418,10 @@ Everything a factory can do to the tree is one of seven mutation verbs, all impo
 | [`copyIn(from, to)`](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/authoring-verbs.md#copyin) | A package-local file copied into the tree **verbatim** — never rendered. |
 
 The verbs that write to a new path — `create`, `rename`, `move`, `copy`, `copyIn`, and
-`scaffold` — are fail-closed on collision and accept `{ force: true }` for a deliberate
-overwrite: `create` and `scaffold` inside their options/args object, the rest as a
-trailing argument.
+`scaffold` — are fail-closed on collision. Each accepts a `conflict` strategy for a destination that
+already exists — `"error"` (the default), `"overwrite"` or `"keep-existing"` — and the strategy
+belongs to that one call: `create` and `scaffold` take it inside their options/args object,
+the rest as a trailing argument.
 
 Four companions round out the surface:
 
@@ -693,7 +694,7 @@ conformance-tests a *dialect or op-pack* implementation — not the same audienc
 The harness follows [engine#227](https://github.com/Project-Builder-Schematics/project-builder-engine/issues/227)'s
 netting: a later write to a path the run created or wrote replaces it, so two
 `replaceContent` calls on one file keep the last. A `create`, `copy` or `move` onto a file
-that was in the workspace still needs `force`, and an instruction on an absent path (one
+that was in the workspace still needs a `conflict` strategy other than `"error"`, and an instruction on an absent path (one
 that never existed, or that the run deleted or moved away) is rejected with
 `path-not-found`. Until a `builder` release carries engine#227, `builder execute` still
 rejects a second write to the same path in one run with `path-collision`, so write each

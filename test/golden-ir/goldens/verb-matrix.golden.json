@@ -2,7 +2,6 @@
   "emitted": [
     {
       "protocolVersion": 1,
-      "force": false,
       "instructions": [
         {
           "op": "create",
@@ -27,7 +26,7 @@
             "pathTemplate": "created/forced.ts",
             "template": "forced",
             "options": {},
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {
@@ -135,7 +134,7 @@
           "rename": {
             "path": "seed/rename.txt",
             "newName": "renamed.txt",
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {
@@ -150,7 +149,7 @@
           "move": {
             "path": "seed/move.txt",
             "toDir": "moved",
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {
@@ -165,7 +164,7 @@
           "copy": {
             "from": "seed/copy.txt",
             "to": "copied/copy.txt",
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {
@@ -179,7 +178,6 @@
     },
     {
       "protocolVersion": 1,
-      "force": false,
       "instructions": [
         {
           "op": "modify",
@@ -200,7 +198,7 @@
           "rename": {
             "path": "seed/f-rename.txt",
             "newName": "f-renamed.txt",
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {
@@ -215,7 +213,7 @@
           "move": {
             "path": "seed/f-move.txt",
             "toDir": "found-moved",
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {
@@ -230,7 +228,7 @@
           "copy": {
             "from": "seed/f-copy.txt",
             "to": "found-copied/f-copy.txt",
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {
@@ -258,7 +256,6 @@
     },
     {
       "protocolVersion": 1,
-      "force": false,
       "instructions": [
         {
           "op": "modify",
@@ -272,7 +269,7 @@
           "rename": {
             "path": "chain/start.txt",
             "newName": "renamed.txt",
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {
@@ -280,7 +277,7 @@
           "move": {
             "path": "chain/renamed.txt",
             "toDir": "chain-moved",
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {
@@ -288,7 +285,7 @@
           "copy": {
             "from": "chain-moved/renamed.txt",
             "to": "chain-copied/renamed.txt",
-            "force": true
+            "conflict": "overwrite"
           }
         },
         {

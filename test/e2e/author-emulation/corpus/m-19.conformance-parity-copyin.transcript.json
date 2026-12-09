@@ -9,7 +9,7 @@
         "op": "copyIn",
         "from": "assets/logo.png",
         "to": "m20-out/logo.png",
-        "force": false
+        "conflict": "error"
       }
     ]
   },

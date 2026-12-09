@@ -12,7 +12,7 @@
         "options": {
           "name": "Widgets"
         },
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "create",
@@ -21,7 +21,7 @@
         "options": {
           "name": "Widgets"
         },
-        "force": false
+        "conflict": "error"
       }
     ]
   },

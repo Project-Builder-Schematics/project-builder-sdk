@@ -137,7 +137,7 @@ describe("REQ-CCL-01 — deterministic by-value/by-reference sniff", () => {
 
 // Same measurer classify-transport.ts's budget check and the fake's real batch-cap check
 // both use (`bounded-contexts/authoring/domain/valueobjects/wire.ts`) — the batch shape for ONE `create` directive at `pathTemplate`
-// with EMPTY options and no `force` (scaffold's own defaults when the author passes
+// with EMPTY options and no `conflict` (scaffold's own defaults when the author passes
 // neither), given `content`. Mirrors batch-cap-chunk.test.ts's established pattern for the
 // SAME measurer — not duplicated as a shared helper (that file's own local convention).
 function soloDirectiveBatchSize(pathTemplate: string, content: string): number {

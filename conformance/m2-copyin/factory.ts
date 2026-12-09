@@ -3,9 +3,9 @@
 // by reference to dst.txt, a genuinely new path; verbatimContentProbe (verbatim-content)
 // copies assets/verbatim.txt — containing a literal REQ-FSC-05-shaped `{= name =}` token —
 // to dst2.txt, proving by-reference bypasses the by-value template engine that would
-// otherwise render it; collisionWithForceProbe (collision-with-force) overwrites the
-// seeded occupied.txt with force:true; collisionNoForceProbe (collision-no-force-twin)
-// targets the same occupied.txt with no force — directive-level collision; destDirProbe
+// otherwise render it; collisionWithOverwriteProbe (collision-with-overwrite) overwrites the
+// seeded occupied.txt with conflict "overwrite"; collisionNoForceProbe (collision-no-force-twin)
+// targets the same occupied.txt with no conflict strategy — directive-level collision; destDirProbe
 // (dest-dir-twin) targets the seeded existing-dir, a pre-existing DIRECTORY — the engine
 // resolves a directory DESTINATION to collision, NOT unrepresentable (owner-confirmed,
 // distinct from m2-copy's directory-SOURCE case). SOURCE-side rejections
@@ -22,8 +22,8 @@ export function verbatimContentProbe(_input: Record<string, never>): void {
   copyIn("assets/verbatim.txt", "dst2.txt");
 }
 
-export function collisionWithForceProbe(_input: Record<string, never>): void {
-  copyIn("assets/payload.txt", "occupied.txt", { force: true });
+export function collisionWithOverwriteProbe(_input: Record<string, never>): void {
+  copyIn("assets/payload.txt", "occupied.txt", { conflict: "overwrite" });
 }
 
 export function collisionNoForceProbe(_input: Record<string, never>): void {

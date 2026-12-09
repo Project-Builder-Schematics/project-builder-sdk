@@ -13,6 +13,16 @@ export type JsonValue =
   | { [k: string]: JsonValue };
 
 /**
+ * What an Instruction does when its destination already exists in the workspace (E-4):
+ * `error` fails the run and is the default, `overwrite` replaces the destination and
+ * `keep-existing` skips the Instruction. It belongs to one Instruction, never to a batch.
+ *
+ * @example
+ * copyIn("assets/logo.svg", "src/logo.svg", { conflict: "keep-existing" });
+ */
+export type ConflictStrategy = "error" | "overwrite" | "keep-existing";
+
+/**
  * The wire-level mutation instruction the SDK emits and the engine applies (ADR-0001,
  * ADR-0013). Opaque to the template DSL — `template`/`pathTemplate` are uninterpreted
  * strings from the SDK's perspective; rendering (if any) is the engine's job.
@@ -28,27 +38,27 @@ export type JsonValue =
  * };
  */
 export type Directive =
-  | { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; force?: boolean } }
+  | { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; conflict?: ConflictStrategy } }
   | { op: "modify"; modify: { path: string; content: string } }
   | { op: "delete"; delete: { path: string } }
-  | { op: "rename"; rename: { path: string; newName: string; force?: boolean } }
-  | { op: "move"; move: { path: string; toDir: string; force?: boolean } }
-  | { op: "copy"; copy: { from: string; to: string; force?: boolean } }
+  | { op: "rename"; rename: { path: string; newName: string; conflict?: ConflictStrategy } }
+  | { op: "move"; move: { path: string; toDir: string; conflict?: ConflictStrategy } }
+  | { op: "copy"; copy: { from: string; to: string; conflict?: ConflictStrategy } }
   // ADR-0043: by-reference package-local copy — additive 7th op. `from` is relative to the
   // RESOLUTION anchor (packageDir), never absolute (REQ-BRC-07); no content field — the
   // engine reads and copies the source at apply time, text-only invariant preserved
   // (ADR-0019 amendment).
-  | { op: "copyIn"; copyIn: { from: string; to: string; force?: boolean } };
+  | { op: "copyIn"; copyIn: { from: string; to: string; conflict?: ConflictStrategy } };
 
 /**
  * The all-or-nothing wire envelope the SDK emits per `emit()` call — a fixed-order set of
  * `Directive`s plus the flags the engine checks before applying anything. Envelope field
- * order is fixed: `protocolVersion`, `force`, `instructions`.
+ * order is fixed: `protocolVersion`, `instructions`.
  *
  * @example
- * const batch: Batch = { protocolVersion: 1, force: false, instructions: [] };
+ * const batch: Batch = { protocolVersion: 1, instructions: [] };
  */
-export type Batch = { protocolVersion: 1; force: boolean; instructions: Directive[] };
+export type Batch = { protocolVersion: 1; instructions: Directive[] };
 
 // REQ-WPS-04 / fit-32 (cap-single-source, stdio-engine-client change): the UTF-8 serialized
 // byte length of a full Batch envelope — the one measurer both `serializedBatchSize` (below)
@@ -62,7 +72,7 @@ export function serializedBatchBytes(batch: Batch): number {
 // (ADR-0018/0019). The expander's chunk heuristic and the batch-cap tests both consume
 // this so the envelope shape can never drift between them.
 export function serializedBatchSize(instructions: readonly Directive[]): number {
-  const batch: Batch = { protocolVersion: 1, force: false, instructions: [...instructions] };
+  const batch: Batch = { protocolVersion: 1, instructions: [...instructions] };
   return serializedBatchBytes(batch);
 }
 

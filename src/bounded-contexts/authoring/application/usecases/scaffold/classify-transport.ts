@@ -13,10 +13,10 @@
 // failure (binary/oversized), which is `invalid-input`.
 
 import { invalidInput } from "../../../domain/valueobjects/authoring-error.ts";
-import type { Directive, JsonValue } from "../../../domain/valueobjects/wire.ts";
+import type { ConflictStrategy, Directive, JsonValue } from "../../../domain/valueobjects/wire.ts";
 import { serializedBatchSize } from "../../../domain/valueobjects/wire.ts";
 import { EMIT_BATCH_BUDGET_BYTES } from "../../../../../shared-kernel/batch-cap.ts";
-import { encodeOptions, forceEntry } from "../../../domain/services/directive-factory.ts";
+import { conflictEntry, encodeOptions } from "../../../domain/services/directive-factory.ts";
 import type { PackageFiles } from "../../../domain/ports/package-files.ts";
 import { sourceRejection, statSourceForRead } from "./path-guards.ts";
 
@@ -89,12 +89,12 @@ interface ClassifyParams {
   /** The pattern a not-text rejection suggests for `binary`: the path inside the walked folder. */
   binaryPattern?: string;
   /**
-   * The `pathTemplate`/`options`/`force` the caller puts on the `create` directive, so the
+   * The `pathTemplate`/`options`/`conflict` the caller puts on the `create` directive, so the
    * frame check measures the directive the emit authority will measure, options included.
    */
   destPath: string;
   options: JsonValue;
-  force?: boolean;
+  conflict?: ConflictStrategy;
   /** Render-request mode (`create({templateFile})`, REQ-FEH-02): the caller's own message texts. */
   failMessages?: { binary: string; oversized: string };
 }
@@ -109,7 +109,7 @@ interface ClassifyParams {
 export function classifyTransport(params: ClassifyParams & { failMessages: { binary: string; oversized: string } }): { verdict: "by-value"; content: string };
 export function classifyTransport(params: ClassifyParams): ClassifyResult;
 export function classifyTransport(params: ClassifyParams): ClassifyResult {
-  const { files, packageDir, relPath, isTemplateMarked, declaredBinary, destPath, options, force, failMessages } = params;
+  const { files, packageDir, relPath, isTemplateMarked, declaredBinary, destPath, options, conflict, failMessages } = params;
 
   if (declaredBinary === true) {
     if (isTemplateMarked) throw invalidInput(binaryTemplateMessage(relPath));
@@ -154,7 +154,7 @@ export function classifyTransport(params: ClassifyParams): ClassifyResult {
   // `options` goes through the same `encodeOptions` real emission applies.
   const prospectiveDirective: Directive = {
     op: "create",
-    create: { pathTemplate: destPath, template: content, options: encodeOptions(options, destPath), ...forceEntry(force) },
+    create: { pathTemplate: destPath, template: content, options: encodeOptions(options, destPath), ...conflictEntry(conflict, "create", destPath) },
   };
   if (serializedBatchSize([prospectiveDirective]) > EMIT_BATCH_BUDGET_BYTES) tooLarge();
 

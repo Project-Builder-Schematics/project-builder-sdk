@@ -3,7 +3,7 @@
  * [characterization / RED-waived — determinism pre-exists (Session.flush builds a single
  * plain object per run); this file proves it and freezes it, per the `typed-options-and-read`
  * #2 precedent.] Self-consistency alone is insufficient — the byte output ALSO must equal one
- * committed golden string, fixing envelope key order (protocolVersion, force, instructions)
+ * committed golden string, fixing envelope key order (protocolVersion, instructions)
  * literally.
  */
 import { describe, it, expect } from "bun:test";
@@ -36,7 +36,7 @@ describe("Golden-IR emission determinism (GIR-03)", () => {
     expect(JSON.stringify(batch1)).toEqual(JSON.stringify(batch2));
   });
 
-  it("matches the committed golden byte-string, key order included (protocolVersion, force, instructions)", async () => {
+  it("matches the committed golden byte-string, key order included (protocolVersion, instructions)", async () => {
     const batch = await runTwoDirectiveFactory();
 
     expect(JSON.stringify(batch)).toEqual(GOLDEN_DETERMINISM_STRING);

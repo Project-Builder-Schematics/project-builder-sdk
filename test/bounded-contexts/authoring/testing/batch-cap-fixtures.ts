@@ -17,7 +17,6 @@ export const FIXTURE_PATH = "cap-fixture.txt";
 function envelopeBatch(content: string): Batch {
   return {
     protocolVersion: 1,
-    force: false,
     instructions: [{ op: "modify", modify: { path: FIXTURE_PATH, content } }],
   };
 }

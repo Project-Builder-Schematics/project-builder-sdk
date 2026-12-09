@@ -1,7 +1,7 @@
 // m2-copy (wire-mutation, REQ-CFX-15, verb PINNED to `copy`): default export copies
-// src.txt to dst.txt, source retained; collisionWithForceProbe (collision-with-force)
-// overwrites the seeded occupied.txt with force:true; collisionNoForceProbe
-// (collision-no-force-twin) targets the same occupied.txt with no force — directive-level
+// src.txt to dst.txt, source retained; collisionWithOverwriteProbe (collision-with-overwrite)
+// overwrites the seeded occupied.txt with conflict "overwrite"; collisionNoForceProbe
+// (collision-no-force-twin) targets the same occupied.txt with no conflict strategy — directive-level
 // collision; missingSourceProbe (missing-source-twin) sources an absent path —
 // directive-level not-found; dirSourceProbe (dir-source-twin) sources the seeded
 // directory adir — the engine rejects directory sources batch-level, unrepresentable;
@@ -15,8 +15,8 @@ export default function m2CopyFactory(_input: Record<string, never>): void {
   copy("src.txt", "dst.txt");
 }
 
-export function collisionWithForceProbe(_input: Record<string, never>): void {
-  copy("src.txt", "occupied.txt", { force: true });
+export function collisionWithOverwriteProbe(_input: Record<string, never>): void {
+  copy("src.txt", "occupied.txt", { conflict: "overwrite" });
 }
 
 export function collisionNoForceProbe(_input: Record<string, never>): void {

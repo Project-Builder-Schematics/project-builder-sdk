@@ -17,10 +17,12 @@
 // LOCAL structural type instead — the same sanctioned pattern `src/testing/index.ts`'s facade
 // uses for its own spy-wrapping.
 
-import type { Batch, Directive } from "../domain/valueobjects/wire.ts";
+import { posix } from "node:path";
+import type { Batch, ConflictStrategy, Directive } from "../domain/valueobjects/wire.ts";
 import type { InvokeInputs } from "../domain/ports/engine-client.ts";
 import { InvokeUnavailableError } from "../domain/valueobjects/invoke-error.ts";
 import { listMatching } from "./glob-pattern.ts";
+import { DECLARE_CONFLICT_OVERWRITE } from "./rejection-messages.ts";
 
 /** Local structural mirror of the transport port — never names the port type (see header). */
 interface RunVehicleClient {
@@ -32,54 +34,86 @@ interface RunVehicleClient {
   invoke(name: string, inputs?: InvokeInputs): Promise<unknown>;
 }
 
-function applyDirective(tree: Map<string, string>, directive: Directive): void {
+// E-4: a destination the workspace already holds is in conflict and the Instruction's strategy
+// decides; a path the Run created is free, and the later claim wins. `runPaths` holds the paths
+// the Run created, so everything else present in the tree came from the workspace.
+interface VehicleTree {
+  readonly files: Map<string, string>;
+  readonly runPaths: Set<string>;
+}
+
+// True when the Instruction goes on, false when `keep-existing` skips it.
+function proceedPastConflict(
+  { files, runPaths }: VehicleTree,
+  to: string,
+  conflict: ConflictStrategy | undefined,
+  label: string
+): boolean {
+  if (!files.has(to) || runPaths.has(to) || conflict === "overwrite") return true;
+  if (conflict === "keep-existing") return false;
+  throw new Error(`${label} collision — destination "${to}" already exists (${DECLARE_CONFLICT_OVERWRITE})`);
+}
+
+// What lands over a path the workspace holds keeps the workspace as its origin.
+function land({ files, runPaths }: VehicleTree, to: string, content: string): void {
+  if (!files.has(to)) runPaths.add(to);
+  files.set(to, content);
+}
+
+function vacate({ files, runPaths }: VehicleTree, path: string): void {
+  files.delete(path);
+  runPaths.delete(path);
+}
+
+function applyDirective(tree: VehicleTree, directive: Directive): void {
+  const { files } = tree;
   if (directive.op === "create") {
-    tree.set(directive.create.pathTemplate, directive.create.template);
+    const { pathTemplate, template, conflict } = directive.create;
+    if (proceedPastConflict(tree, pathTemplate, conflict, "create")) land(tree, pathTemplate, template);
     return;
   }
   if (directive.op === "modify") {
-    tree.set(directive.modify.path, directive.modify.content);
+    files.set(directive.modify.path, directive.modify.content);
     return;
   }
   if (directive.op === "delete") {
-    tree.delete(directive.delete.path);
+    vacate(tree, directive.delete.path);
     return;
   }
   if (directive.op === "rename") {
-    const content = tree.get(directive.rename.path);
-    if (content !== undefined) {
-      tree.delete(directive.rename.path);
-      tree.set(directive.rename.newName, content);
+    const { path, newName, conflict } = directive.rename;
+    const content = files.get(path);
+    const to = posix.join(posix.dirname(path), newName);
+    if (content !== undefined && proceedPastConflict(tree, to, conflict, "rename")) {
+      vacate(tree, path);
+      land(tree, to, content);
     }
     return;
   }
   if (directive.op === "move") {
-    const content = tree.get(directive.move.path);
+    const { path, toDir, conflict } = directive.move;
+    const content = files.get(path);
     if (content !== undefined) {
-      tree.delete(directive.move.path);
-      const base = directive.move.path.split("/").pop() ?? directive.move.path;
-      tree.set(`${directive.move.toDir}/${base}`, content);
+      const to = posix.join(toDir, posix.basename(path));
+      if (proceedPastConflict(tree, to, conflict, "move")) {
+        vacate(tree, path);
+        land(tree, to, content);
+      }
     }
     return;
   }
   if (directive.op === "copy") {
-    const content = tree.get(directive.copy.from);
-    if (content !== undefined) {
-      tree.set(directive.copy.to, content);
-    }
+    const { from, to, conflict } = directive.copy;
+    const content = files.get(from);
+    if (content !== undefined && proceedPastConflict(tree, to, conflict, "copy")) land(tree, to, content);
     return;
   }
-  // S-003 (ATH-16): the ONLY op this vehicle adds collision machinery for — every other
-  // branch above applies silently (header note). `copyIn`'s source is package-local, not
-  // a tree entry (ADR-0045: SDK-side containment is the legitimate source-existence
-  // check, this vehicle never re-checks it) — collision-only, and NEVER writes `to` into
-  // `tree` on success (emit-only, REQ-ATH-15.1/BRC-04 — no simulation surface ever
-  // materializes by-reference bytes).
+  // S-003 (ATH-16): `copyIn`'s source is package-local, not a tree entry (ADR-0045: SDK-side
+  // containment is the legitimate source-existence check, this vehicle never re-checks it) —
+  // collision-only, and NEVER writes `to` into `tree` on success (emit-only,
+  // REQ-ATH-15.1/BRC-04 — no simulation surface ever materializes by-reference bytes).
   if (directive.op === "copyIn") {
-    const { to, force } = directive.copyIn;
-    if (tree.has(to) && !force) {
-      throw new Error(`copyIn collision — destination "${to}" already exists (use force to overwrite)`);
-    }
+    proceedPastConflict(tree, directive.copyIn.to, directive.copyIn.conflict, "copyIn");
     return;
   }
   // Exhaustiveness guard (final-verify remediation): an 8th wire op would otherwise
@@ -96,7 +130,8 @@ function applyDirective(tree: Map<string, string>, directive: Directive): void {
  * kit's own directive-content assertions.
  */
 export function createRunVehicle(seed: Record<string, string>): { client: RunVehicleClient; emitted: Batch[] } {
-  const tree = new Map<string, string>(Object.entries(seed));
+  const files = new Map<string, string>(Object.entries(seed));
+  const tree: VehicleTree = { files, runPaths: new Set() };
   const emitted: Batch[] = [];
 
   const client: RunVehicleClient = {
@@ -107,10 +142,10 @@ export function createRunVehicle(seed: Record<string, string>): { client: RunVeh
       }
     },
     async read(path: string): Promise<string | undefined> {
-      return tree.get(path);
+      return files.get(path);
     },
     async list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]> {
-      return listMatching(tree.keys(), pattern, ignore);
+      return listMatching(files.keys(), pattern, ignore);
     },
     async commit(): Promise<void> {
       // Nothing to promote — this vehicle applies eagerly on emit (no staging/committed
@@ -118,7 +153,7 @@ export function createRunVehicle(seed: Record<string, string>): { client: RunVeh
       // only consumer is the kit's own `emitted` inspection, never a "final tree" read).
     },
     async discard(): Promise<void> {
-      tree.clear();
+      files.clear();
     },
     // A dialect exercise runs one factory and hosts no child schematic.
     async invoke(): Promise<unknown> {

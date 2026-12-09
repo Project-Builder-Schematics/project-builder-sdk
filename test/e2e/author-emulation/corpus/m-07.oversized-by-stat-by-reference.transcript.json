@@ -9,7 +9,7 @@
         "op": "copyIn",
         "from": "files/huge.bin",
         "to": "out/huge.bin",
-        "force": false
+        "conflict": "error"
       }
     ]
   },

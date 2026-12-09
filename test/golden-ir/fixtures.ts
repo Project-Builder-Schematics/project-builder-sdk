@@ -51,14 +51,14 @@ export const GOLDEN_MOVE: Extract<Directive, { op: "move" }> = {
   },
 };
 
-// New for Stage 1 (ADR-0017 closure) — `move` gains the same force-present pin rename/copy
+// New for Stage 1 (ADR-0017 closure) — `move` gains the same conflict-present pin rename/copy
 // already had.
-export const GOLDEN_MOVE_FORCE: Extract<Directive, { op: "move" }> = {
+export const GOLDEN_MOVE_OVERWRITE: Extract<Directive, { op: "move" }> = {
   op: "move",
   move: {
     path: "src/App.jsx",
     toDir: "src/components",
-    force: true,
+    conflict: "overwrite",
   },
 };
 
@@ -74,12 +74,11 @@ export const GOLDEN_COPY: Extract<Directive, { op: "copy" }> = {
 /**
  * REQ-GIR-02: chained-handle Batch fixtures. The SUT is the FACTORY-PRODUCED batch captured
  * (via an `emit` spy) from a REAL `defineFactory` run — compared against these hand-written
- * fixtures, never fixture-vs-itself. Envelope `force` is hard-coded `false` by `Session.flush`
- * (the author surface has no run-wide force concept yet — see `session.ts`).
+ * fixtures, never fixture-vs-itself. The envelope carries no `force`: a conflict
+ * strategy belongs to one directive, never to the batch.
  */
 export const RENAME_THEN_MOVE: Batch = {
   protocolVersion: 1,
-  force: false,
   instructions: [
     { op: "rename", rename: { path: "src/foo.ts", newName: "bar.ts" } },
     { op: "move", move: { path: "src/bar.ts", toDir: "lib" } },
@@ -88,7 +87,6 @@ export const RENAME_THEN_MOVE: Batch = {
 
 export const CREATE_THEN_MODIFY: Batch = {
   protocolVersion: 1,
-  force: false,
   instructions: [
     { op: "create", create: { pathTemplate: "src/gen.ts", template: "export const x = 1;", options: {} } },
     { op: "modify", modify: { path: "src/gen.ts", content: "export const x = 2;" } },
@@ -96,7 +94,7 @@ export const CREATE_THEN_MODIFY: Batch = {
 };
 
 // REQ-GIR-03: committed golden byte-string — fixes envelope key order (protocolVersion,
-// force, instructions) literally. Captured from `test/golden-ir/determinism.test.ts`'s
+// instructions) literally. Captured from `test/golden-ir/determinism.test.ts`'s
 // rename-then-move two-directive scenario (same shape as RENAME_THEN_MOVE above).
 export const GOLDEN_DETERMINISM_STRING =
-  '{"protocolVersion":1,"force":false,"instructions":[{"op":"rename","rename":{"path":"src/foo.ts","newName":"bar.ts"}},{"op":"move","move":{"path":"src/bar.ts","toDir":"lib"}}]}';
+  '{"protocolVersion":1,"instructions":[{"op":"rename","rename":{"path":"src/foo.ts","newName":"bar.ts"}},{"op":"move","move":{"path":"src/bar.ts","toDir":"lib"}}]}';

@@ -10,7 +10,6 @@ import type { Batch } from "../../../../src/bounded-contexts/authoring/domain/va
 function makeBatch(pathTemplate: string, template: string): Batch {
   return {
     protocolVersion: 1,
-    force: false,
     instructions: [{ op: "create", create: { pathTemplate, template, options: {} } }],
   };
 }

@@ -1,4 +1,5 @@
 import type { ReadOps } from "../entities/base-handle.ts";
+import type { ConflictStrategy } from "../valueobjects/wire.ts";
 import { type DialectSettings, type ResolvedSettings } from "./dialect-settings.ts";
 export { cacheStateOf, query, settingsReadBy } from "../entities/dialect-handle.ts";
 export type { DialectSettings, ResolvedSettings, SettingDeclaration, SettingsSchema } from "./dialect-settings.ts";
@@ -48,13 +49,13 @@ type OpMethods<Ast, Ops extends OpPack<Ast>> = {
 type DialectWriteOps<Ast, Ops extends OpPack<Ast>> = {
     replaceContent(content: string): Edited<Ast, Ops>;
     rename(newName: string, opts?: {
-        force?: boolean;
+        conflict?: ConflictStrategy;
     }): Edited<Ast, Ops>;
     move(toDir: string, opts?: {
-        force?: boolean;
+        conflict?: ConflictStrategy;
     }): Edited<Ast, Ops>;
     copy(to: string, opts?: {
-        force?: boolean;
+        conflict?: ConflictStrategy;
     }): Edited<Ast, Ops>;
 };
 export type Handle<State extends "found" | "writable" = "found", Ast = any, Ops extends OpPack<Ast> = OpPack<Ast>> = ReadOps & DialectWriteOps<Ast, Ops> & {

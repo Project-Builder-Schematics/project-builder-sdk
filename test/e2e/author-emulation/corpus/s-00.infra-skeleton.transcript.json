@@ -12,7 +12,7 @@
         "options": {
           "port": 8080
         },
-        "force": false
+        "conflict": "error"
       }
     ]
   },

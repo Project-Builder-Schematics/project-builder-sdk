@@ -51,13 +51,13 @@ describe("FIT-05 — only serializable bytes cross the seam", () => {
     expect(roundtripped).toEqual(directive);
   });
 
-  it("create directive with force survives JSON roundtrip", () => {
+  it("create directive with conflict overwrite survives JSON roundtrip", () => {
     const factory = new DirectiveFactory();
     const directive = factory.create({
       pathTemplate: "a.ts",
       template: "",
       options: {},
-      force: true,
+      conflict: "overwrite",
     });
 
     const roundtripped = JSON.parse(JSON.stringify(directive)) as Directive;

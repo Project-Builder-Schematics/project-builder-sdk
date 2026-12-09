@@ -8,7 +8,7 @@
  *
  * Boundary fixtures compute their exact byte lengths algorithmically (mirroring the
  * established REQ-CCL-02.3 pattern) rather than hardcoding magic numbers — the envelope
- * overhead of ONE `create` directive (fixed `pathTemplate`, empty `options`, no `force`
+ * overhead of ONE `create` directive (fixed `pathTemplate`, empty `options`, no `conflict`
  * key) is measured directly via the SAME serialization the production accumulator and the
  * fake's `emit` both use (`Buffer.byteLength(JSON.stringify(batch), "utf8")`).
  *

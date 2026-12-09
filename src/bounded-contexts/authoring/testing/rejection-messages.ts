@@ -6,7 +6,7 @@
 
 export const CONTRACT_FAKE_PREFIX = "ContractFake:";
 export const ALREADY_EXISTS = "already exists";
-export const USE_FORCE_TO_OVERWRITE = "use force to overwrite";
+export const DECLARE_CONFLICT_OVERWRITE = 'declare conflict "overwrite" to replace it';
 export const NOT_FOUND = "not found";
 export const EXCEEDS_SIZE_CAP = "exceeds size cap";
 export const ROUND_TRIP_FIDELITY_CHECK = "round-trip fidelity check";

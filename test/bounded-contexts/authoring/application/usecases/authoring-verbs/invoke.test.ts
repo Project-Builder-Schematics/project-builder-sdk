@@ -39,7 +39,7 @@ class ChildHost extends ContractFake {
 }
 
 const modify = (tree: ContractFake, path: string, content: string) =>
-  tree.emit({ protocolVersion: 1, force: false, instructions: [{ op: "modify", modify: { path, content } }] });
+  tree.emit({ protocolVersion: 1, instructions: [{ op: "modify", modify: { path, content } }] });
 
 async function runParent(host: ChildHost, fn: () => Promise<unknown>): Promise<{ error: unknown }> {
   try {

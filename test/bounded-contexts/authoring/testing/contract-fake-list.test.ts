@@ -42,7 +42,6 @@ describe("ContractFake.list", () => {
     const fake = new ContractFake({ seed: { "src/a.ts": "a" } });
     await fake.emit({
       protocolVersion: 1,
-      force: false,
       instructions: [
         { op: "create", create: { pathTemplate: "src/b.ts", template: "b", options: {} } },
         { op: "delete", delete: { path: "src/a.ts" } },

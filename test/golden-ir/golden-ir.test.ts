@@ -6,13 +6,14 @@
  */
 import { describe, it, expect } from "bun:test";
 import { DirectiveFactory } from "../../src/bounded-contexts/authoring/domain/services/directive-factory.ts";
+import type { Directive } from "../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
 import {
   GOLDEN_CREATE,
   GOLDEN_MODIFY,
   GOLDEN_DELETE,
   GOLDEN_RENAME,
   GOLDEN_MOVE,
-  GOLDEN_MOVE_FORCE,
+  GOLDEN_MOVE_OVERWRITE,
   GOLDEN_COPY,
 } from "./fixtures.ts";
 
@@ -57,13 +58,13 @@ describe("DirectiveFactory golden-IR", () => {
     expect(directive).toEqual(GOLDEN_MOVE);
   });
 
-  it("move with force — exact keys { op:\"move\", move:{ path, toDir, force } } (ADR-0017 closure — new fixture)", () => {
+  it("move with conflict overwrite — exact keys { op:\"move\", move:{ path, toDir, conflict } } (ADR-0017 closure — new fixture)", () => {
     const directive = factory.move({
-      path: GOLDEN_MOVE_FORCE.move.path,
-      toDir: GOLDEN_MOVE_FORCE.move.toDir,
-      force: true,
+      path: GOLDEN_MOVE_OVERWRITE.move.path,
+      toDir: GOLDEN_MOVE_OVERWRITE.move.toDir,
+      conflict: "overwrite",
     });
-    expect(directive).toEqual(GOLDEN_MOVE_FORCE);
+    expect(directive).toEqual(GOLDEN_MOVE_OVERWRITE);
   });
 
   it("copy — shape-only { op:\"copy\", copy:{ from, to } } (apply deferred to vNext)", () => {
@@ -75,35 +76,64 @@ describe("DirectiveFactory golden-IR", () => {
   });
 });
 
-describe("DirectiveFactory optional force key — triangulation", () => {
-  it("rename includes force:true when provided", () => {
-    const directive = factory.rename({ path: "src/a.ts", newName: "b.ts", force: true });
-    expect(directive).toEqual({ op: "rename", rename: { path: "src/a.ts", newName: "b.ts", force: true } });
+describe("DirectiveFactory optional conflict key — triangulation", () => {
+  it("rename includes conflict overwrite when provided", () => {
+    const directive = factory.rename({ path: "src/a.ts", newName: "b.ts", conflict: "overwrite" });
+    expect(directive).toEqual({ op: "rename", rename: { path: "src/a.ts", newName: "b.ts", conflict: "overwrite" } });
   });
 
-  it("rename omits force key when not provided", () => {
+  it("rename omits conflict key when not provided", () => {
     const directive = factory.rename({ path: "src/a.ts", newName: "b.ts" });
     if (directive.op === "rename") {
-      expect("force" in directive.rename).toEqual(false);
+      expect("conflict" in directive.rename).toEqual(false);
     }
   });
 
-  it("copy includes force:true when provided", () => {
-    const directive = factory.copy({ from: "a/icon.png", to: "b/icon.png", force: true });
-    expect(directive).toEqual({ op: "copy", copy: { from: "a/icon.png", to: "b/icon.png", force: true } });
+  it("copy includes conflict overwrite when provided", () => {
+    const directive = factory.copy({ from: "a/icon.png", to: "b/icon.png", conflict: "overwrite" });
+    expect(directive).toEqual({ op: "copy", copy: { from: "a/icon.png", to: "b/icon.png", conflict: "overwrite" } });
   });
 
-  it("copy omits force key when not provided", () => {
+  it("copy omits conflict key when not provided", () => {
     const directive = factory.copy({ from: "a/icon.png", to: "b/icon.png" });
     if (directive.op === "copy") {
-      expect("force" in directive.copy).toEqual(false);
+      expect("conflict" in directive.copy).toEqual(false);
     }
   });
 
-  it("move omits force key when not provided", () => {
+  it("move omits conflict key when not provided", () => {
     const directive = factory.move({ path: "src/a.ts", toDir: "lib/" });
     if (directive.op === "move") {
-      expect("force" in directive.move).toEqual(false);
+      expect("conflict" in directive.move).toEqual(false);
     }
+  });
+
+  it("create and copyIn include conflict keep-existing when provided", () => {
+    expect(factory.create({ pathTemplate: "a.ts", template: "x", options: {}, conflict: "keep-existing" })).toEqual({
+      op: "create",
+      create: { pathTemplate: "a.ts", template: "x", options: {}, conflict: "keep-existing" },
+    });
+    expect(factory.copyIn({ from: "assets/a.png", to: "a.png", conflict: "keep-existing" })).toEqual({
+      op: "copyIn",
+      copyIn: { from: "assets/a.png", to: "a.png", conflict: "keep-existing" },
+    });
+  });
+
+  it("create and copyIn omit the conflict key when not provided", () => {
+    const create = factory.create({ pathTemplate: "a.ts", template: "x", options: {} });
+    const copyIn = factory.copyIn({ from: "assets/a.png", to: "a.png" });
+    expect("conflict" in (create as Extract<Directive, { op: "create" }>).create).toEqual(false);
+    expect("conflict" in (copyIn as Extract<Directive, { op: "copyIn" }>).copyIn).toEqual(false);
+  });
+
+  it("the wire carries no force key on any directive", () => {
+    const wire = JSON.stringify([
+      factory.create({ pathTemplate: "a.ts", template: "x", options: {}, conflict: "overwrite" }),
+      factory.rename({ path: "a.ts", newName: "b.ts", conflict: "overwrite" }),
+      factory.move({ path: "a.ts", toDir: "lib", conflict: "overwrite" }),
+      factory.copy({ from: "a.ts", to: "b.ts", conflict: "overwrite" }),
+      factory.copyIn({ from: "a.ts", to: "b.ts", conflict: "overwrite" }),
+    ]);
+    expect(wire).not.toContain("force");
   });
 });

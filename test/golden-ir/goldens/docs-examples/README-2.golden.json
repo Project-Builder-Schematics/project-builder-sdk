@@ -3,7 +3,6 @@
     "emitted": [
       {
         "protocolVersion": 1,
-        "force": false,
         "instructions": [
           {
             "op": "modify",

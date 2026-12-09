@@ -2,7 +2,7 @@
  * FAKE-06: Independent fidelity suite — asserts the engine's observable wire contract.
  * Tests construct ContractFake directly (no Session/commons/context imports).
  * Exercises: FAKE-01 (eager array-order apply), FAKE-02 (Tree-first read + served tag),
- * FAKE-03 (flush-before-read round-trip), FAKE-04 (fail-closed + force, all 3 rows),
+ * FAKE-03 (flush-before-read round-trip), FAKE-04 (fail-closed unless the op declares a conflict strategy),
  * FAKE-05 (a delete of an absent path is not-found).
  *
  * Must NOT import from src/commons or src/core/session.ts.
@@ -10,28 +10,28 @@
  */
 import { describe, it, expect } from "bun:test";
 import { ContractFake } from "../../../support/contract-fake.ts";
-import { batch, createOp, modifyOp, deleteOp, renameOp, copyOp } from "./directive-builders.ts";
+import { batchOf, createOp, modifyOp, deleteOp, renameOp, copyOp } from "./directive-builders.ts";
 
 // ─── FAKE-01: eager batch apply in array order ────────────────────────────────
 
 describe("FAKE-01 — eager batch apply in array order", () => {
   it("applies instructions in sequence: [create A, modify A] → read sees modified content", async () => {
     const fake = new ContractFake({ seed: {} });
-    await fake.emit(batch(false, createOp("a.ts", "original"), modifyOp("a.ts", "modified")));
+    await fake.emit(batchOf(createOp("a.ts", "original"), modifyOp("a.ts", "modified")));
 
     expect(await fake.read("a.ts")).toEqual("modified");
   });
 
-  it("seed≠staged: staged content wins when path is created over a seeded value (with force)", async () => {
+  it("seed≠staged: staged content wins when path is created over a seeded value (with conflict overwrite)", async () => {
     const fake = new ContractFake({ seed: { "a.ts": "seed-content" } });
-    await fake.emit(batch(true, createOp("a.ts", "staged-content", false)));
+    await fake.emit(batchOf(createOp("a.ts", "staged-content", "overwrite")));
 
     expect(await fake.read("a.ts")).toEqual("staged-content");
   });
 
   it("later modify wins over earlier create within a single batch", async () => {
     const fake = new ContractFake({ seed: {} });
-    await fake.emit(batch(false, createOp("x.ts", "v1"), modifyOp("x.ts", "v2"), modifyOp("x.ts", "v3")));
+    await fake.emit(batchOf(createOp("x.ts", "v1"), modifyOp("x.ts", "v2"), modifyOp("x.ts", "v3")));
 
     expect(await fake.read("x.ts")).toEqual("v3");
   });
@@ -42,7 +42,7 @@ describe("FAKE-01 — eager batch apply in array order", () => {
 describe("FAKE-02 — Tree-first read + served-from tag (fake-internal)", () => {
   it("returns staged content with served:tree when path was touched", async () => {
     const fake = new ContractFake({ seed: { "a.ts": "disk" } });
-    await fake.emit(batch(true, createOp("a.ts", "staged", false)));
+    await fake.emit(batchOf(createOp("a.ts", "staged", "overwrite")));
 
     expect(await fake.read("a.ts")).toEqual("staged");
     expect(fake.lastServed).toEqual("tree");
@@ -65,7 +65,7 @@ describe("FAKE-02 — Tree-first read + served-from tag (fake-internal)", () => 
 
   it("seed≠staged fixture: untouched path reads from seed (disk), touched reads from tree", async () => {
     const fake = new ContractFake({ seed: { "disk-only.ts": "disk", "both.ts": "disk" } });
-    await fake.emit(batch(true, createOp("both.ts", "tree", false)));
+    await fake.emit(batchOf(createOp("both.ts", "tree", "overwrite")));
 
     expect(await fake.read("disk-only.ts")).toEqual("disk");
     expect(fake.lastServed).toEqual("disk");
@@ -80,85 +80,55 @@ describe("FAKE-02 — Tree-first read + served-from tag (fake-internal)", () => 
 describe("FAKE-03 — flush-before-read round-trip (observable via the fake directly)", () => {
   it("content written in emit is immediately available via read", async () => {
     const fake = new ContractFake({ seed: {} });
-    await fake.emit(batch(false, createOp("src/file.ts", "export const x = 1;")));
+    await fake.emit(batchOf(createOp("src/file.ts", "export const x = 1;")));
 
     expect(await fake.read("src/file.ts")).toEqual("export const x = 1;");
   });
 
   it("multiple sequential emits accumulate correctly", async () => {
     const fake = new ContractFake({ seed: {} });
-    await fake.emit(batch(false, createOp("p.ts", "first")));
-    await fake.emit(batch(false, modifyOp("p.ts", "second")));
+    await fake.emit(batchOf(createOp("p.ts", "first")));
+    await fake.emit(batchOf(modifyOp("p.ts", "second")));
 
     expect(await fake.read("p.ts")).toEqual("second");
   });
 });
 
-// ─── FAKE-04: fail-closed + force precedence (all 3 rows) ────────────────────
+// ─── FAKE-04: fail-closed by default, the op's conflict strategy otherwise ───
 
-describe("FAKE-04 — fail-closed + force precedence", () => {
-  // Row 1: no force → error when target exists
-  it("Row 1 (create) — no force → error when target exists in seed", async () => {
+describe("FAKE-04 — fail-closed unless the op declares a conflict strategy", () => {
+  it("Row 1 (create) — no strategy → error when target exists in seed", async () => {
     const fake = new ContractFake({ seed: { "a.ts": "original" } });
-    await expect(
-      fake.emit(batch(false, createOp("a.ts", "overwrite-attempt")))
-    ).rejects.toThrow();
+    await expect(fake.emit(batchOf(createOp("a.ts", "overwrite-attempt")))).rejects.toThrow();
   });
 
-  it("Row 1 (rename) — no force → error when destination exists", async () => {
+  it("Row 1 (rename) — no strategy → error when destination exists", async () => {
     const fake = new ContractFake({ seed: { "a.ts": "content-a", "b.ts": "content-b" } });
-    await expect(
-      fake.emit(batch(false, renameOp("a.ts", "b.ts")))
-    ).rejects.toThrow();
+    await expect(fake.emit(batchOf(renameOp("a.ts", "b.ts")))).rejects.toThrow();
   });
 
-  it("Row 1 (copy) — no force → error when destination exists", async () => {
+  it("Row 1 (copy) — no strategy → error when destination exists", async () => {
     const fake = new ContractFake({ seed: { "src.ts": "content", "dst.ts": "existing" } });
-    await expect(
-      fake.emit(batch(false, copyOp("src.ts", "dst.ts")))
-    ).rejects.toThrow();
+    await expect(fake.emit(batchOf(copyOp("src.ts", "dst.ts")))).rejects.toThrow();
   });
 
-  // Row 2: op.force=true → overwrite (envelope.force=false)
-  it("Row 2 (create) — op.force=true → overwrites existing target", async () => {
+  it("Row 2 (create) — conflict overwrite → overwrites existing target", async () => {
     const fake = new ContractFake({ seed: { "a.ts": "original" } });
-    await fake.emit(batch(false, createOp("a.ts", "overwritten", true)));
+    await fake.emit(batchOf(createOp("a.ts", "overwritten", "overwrite")));
 
     expect(await fake.read("a.ts")).toEqual("overwritten");
   });
 
-  it("Row 2 (rename) — op.force=true → overwrites existing destination", async () => {
+  it("Row 2 (rename) — conflict overwrite → overwrites existing destination", async () => {
     const fake = new ContractFake({ seed: { "a.ts": "content-a", "b.ts": "content-b" } });
-    await fake.emit(batch(false, renameOp("a.ts", "b.ts", true)));
+    await fake.emit(batchOf(renameOp("a.ts", "b.ts", "overwrite")));
 
     expect(await fake.read("b.ts")).toEqual("content-a");
   });
 
-  it("Row 2 (copy) — op.force=true → overwrites existing destination", async () => {
+  it("Row 2 (copy) — conflict overwrite → overwrites existing destination", async () => {
     const fake = new ContractFake({ seed: { "src.ts": "source-content", "dst.ts": "old" } });
-    await fake.emit(batch(false, copyOp("src.ts", "dst.ts", true)));
-
-    expect(await fake.read("dst.ts")).toEqual("source-content");
-  });
-
-  // Row 3: envelope.force=true, op.force=false (or absent) → overwrite
-  it("Row 3 (create) — envelope.force=true, op.force=false → overwrites existing target", async () => {
-    const fake = new ContractFake({ seed: { "a.ts": "original" } });
-    await fake.emit(batch(true, createOp("a.ts", "overwritten", false)));
-
-    expect(await fake.read("a.ts")).toEqual("overwritten");
-  });
-
-  it("Row 3 (rename) — envelope.force=true, op.force absent → overwrites existing destination", async () => {
-    const fake = new ContractFake({ seed: { "a.ts": "content-a", "b.ts": "content-b" } });
-    await fake.emit(batch(true, renameOp("a.ts", "b.ts")));
-
-    expect(await fake.read("b.ts")).toEqual("content-a");
-  });
-
-  it("Row 3 (copy) — envelope.force=true, op.force absent → overwrites existing destination", async () => {
-    const fake = new ContractFake({ seed: { "src.ts": "source-content", "dst.ts": "old" } });
-    await fake.emit(batch(true, copyOp("src.ts", "dst.ts")));
+    await fake.emit(batchOf(copyOp("src.ts", "dst.ts", "overwrite")));
 
     expect(await fake.read("dst.ts")).toEqual("source-content");
   });
@@ -169,30 +139,30 @@ describe("FAKE-04 — fail-closed + force precedence", () => {
 describe("FAKE-05 — a delete needs its path present on the tree as it is now", () => {
   it("delete of a path that never existed rejects with not-found", async () => {
     const fake = new ContractFake({ seed: {} });
-    const caught = await fake.emit(batch(false, deleteOp("nonexistent.ts"))).catch((err: unknown) => err);
+    const caught = await fake.emit(batchOf(deleteOp("nonexistent.ts"))).catch((err: unknown) => err);
     expect((caught as { code?: string }).code).toBe("not-found");
   });
 
   // ADR-01: not-found is undefined, not a throw — a deleted path reads as absent.
   it("delete of an existing tree path removes it so subsequent reads return undefined", async () => {
     const fake = new ContractFake({ seed: {} });
-    await fake.emit(batch(false, createOp("file.ts", "content")));
-    await fake.emit(batch(false, deleteOp("file.ts")));
+    await fake.emit(batchOf(createOp("file.ts", "content")));
+    await fake.emit(batchOf(deleteOp("file.ts")));
 
     expect(await fake.read("file.ts")).toBeUndefined();
   });
 
   it("delete of an existing seed path removes it so subsequent reads return undefined", async () => {
     const fake = new ContractFake({ seed: { "seeded.ts": "original" } });
-    await fake.emit(batch(false, deleteOp("seeded.ts")));
+    await fake.emit(batchOf(deleteOp("seeded.ts")));
 
     expect(await fake.read("seeded.ts")).toBeUndefined();
   });
 
   it("a second delete of the same path rejects with not-found", async () => {
     const fake = new ContractFake({ seed: { "target.ts": "x" } });
-    await fake.emit(batch(false, deleteOp("target.ts")));
-    const caught = await fake.emit(batch(false, deleteOp("target.ts"))).catch((err: unknown) => err);
+    await fake.emit(batchOf(deleteOp("target.ts")));
+    const caught = await fake.emit(batchOf(deleteOp("target.ts"))).catch((err: unknown) => err);
     expect((caught as { code?: string }).code).toBe("not-found");
   });
 });

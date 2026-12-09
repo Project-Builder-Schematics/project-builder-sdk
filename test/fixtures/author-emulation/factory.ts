@@ -62,7 +62,7 @@ export const runM01 = (input: Input): void => {
 
 // --- M-02: ScaffoldArgs defaults hold (FSC-01.1/.2/.3) — the corpus captures the
 // DEFAULTS-ONLY half (this scaffold call has no `options`, `include`, `exclude`,
-// `rename`, or `force` — every optional field omitted). The two mandatory-arg
+// `rename`, or `conflict` — every optional field omitted). The two mandatory-arg
 // rejections are asserted separately in the e2e file (not corpus-captured — a
 // zero-directive rejection carries nothing worth diffing byte-for-byte).
 export const runM02Defaults = (): void => {
@@ -110,7 +110,7 @@ export const runM04 = (input: Input): void => {
 
 // --- M-05: mixed by-value/by-reference SUCCESS in ONE scaffold (#163: the declared
 // `photo.png` is copied, `note.txt` renders; BRC-01.1)
-// — also the fixture-wide `force` field carrier (AEG-01.2): `force: true` has no
+// — also the fixture-wide `conflict` field carrier (AEG-01.2): `conflict: "overwrite"` has no
 // colliding destination here (a fresh `to` prefix every run), so it exercises the
 // pass-through cleanly, with nothing to overwrite.
 export const runM05 = (input: Input): void => {
@@ -119,7 +119,7 @@ export const runM05 = (input: Input): void => {
     to: "m05-out",
     options: { name: input.name },
     binary: ["photo.png"],
-    force: true,
+    conflict: "overwrite",
   });
 };
 
@@ -319,7 +319,7 @@ export const runM08 = (): void => {
 /**
  * The exact `template` STRING LENGTH that makes a solo `create` directive at
  * `pathTemplate` serialize — inside its own one-directive batch, matching
- * `Session.flush()`'s envelope (`{protocolVersion:1, force:false, instructions:[...]}`)
+ * `Session.flush()`'s envelope (`{protocolVersion:1, instructions:[...]}`)
  * byte-for-byte — to `targetBytes`. Uses the SAME `serializedBatchSize` the fake's own cap
  * check and the expander's chunk heuristic both consume (`core/wire.ts`), so this can
  * never drift from the real REQ-04.2/04.3 boundary (M-10/M-11). The filler is a plain

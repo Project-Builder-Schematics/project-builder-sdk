@@ -1,13 +1,14 @@
 // KIT-03: pure args→Directive; never renders templates, never touches AST.
 
-import type { Directive, JsonValue } from "../valueobjects/wire.ts";
+import type { ConflictStrategy, Directive, JsonValue } from "../valueobjects/wire.ts";
 import { AuthoringError } from "../valueobjects/authoring-error.ts";
+import type { AuthoringVerb } from "../valueobjects/authoring-error.ts";
 
 export interface CreateArgs {
   pathTemplate: string;
   template: string;
   options: JsonValue;
-  force?: boolean;
+  conflict?: ConflictStrategy;
 }
 
 export interface ModifyArgs {
@@ -22,31 +23,48 @@ export interface RemoveArgs {
 export interface RenameArgs {
   path: string;
   newName: string;
-  force?: boolean;
+  conflict?: ConflictStrategy;
 }
 
 export interface MoveArgs {
   path: string;
   toDir: string;
-  force?: boolean;
+  conflict?: ConflictStrategy;
 }
 
 export interface CopyArgs {
   from: string;
   to: string;
-  force?: boolean;
+  conflict?: ConflictStrategy;
 }
 
 export interface CopyInArgs {
   from: string;
   to: string;
-  force?: boolean;
+  conflict?: ConflictStrategy;
 }
 
-// Key-omission semantics are spec-pinned: `"force" in directive === false` when undefined —
-// never emit `force: undefined`.
-export function forceEntry(force: boolean | undefined): { force?: boolean } {
-  return force !== undefined ? { force } : {};
+const CONFLICT_STRATEGIES: readonly string[] = ["error", "overwrite", "keep-existing"];
+
+// Key-omission semantics are spec-pinned: `"conflict" in directive === false` when undefined —
+// never emit `conflict: undefined`. Bun runs factories without a typecheck, so a value outside
+// the three strategies is rejected here instead of reaching the engine as an unclassified error.
+export function conflictEntry(
+  conflict: ConflictStrategy | undefined,
+  verb: AuthoringVerb,
+  path: string
+): { conflict?: ConflictStrategy } {
+  if (conflict === undefined) return {};
+  if (!CONFLICT_STRATEGIES.includes(conflict)) {
+    throw new AuthoringError({
+      verb,
+      path,
+      reason: "invalid-input",
+      appliedCount: 0,
+      message: `invalid input: ${verb}(${JSON.stringify(path)}): the option "conflict" takes "error", "overwrite" or "keep-existing"`,
+    });
+  }
+  return { conflict };
 }
 
 // REQ-TOE-01: top-level composite (array/plain-object) values are copied as native JSON;
@@ -173,7 +191,7 @@ export class DirectiveFactory {
         pathTemplate: a.pathTemplate,
         template: a.template,
         options: encodeOptions(a.options, a.pathTemplate),
-        ...forceEntry(a.force),
+        ...conflictEntry(a.conflict, "create", a.pathTemplate),
       },
     };
   }
@@ -193,7 +211,7 @@ export class DirectiveFactory {
       rename: {
         path: a.path,
         newName: a.newName,
-        ...forceEntry(a.force),
+        ...conflictEntry(a.conflict, "rename", a.path),
       },
     };
   }
@@ -204,7 +222,7 @@ export class DirectiveFactory {
       move: {
         path: a.path,
         toDir: a.toDir,
-        ...forceEntry(a.force),
+        ...conflictEntry(a.conflict, "move", a.path),
       },
     };
   }
@@ -216,7 +234,7 @@ export class DirectiveFactory {
       copy: {
         from: a.from,
         to: a.to,
-        ...forceEntry(a.force),
+        ...conflictEntry(a.conflict, "copy", a.from),
       },
     };
   }
@@ -230,7 +248,7 @@ export class DirectiveFactory {
       copyIn: {
         from: a.from,
         to: a.to,
-        ...forceEntry(a.force),
+        ...conflictEntry(a.conflict, "copyIn", a.from),
       },
     };
   }
