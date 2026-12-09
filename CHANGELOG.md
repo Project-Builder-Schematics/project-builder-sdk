@@ -6,6 +6,15 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.37.1
+
+- **Fixed**: `version` at the root of a `collection.json` accepts an integer. `builder new collection`
+  writes `"version": 1`, and the schema typed it as a string, so an editor flagged every
+  `collection.json` the CLI created. A string is still accepted.
+- **Added**: the fixture `collection-json-as-written` in `conformance/collection-definitions/`. It
+  holds the `collection.json` exactly as `builder new collection` writes it, so the CLI and the
+  schema cannot disagree on it again.
+
 ## 0.37.0
 
 - **Added**: `schemas/collection.schema.json`, the JSON Schema of a `collection.json` (CA-49). It

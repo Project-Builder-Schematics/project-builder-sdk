@@ -32,7 +32,7 @@ At collection level:
 | `settings` | `dialects` (settings that change how a dialect reads a file, under the dialect's name) and `astCache`, keyed by role (`evaluation`, `generator`), each `{ "limit": <positive integer or "unbounded"> }`. |
 | `schematics` | The schematics of the collection, by name. |
 | `$schema` | The path of the schema of a `collection.json`. |
-| `version` | A string, written at the root of a `collection.json` by earlier CLIs. |
+| `version` | The format version at the root of a `collection.json`. The CLI writes the integer `1`, and a string is accepted too. |
 
 In a schematic entry:
 
@@ -61,7 +61,7 @@ The schema checks shape only. It does not know the dialects of a workspace, so a
 names an unknown dialect is valid against the schema and the CLI refuses it at registration.
 
 Every key the CLI writes is in the definition: `inputs`, the object it writes in each inline
-entry, and `version`, which earlier CLIs wrote at the root of a `collection.json`. The definition
+entry, and `version`, which the CLI writes at the root of a `collection.json`. The definition
 is shared, so an inline collection accepts `version` too.
 
 ## Shared fixtures
