@@ -46,7 +46,7 @@ export interface FactoryRun {
   children?: Record<string, ChildSchematic>;
   /** The dialect settings layers the runner of the factory receives (CA-40). */
   dialectSettings?: NonNullable<Parameters<typeof runFactoryForTest>[2]>["dialectSettings"];
-  /** The limit of the Session's AST cache (A-168); absent means the default of the role. */
+  /** The limit of the Session's AST cache (A-168); absent means every AST stays (CA-43). */
   astCacheLimit?: NonNullable<Parameters<typeof runFactoryForTest>[2]>["astCacheLimit"];
   /** What the Session held of each handle once the last action ran, before the run's own end drained it. */
   cacheStates: Map<string, { live: boolean; registered: boolean }>;

@@ -1,5 +1,5 @@
-// A-168 / CA-42: the runner takes the AST cache limit Launch resolved from `--ast-cache-limit`;
-// absent, the Session uses the default of its role.
+// A-168 / CA-43: the runner takes the AST cache limit Launch resolved from `--ast-cache-limit`;
+// absent, it keeps every AST for every role, because only Launch knows the defaults.
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -13,6 +13,8 @@ const ROOT = resolve(import.meta.dir, "../../../../..");
 const FIXTURE_DIR = join(ROOT, `test/fixtures/ast-cache-limit/run-${process.pid}`);
 const POINTER = pathToFileURL(join(FIXTURE_DIR, "factory.js")).href;
 const SHAPE = 'pbuilder-runner: --ast-cache-limit must be a positive integer or "unbounded"\n';
+const MANY = 20;
+const MANY_SEED = Object.fromEntries(Array.from({ length: MANY }, (_, i) => [`f${i}.ts`, `export const f${i} = 1;\n`]));
 const SEED = { "a.ts": "export const a = 1;\n", "b.ts": "export const b = 1;\n", "c.ts": "export const c = 1;\n" };
 
 // The factory writes how many of its three handles still hold a live AST after it used each once.
@@ -30,6 +32,19 @@ export default async function report() {
 }
 `
   );
+  writeFileSync(
+    join(FIXTURE_DIR, "many.js"),
+    `import * as ts from ${JSON.stringify(pathToFileURL(join(ROOT, "src/dialects/typescript/index.ts")).href)};
+import { cacheStateOf } from ${JSON.stringify(pathToFileURL(join(ROOT, "src/bounded-contexts/authoring/domain/entities/dialect-handle.ts")).href)};
+export default async function report() {
+  const handles = Array.from({ length: ${MANY} }, (_, i) => ts.find(\`f\${i}.ts\`));
+  for (const handle of handles) await handle.inspect((ast) => ast.getFullText());
+  const live = handles.filter((handle) => cacheStateOf(handle).live).length;
+  if (live !== ${MANY}) throw new Error(\`only \${live} of ${MANY} ASTs are live\`);
+  return { items: [] };
+}
+`
+  );
 });
 
 afterAll(() => rmSync(FIXTURE_DIR, { recursive: true, force: true }));
@@ -42,7 +57,15 @@ async function liveAsts(...flag: string[]): Promise<string | undefined> {
   return host.fake.committedTree().get("a.ts");
 }
 
-describe("runner --ast-cache-limit (A-168)", () => {
+describe("runner --ast-cache-limit (A-168, CA-43)", () => {
+  it("keeps every AST of an evaluation when the flag is absent", async () => {
+    const host = makeInProcessHost({ seed: MANY_SEED });
+    host.sendReady();
+    const argv = ["--factory", pathToFileURL(join(FIXTURE_DIR, "many.js")).href, "--input", "{}", "--role", "evaluation", "--name", "app:check"];
+    expect(await runRunner(argv, host.io)).toEqual(0);
+  });
+
+
   it("keeps every AST of a generator when the flag is absent", async () => {
     expect(await liveAsts()).toBe("export const live = 3;\n");
   });

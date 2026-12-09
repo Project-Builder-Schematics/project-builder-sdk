@@ -239,12 +239,12 @@ A Session keeps the parsed AST of each file its handles use. A large evaluation 
 of files, so `settings.astCache` bounds how many of those ASTs stay in memory. It has one field,
 `limit`: a positive integer or the string `"unbounded"`.
 
-Launch resolves the limit of the schematic and passes it as `--ast-cache-limit <n|unbounded>`.
-The flag is optional. When it is absent the Session uses the default of the role: 16 for
-`evaluation` and `unbounded` for `generator`, and the lifecycle roles `setup` and `teardown` take
-the generator default. Any other value fails as bad argv (exit 1) with fixed text that never
-echoes the value. The bridge carries the same value as `BridgeParams.astCacheLimit` and converts it
-to the same flag.
+Launch resolves the limit of the schematic, the default of its role included, and always passes it
+as `--ast-cache-limit <n|unbounded>` (CA-43). Launch is the only place that knows the defaults, so
+the runner holds none: when the flag is absent, the runner keeps every AST, whatever the role. A
+value that is neither a positive integer nor `unbounded` fails as bad argv (exit 1) with fixed text
+that never echoes the value. The bridge carries the same value as `BridgeParams.astCacheLimit` and
+converts it to the same flag. SDK runners older than 0.34.0 do not know the flag.
 
 Where the setting is written and how its levels combine belongs to the Manifest (CA-42): in the
 workspace Manifest and in a Collection definition it is keyed by role, as

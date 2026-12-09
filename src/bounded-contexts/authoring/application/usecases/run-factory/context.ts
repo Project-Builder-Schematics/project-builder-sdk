@@ -40,11 +40,6 @@ interface RegisteredHandle {
 
 export type AstCacheLimit = number | "unbounded";
 
-/** A-168: the default of a role when no level of CA-42 sets a limit; every role but `evaluation` takes the generator's. */
-export function defaultAstCacheLimit(role: string | undefined): AstCacheLimit {
-  return role === "evaluation" ? 16 : "unbounded";
-}
-
 /** What the cache needs of a handle: whether its live AST may go, and how to let it go. */
 interface CachedAst {
   droppable(): boolean;
@@ -326,7 +321,7 @@ export interface RunDeps {
   name?: string;
   /** The dialect settings layers the runner received (CA-40); absent means every dialect reads with its defaults. */
   dialectSettings?: RunDialectSettings;
-  /** The limit CA-42 resolves for the schematic; absent means the default of its role (A-168). */
+  /** The limit CA-42 resolves for the schematic; absent means every AST stays, because Launch owns the defaults (CA-43). */
   astCacheLimit?: AstCacheLimit;
 }
 
@@ -426,7 +421,7 @@ export function defineFactory<O, R = void>(
       session: new Session(client, inScope),
       factory: new DirectiveFactory(),
       dialects: new DialectRegistryImpl(),
-      astCache: new AstCache(astCacheLimit ?? defaultAstCacheLimit(role)),
+      astCache: new AstCache(astCacheLimit ?? "unbounded"),
       packageAnchors,
       packageFiles,
       declaredDialects: new Set(options?.declaredDialects),
