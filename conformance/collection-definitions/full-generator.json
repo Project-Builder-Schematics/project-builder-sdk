@@ -1,0 +1,23 @@
+{
+  "schematics": {
+    "add-page": {
+      "factory": "./add-page/factory.ts",
+      "role": "generator",
+      "verifiedBy": ["app:page-check"],
+      "title": "Add a page",
+      "jobs": ["scaffold a page"],
+      "keywords": ["page", "route"],
+      "description": "Creates a page and registers its route.",
+      "hidden": true,
+      "private": false,
+      "settings": {
+        "dialects": { "typescript": { "jsx": "react-jsx" } },
+        "astCache": { "limit": 8 }
+      }
+    },
+    "page-check": {
+      "factory": "./page-check/factory.ts",
+      "role": "evaluation"
+    }
+  }
+}

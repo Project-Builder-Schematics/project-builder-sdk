@@ -1,0 +1,6 @@
+{
+  "settings": { "astCache": { "evaluation": { "limit": 0 } } },
+  "schematics": {
+    "check": { "factory": "./check/factory.ts" }
+  }
+}

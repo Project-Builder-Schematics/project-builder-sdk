@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Project-Builder-Schematics/project-builder-sdk/schemas/collection.schema.json",
+  "title": "collection.json",
+  "description": "The Collection definition of a collection that lives in its own collection.json. The shape is written once, in project-builder.schema.json.",
+  "$ref": "project-builder.schema.json#/$defs/collectionDefinition"
+}

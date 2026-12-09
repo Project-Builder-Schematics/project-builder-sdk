@@ -16,11 +16,12 @@
     },
     "collections": {
       "type": "object",
-      "description": "Collections by name. An entry either points at a collection.json or holds schematics by name.",
+      "description": "Collections by name. An entry either points at a collection.json or holds a Collection definition inline.",
       "additionalProperties": {
-        "oneOf": [
+        "anyOf": [
           { "$ref": "#/$defs/collectionPointer" },
-          { "$ref": "#/$defs/schematicContainer" }
+          { "$ref": "#/$defs/collectionDefinition" },
+          { "$ref": "#/$defs/pathModeCollection" }
         ]
       }
     },
@@ -157,28 +158,134 @@
         }
       }
     },
-    "schematicContainer": {
+    "collectionDefinition": {
       "type": "object",
-      "not": { "required": ["path"] },
+      "description": "A Collection definition: the schematics of a collection with their metadata. Closed: a key that no rule gives it is flagged, and the CLI warns about it at registration (CA-50).",
+      "additionalProperties": false,
       "properties": {
+        "$schema": { "type": "string", "description": "Path or URL of the schema of a collection.json." },
+        "settings": { "$ref": "#/$defs/collectionSettings" },
         "schematics": {
           "type": "object",
-          "description": "Inline schematic registrations.",
+          "description": "The schematics of the collection, by name.",
+          "additionalProperties": { "$ref": "#/$defs/schematicEntry" }
+        }
+      }
+    },
+    "schematicEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "factory": {
+          "type": "string",
+          "description": "Path to the factory of the schematic, in inline mode and in a collection.json."
+        },
+        "path": {
+          "type": "string",
+          "description": "Workspace-relative path to a schematic directory, in path mode."
+        },
+        "role": {
+          "enum": ["generator", "setup", "teardown", "evaluation"],
+          "default": "generator",
+          "description": "What the schematic is for (CA-14)."
+        },
+        "verifiedBy": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The evaluators that verify a generator, each as a qualified collection:schematic (CA-16)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One line that says what the schematic does (D12)."
+        },
+        "jobs": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The Jobs the schematic covers (D12)."
+        },
+        "keywords": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Extra words Selection matches on (D12)."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the schematic does, for a person or an agent (D12)."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "Selection never offers the schematic; it can still be executed and invoked (C2)."
+        },
+        "private": {
+          "type": "boolean",
+          "description": "Only its own collection can invoke or extend the schematic (C2)."
+        },
+        "settings": { "$ref": "#/$defs/schematicSettings" },
+        "requires": {
+          "type": "object",
+          "description": "What the schematic requires of a dialect: dialect names, each with a list of capabilities (CA-44).",
           "additionalProperties": {
-            "type": "object",
-            "properties": { "factory": { "type": "string" } }
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "examples": [{ "typescript": ["types"] }]
+        }
+      }
+    },
+    "dialectSettings": {
+      "type": "object",
+      "description": "Settings that change how a dialect reads a file, under the dialect's name (CA-33). The dialect declares the settings it takes; the CLI checks them at registration (CA-34).",
+      "additionalProperties": { "type": "object" }
+    },
+    "astCacheLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "How many live ASTs a Session keeps: a positive integer or \"unbounded\" (CA-42).",
+          "oneOf": [{ "type": "integer", "minimum": 1 }, { "const": "unbounded" }]
+        }
+      }
+    },
+    "collectionSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dialects": { "$ref": "#/$defs/dialectSettings" },
+        "astCache": {
+          "type": "object",
+          "description": "The AST cache limit by role (CA-42).",
+          "additionalProperties": false,
+          "properties": {
+            "evaluation": { "$ref": "#/$defs/astCacheLimit" },
+            "generator": { "$ref": "#/$defs/astCacheLimit" }
           }
         }
+      }
+    },
+    "schematicSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dialects": { "$ref": "#/$defs/dialectSettings" },
+        "astCache": { "$ref": "#/$defs/astCacheLimit" }
+      }
+    },
+    "pathModeCollection": {
+      "type": "object",
+      "description": "A collection of the Manifest that also holds its path-mode schematic entries and its alias next to the Collection definition keys (CA-6).",
+      "properties": {
+        "alias": {
+          "type": "string",
+          "description": "Another name the workspace addresses the collection by (CA-6)."
+        },
+        "settings": { "$ref": "#/$defs/collectionSettings" },
+        "schematics": { "$ref": "#/$defs/collectionDefinition/properties/schematics" }
       },
       "additionalProperties": {
-        "type": "object",
-        "required": ["path"],
-        "properties": {
-          "path": {
-            "type": "string",
-            "description": "Workspace-relative path to a schematic directory."
-          }
-        }
+        "allOf": [{ "$ref": "#/$defs/schematicEntry" }],
+        "required": ["path"]
       }
     }
   }

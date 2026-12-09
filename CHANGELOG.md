@@ -6,6 +6,26 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.37.0
+
+- **Added**: `schemas/collection.schema.json`, the JSON Schema of a `collection.json` (CA-49). It
+  holds a single `$ref` to `$defs/collectionDefinition` in `schemas/project-builder.schema.json`,
+  which an inline collection of the Manifest uses too, so the two modes accept the same keys. A
+  collection takes `settings` and `schematics`; a schematic entry takes `factory`, `path`, `role`,
+  `verifiedBy`, `title`, `jobs`, `keywords`, `description`, `hidden`, `private`, `settings` and
+  `requires`. `settings` holds `dialects` and `astCache` (CA-33, CA-42).
+- **Changed**: the Collection definition is closed (CA-50). An editor now flags a key that no rule
+  gives a collection or a schematic entry, such as `requiers`, in the Manifest and in a
+  `collection.json`. The CLI keeps the key and warns at registration. Keys that older CLI versions
+  wrote, such as `version` in a `collection.json` or `inputs` in an inline entry, are flagged too.
+  The Manifest still accepts a collection that points at a `collection.json`, and a collection
+  with an `alias` and path-mode entries next to its definition. `schematicContainer` is no longer
+  a `$defs` entry; `collectionDefinition`, `schematicEntry` and `pathModeCollection` replace it.
+- **Added**: the shared Collection definition fixtures in `conformance/collection-definitions/`
+  (CA-53), each with what the CLI does with it, so the CLI suite reads the files the SDK suite
+  validates against the schema. The format is in that directory's `README.md`.
+- **Added**: the guide `docs/guides/collection-definition-schema.md`.
+
 ## 0.36.1
 
 - **Added**: `package.json` declares `engines.pbuilder-engine: ">=0.22.0"` (R-15). An engine that
