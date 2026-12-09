@@ -4,6 +4,14 @@ import { compilePhrase } from "./catalog.ts";
 /** State one scenario's steps share; a fresh one per scenario. */
 export type World = Record<string, unknown>;
 
+/** The world key of the checks a step leaves for the end of the scenario, in order. */
+export const AFTER_SCENARIO = "afterScenario";
+
+/** Leaves `check` for the end of the scenario, when a step that follows may still add to what it asserts on. */
+export function afterScenario(world: World, check: () => void | Promise<void>): void {
+  ((world[AFTER_SCENARIO] as Array<() => void | Promise<void>> | undefined) ??= []).push(check);
+}
+
 export interface StepDefinition {
   /** The catalog phrase, copied exactly from `steps/CATALOG.md`. */
   readonly phrase: string;

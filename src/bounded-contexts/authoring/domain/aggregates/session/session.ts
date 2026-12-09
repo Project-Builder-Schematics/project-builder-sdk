@@ -47,16 +47,28 @@ export class Session {
   // A-9: advances when an invoke returns; a handle parsed in an older epoch checks its file again.
   #epoch = 0;
   readonly #inScope: ((path: string) => boolean) | undefined;
+  readonly #onTouch: ((path: string, read: (path: string) => Promise<string | undefined>) => void) | undefined;
 
-  /** `inScope`, when given, narrows every listing to the paths it keeps (A-123). */
-  constructor(client: EngineClient, inScope?: (path: string) => boolean) {
+  /**
+   * `inScope`, when given, narrows every listing to the paths it keeps (A-123). `onTouch` hears of
+   * each path a directive is buffered for, with a read that sees the engine as it is then.
+   */
+  constructor(
+    client: EngineClient,
+    inScope?: (path: string) => boolean,
+    onTouch?: (path: string, read: (path: string) => Promise<string | undefined>) => void
+  ) {
     this.#client = client;
     this.#inScope = inScope;
+    this.#onTouch = onTouch;
   }
 
   buffer(directive: Directive): void {
     this.#pending.push(directive);
-    for (const path of touchedPaths(directive)) this.#versions.set(path, this.versionOf(path) + 1);
+    for (const path of touchedPaths(directive)) {
+      this.#onTouch?.(path, (target) => this.#client.read(target));
+      this.#versions.set(path, this.versionOf(path) + 1);
+    }
   }
 
   // A-7: how many buffered directives have changed this path's content, keyed by the path as typed.
@@ -82,6 +94,15 @@ export class Session {
     return this.#client.read(path);
   }
 
+  // A-170: reads the engine as it is, with no flush, so pending edits stay pending.
+  peek(path: string): Promise<string | undefined> {
+    return this.#client.read(path);
+  }
+
+  peekList(pattern: string, ignore?: readonly string[]): Promise<readonly string[]> {
+    return this.#client.list(pattern, ignore);
+  }
+
   // A-131: like read(), a listing flushes first, so it sees every write buffered before it.
   async list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]> {
     await this.flush();
@@ -91,8 +112,8 @@ export class Session {
 
   // SEAM-03 (ADR-01): thin wrappers delegating to #client. Session owns #client, so the
   // commit boundary stays inside Session — defineFactory never names #client directly.
-  async commit(result?: unknown): Promise<void> {
-    await this.#client.commit(result);
+  async commit(result?: unknown, modulesWithoutTypes?: readonly string[]): Promise<void> {
+    await this.#client.commit(result, modulesWithoutTypes);
   }
 
   async discard(): Promise<void> {

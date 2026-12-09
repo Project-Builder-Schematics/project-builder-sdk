@@ -56,6 +56,7 @@ describe("REQ-TSD-01.1 — exact shipped op-set", () => {
       "removeExportAll",
       "removeImport",
       "sortImports",
+      "types",
     ]);
   });
 });

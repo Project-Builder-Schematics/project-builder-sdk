@@ -1,6 +1,6 @@
 {
   "name": "@pbuilder/sdk",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "description": "The public TypeScript/Bun authoring layer for Project Builder schematics. Authors file mutations (create, replaceContent, remove, rename, move, copy, copyIn), lowers them to IR, and talks to the Project Builder engine over framed stdio (see docs/engine-sdk-wire-spec.md).",
   "license": "MIT",
   "type": "module",
@@ -153,6 +153,7 @@
     "verdaccio": "6.10.3"
   },
   "dependencies": {
+    "@ts-morph/common": "0.29.0",
     "jsonc-parser": "3.3.1",
     "postcss": "8.5.30",
     "saxes": "6.0.0",

@@ -14,6 +14,9 @@ import type { ClassPropertyOptions } from "./class-property.ts";
 import { addClassProperty } from "./class-property.ts";
 import { parse, parseJs, print, retire } from "./ast.ts";
 import type { assignments, calls, getImports } from "./queries.ts";
+import type { TypeView } from "./type-view.ts";
+
+export type { TypeView };
 import { typescriptOps } from "./pack.ts";
 import { TYPESCRIPT_SETTINGS } from "./settings.ts";
 
@@ -45,6 +48,7 @@ type TypeScriptOps = {
   calls: Query<SourceFile, [callee?: string], ReturnType<typeof calls>>;
   assignments: Query<SourceFile, [property: string], ReturnType<typeof assignments>>;
   getImports: Query<SourceFile, [], ReturnType<typeof getImports>>;
+  types: Query<SourceFile, [], TypeView>;
 };
 
 const opsPack = defineOpPack<SourceFile, TypeScriptOps>(typescriptOps);

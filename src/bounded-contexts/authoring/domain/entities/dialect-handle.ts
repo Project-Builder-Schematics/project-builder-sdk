@@ -12,11 +12,13 @@ import { dialectError, dialectParseError, isContained } from "../valueobjects/di
 import { DialectParseError } from "../valueobjects/parse-error.ts";
 import { ReadTooLargeError } from "../valueobjects/read-error.ts";
 import { resolveSettings, runSetsDialect, settingsKey, type DialectSettings, type ResolvedSettings, type RunDialectSettings } from "../services/dialect-settings.ts";
+import { declares, type Requirements, type TypeRun } from "../services/type-run.ts";
+import { RequirementNotDeclaredError } from "../valueobjects/requirement-error.ts";
 
-// Refusals that concern one file and leave the Session usable: E-41, A-162.
-type FileRefusal = ReadTooLargeError | DialectParseError;
+// Refusals that concern one call and leave the Session usable: E-41, A-162, A-169.
+type FileRefusal = ReadTooLargeError | DialectParseError | RequirementNotDeclaredError;
 const isFileRefusal = (err: unknown): err is FileRefusal =>
-  err instanceof ReadTooLargeError || err instanceof DialectParseError;
+  err instanceof ReadTooLargeError || err instanceof DialectParseError || err instanceof RequirementNotDeclaredError;
 import type { DirectiveFactory } from "../services/directive-factory.ts";
 import type { OpPack, Handle, Query } from "../services/define-dialect.ts";
 import type { Session } from "../aggregates/session/session.ts";
@@ -42,6 +44,9 @@ type HandleRun = {
   sessionFailure?: { reason: unknown };
   declaredDialects?: ReadonlySet<string>;
   dialectSettings?: RunDialectSettings;
+  requires?: Requirements;
+  name?: string;
+  typeRun: TypeRun;
 };
 
 interface DialectAst<Ast> {
@@ -98,6 +103,39 @@ export function settingsReadBy(handle: object): ResolvedSettings | undefined {
 // It lives here, not in define-dialect.ts, because define-dialect.ts already imports this
 // module: the reverse runtime import would be circular.
 const queries = new WeakSet<object>();
+
+/** What a dialect needs of the Run to answer `.types()` (A-169 to A-171). */
+export interface TypesRequest {
+  readonly path: string;
+  readonly run: TypeRun;
+  readonly dialectSettings: RunDialectSettings | undefined;
+  /** Reads the engine as it is now, flushing nothing: pending edits stay pending. */
+  read(path: string): Promise<string | undefined>;
+  list(pattern: string, ignore?: readonly string[]): Promise<readonly string[]>;
+}
+
+// `.types()` answers from the program of the Run, never from the live AST, so it does not run
+// through `runQuery`: the brand carries the dialect's builder.
+interface TypeQuery {
+  readonly dialect: string;
+  readonly capability: string;
+  readonly build: (request: TypesRequest) => Promise<unknown>;
+}
+
+const typeQueries = new WeakMap<object, TypeQuery>();
+
+/**
+ * The op-pack entry that gives a handle `.types()`: it resolves to what `build` returns for the
+ * file, once the schematic declared `requires: { [dialect]: [capability] }` (A-169).
+ */
+export function typeQuery<Ast, R>(dialect: string, capability: string, build: (request: TypesRequest) => Promise<R>): Query<Ast, [], R> {
+  const branded = (): R => {
+    throw new Error("a type query runs through its handle");
+  };
+  queries.add(branded);
+  typeQueries.set(branded, { dialect, capability, build });
+  return branded as unknown as Query<Ast, [], R>;
+}
 
 /**
  * Marks an op-pack entry as a query: on the handle it ends the chain and resolves to `fn`'s
@@ -661,6 +699,22 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> implements CachedAst
     });
   }
 
+  // A-169: asks the program of the Run for the types of this file. It runs in chain order but reads
+  // nothing of the live AST, so the answer describes the file as it was when the Run started.
+  runTypes({ dialect, capability, build }: TypeQuery): Promise<unknown> {
+    return this.#chain(() => {
+      const { requires, name, session, typeRun, dialectSettings } = currentRun<HandleRun>();
+      if (!declares(requires, dialect, capability)) throw new RequirementNotDeclaredError(dialect, capability, name);
+      return build({
+        path: this.#path,
+        run: typeRun,
+        dialectSettings,
+        read: (path) => session.peek(path),
+        list: (pattern, ignore) => session.peekList(pattern, ignore),
+      });
+    });
+  }
+
   // Awaited by the run-boundary drain, and delegated to by `then()` for an author `await`.
   // Force-resolves the open directive's getter AFTER `#tail` settles, so a print-throw
   // surfaces here (at drain) rather than silently later.
@@ -742,6 +796,8 @@ export function createDialectHandle<Ast, Ops extends OpPack<Ast>>(
       opName,
       (...args: unknown[]) => {
         const op = ops[opName] as (ast: Ast, ...a: unknown[]) => unknown;
+        const types = typeQueries.get(op);
+        if (types !== undefined) return controller.runTypes(types);
         if (queries.has(op)) return controller.runQuery(op, args, opName);
         controller.runOp(op, args, opName);
         return handle;

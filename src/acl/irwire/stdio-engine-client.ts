@@ -337,8 +337,11 @@ export class StdioEngineClient implements EngineClient {
   }
 
   // A-14: the Result rides in the ir.commit params, the key present only when one is declared.
-  async commit(result?: unknown): Promise<void> {
-    const response = await this.#call("ir.commit", result === undefined ? {} : { result });
+  // A-172, CA-48: the modules that shipped no types ride beside it, the key present only when there are any.
+  async commit(result?: unknown, modulesWithoutTypes?: readonly string[]): Promise<void> {
+    const params: Record<string, unknown> = result === undefined ? {} : { result };
+    if (modulesWithoutTypes !== undefined && modulesWithoutTypes.length > 0) params.modulesWithoutTypes = modulesWithoutTypes;
+    const response = await this.#call("ir.commit", params);
     if (response.error !== undefined) {
       throw new IntentRejectedError(response.error.message);
     }

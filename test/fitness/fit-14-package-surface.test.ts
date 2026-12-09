@@ -155,9 +155,9 @@ describe("FIT-14 — package surface guard (baseline diff)", () => {
     expect(pkgJson.dependencies ?? {}).toEqual(baseline.dependencies);
   });
 
-  it("REQ-FPS-02.1: dependencies are EXACTLY jsonc-parser, postcss, saxes, ts-morph, web-tree-sitter, and yaml, each exact-pinned (no caret/tilde)", () => {
+  it("REQ-FPS-02.1: dependencies are EXACTLY @ts-morph/common, jsonc-parser, postcss, saxes, ts-morph, web-tree-sitter, and yaml, each exact-pinned (no caret/tilde)", () => {
     const deps = pkgJson.dependencies ?? {};
-    expect(Object.keys(deps)).toEqual(["jsonc-parser", "postcss", "saxes", "ts-morph", "web-tree-sitter", "yaml"]);
+    expect(Object.keys(deps)).toEqual(["@ts-morph/common", "jsonc-parser", "postcss", "saxes", "ts-morph", "web-tree-sitter", "yaml"]);
     for (const version of Object.values(deps)) expect(version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 

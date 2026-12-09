@@ -24,6 +24,8 @@ interface ChildSpec {
   leavesInvokeRunning?: true;
   /** The directory of a `schema.json` that declares the child's inputs. */
   packageDir?: string;
+  /** What the child's runner receives it requires of each dialect (CA-47). */
+  requires?: ChildSchematic["requires"];
   /** Set when the child's factory body starts. */
   ran?: true;
 }
@@ -84,6 +86,7 @@ function childSchematics(world: World): Record<string, ChildSchematic> {
         return spec.result === undefined ? undefined : spec.result();
       },
       ...(spec.role === undefined ? {} : { role: spec.role }),
+      ...(spec.requires === undefined ? {} : { requires: spec.requires }),
       ...(spec.packageDir !== undefined ? { packageDir: spec.packageDir } : spec.result === undefined ? {} : { packageDir: resultSchema() }),
     };
   }
@@ -210,6 +213,36 @@ export const INVOKE_STEPS: readonly StepDefinition[] = [
           await ts.find(path as string).addImport(binding as string, module as string);
         })
       ),
+  },
+  {
+    // A type view is plain data; the child returns it as the JSON text of its Result.
+    phrase: 'a child schematic "{child}" that asks its Dialect handle on the file "{path}" for its types',
+    run: (world, [name, path]) =>
+      defineChild(world, name as string, (spec) => void (spec.result = async () => JSON.stringify(await ts.find(path as string).types()))),
+  },
+  {
+    phrase: 'a child schematic "{child}" whose runner receives the requirement "{capability}" of the dialect "{dialect}" and that asks its Dialect handle on the file "{path}" for its types',
+    run: (world, [name, capability, dialect, path]) =>
+      defineChild(world, name as string, (spec) => {
+        spec.requires = { [dialect as string]: [capability as string] };
+        spec.result = async () => JSON.stringify(await ts.find(path as string).types());
+      }),
+  },
+  {
+    phrase: 'the Result of the child schematic "{child}" is a type view of the file "{path}"',
+    run: async (world, [name, path]) => {
+      const received = await reply(world, name as string);
+      expectSuccess(world);
+      expect(JSON.parse(received.result as string).path).toBe(path as string);
+    },
+  },
+  {
+    phrase: 'the invoke of the child schematic "{child}" failed because the requirement "{capability}" of the dialect "{dialect}" is not declared',
+    run: async (world, [name, capability, dialect]) => {
+      await ranRun(world);
+      expectChildFailed(world[RECOVERED], name as string, "exception");
+      expect((world[RECOVERED] as Error).message).toContain(`requirement "${capability as string}" of the dialect "${dialect as string}"`);
+    },
   },
   {
     phrase: 'a child schematic "{child}" that fails when it runs',

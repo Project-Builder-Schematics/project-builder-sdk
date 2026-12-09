@@ -95,7 +95,7 @@ describe("pbuilder-codegen CLI — bin invocation discipline (TFO-03.1/.2)", () 
   // no dependency of its own; the ONLY authorized entries are the dialects' AST libraries
   // (jsonc-parser, postcss, saxes, ts-morph, web-tree-sitter, yaml), never the bin's. Any OTHER entry would still be a genuine TFO-03 violation.
   it("only the dialects' authorized dependencies are present — the bin itself pulls in no dependency of its own", () => {
-    expect(Object.keys(pkgJson.dependencies ?? {})).toEqual(["jsonc-parser", "postcss", "saxes", "ts-morph", "web-tree-sitter", "yaml"]);
+    expect(Object.keys(pkgJson.dependencies ?? {})).toEqual(["@ts-morph/common", "jsonc-parser", "postcss", "saxes", "ts-morph", "web-tree-sitter", "yaml"]);
   });
 });
 

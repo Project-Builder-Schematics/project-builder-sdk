@@ -24,7 +24,7 @@ export interface EngineClient {
   // them transactionally. ADDITIVE — emit/read signatures are unchanged.
   // A-14: `result` is the factory's validated Result; `undefined` means it declares none, and
   // then nothing about a Result reaches the engine.
-  commit(result?: unknown): Promise<void>;
+  commit(result?: unknown, modulesWithoutTypes?: readonly string[]): Promise<void>;
   discard(): Promise<void>;
   // A-9: runs the child schematic `name` (`collection:schematic`) and resolves its Result,
   // `undefined` when it returned none. A failure rejects with a ChildFailedError,
