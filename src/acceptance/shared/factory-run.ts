@@ -1,5 +1,6 @@
 import { expect } from "bun:test";
 import { AuthoringError, pendingDirectives } from "../../commons/index.ts";
+import { cacheStateOf } from "../../bounded-contexts/authoring/domain/services/define-dialect.ts";
 import { runFactoryForTest, type ChildSchematic, type RunResult } from "../../testing/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -45,6 +46,10 @@ export interface FactoryRun {
   children?: Record<string, ChildSchematic>;
   /** The dialect settings layers the runner of the factory receives (CA-40). */
   dialectSettings?: NonNullable<Parameters<typeof runFactoryForTest>[2]>["dialectSettings"];
+  /** The limit of the Session's AST cache (A-168); absent means the default of the role. */
+  astCacheLimit?: NonNullable<Parameters<typeof runFactoryForTest>[2]>["astCacheLimit"];
+  /** What the Session held of each handle once the last action ran, before the run's own end drained it. */
+  cacheStates: Map<string, { live: boolean; registered: boolean }>;
   /** The input the factory body received in the last replay, absent when the body never ran. */
   received?: Record<string, unknown>;
 }
@@ -53,7 +58,7 @@ export interface FactoryRun {
 export const AUTHOR_DIALECTS = "authorDialects";
 
 export function factoryRun(world: World): FactoryRun {
-  world.run ??= { seed: {}, actions: [], handles: new Map(), ran: 0, failureExpected: false, findings: [] } satisfies FactoryRun;
+  world.run ??= { seed: {}, actions: [], handles: new Map(), ran: 0, failureExpected: false, findings: [], cacheStates: new Map() } satisfies FactoryRun;
   return world.run as FactoryRun;
 }
 
@@ -117,6 +122,11 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
     }
     // A pure copy of the Session buffer, so reading it here changes nothing the steps check.
     run.pending = pendingDirectives().map((entry) => `${entry.verb} ${entry.path}`);
+    run.cacheStates.clear();
+    for (const [name, handle] of run.handles) {
+      const state = cacheStateOf(handle as object);
+      if (state !== undefined) run.cacheStates.set(name, state);
+    }
     return evaluation ? { items: run.findings } : undefined;
   };
   if (run.runner !== undefined) {
@@ -140,6 +150,7 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
       declaredDialects: run.library?.declares ?? run.declaredDialects,
       children: run.children,
       dialectSettings: run.dialectSettings,
+      astCacheLimit: run.astCacheLimit,
       ...(evaluation ? { role: "evaluation" as const, name: `app:${run.schematic}` } : {}),
     }
   );

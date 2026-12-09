@@ -38,8 +38,48 @@ interface RegisteredHandle {
   readonly idle: () => Promise<void>;
 }
 
+export type AstCacheLimit = number | "unbounded";
+
+/** A-168: the default of a role when no level of CA-42 sets a limit; every role but `evaluation` takes the generator's. */
+export function defaultAstCacheLimit(role: string | undefined): AstCacheLimit {
+  return role === "evaluation" ? 16 : "unbounded";
+}
+
+/** What the cache needs of a handle: whether its live AST may go, and how to let it go. */
+interface CachedAst {
+  droppable(): boolean;
+  drop(): void;
+}
+
+/**
+ * A-168: the handles of a Session that hold a live AST, least recently used first. Past the limit
+ * it drops the oldest droppable one; an entry that is not droppable stays, even when that keeps
+ * more than the limit.
+ */
+export class AstCache {
+  // A Set iterates in insertion order, so re-adding an entry on use keeps the oldest first.
+  readonly #entries = new Set<CachedAst>();
+
+  constructor(readonly limit: AstCacheLimit) {}
+
+  use(entry: CachedAst): void {
+    this.#entries.delete(entry);
+    this.#entries.add(entry);
+    if (this.limit === "unbounded") return;
+    for (const candidate of this.#entries) {
+      if (this.#entries.size <= this.limit) return;
+      if (candidate !== entry && candidate.droppable()) {
+        this.#entries.delete(candidate);
+        candidate.drop();
+      }
+    }
+  }
+}
+
 export interface DialectRegistry {
   register(handle: RegisteredHandle): void;
+  // A-168: a handle whose AST was dropped and has nothing pending leaves, and registers again on its next op.
+  unregister(handle: RegisteredHandle): void;
   drain(): Promise<void>;
   // A-9: awaits every registered handle's idle(), and keeps them registered for the run's end.
   settle(): Promise<void>;
@@ -54,23 +94,27 @@ async function settleAll(handles: ReadonlyArray<RegisteredHandle>, step: (h: Reg
 }
 
 class DialectRegistryImpl implements DialectRegistry {
-  #handles: RegisteredHandle[] = [];
+  #handles = new Set<RegisteredHandle>();
 
   register(handle: RegisteredHandle): void {
-    this.#handles.push(handle);
+    this.#handles.add(handle);
+  }
+
+  unregister(handle: RegisteredHandle): void {
+    this.#handles.delete(handle);
   }
 
   // Promise.allSettled (never a bare Promise.all): every handle's settle() is awaited
   // regardless of others rejecting, so no settlement is left dangling unobserved; the
   // FIRST rejection (author-chain order) is re-thrown into defineFactory's existing catch.
   async drain(): Promise<void> {
-    const handles = this.#handles;
-    this.#handles = [];
+    const handles = [...this.#handles];
+    this.#handles.clear();
     await settleAll(handles, (h) => h.settle());
   }
 
   async settle(): Promise<void> {
-    await settleAll(this.#handles, (h) => h.idle());
+    await settleAll([...this.#handles], (h) => h.idle());
   }
 }
 
@@ -81,6 +125,8 @@ export interface SessionContext {
   receivedFindings: Array<{ [key: string]: unknown }>;
   factory: DirectiveFactory;
   dialects: DialectRegistry;
+  // A-168: the live ASTs this Session's handles hold, bounded by the limit of the schematic.
+  astCache: AstCache;
   // F2 poison flag (ADR-0037 amendment): Session-scoped, first-wins, set by dialect-handle.ts's
   // step wrapper on the FIRST rejection and consulted at every subsequent step/read() entry
   // so a chained op on a DIFFERENT handle is never attempted as a fresh operation
@@ -280,6 +326,8 @@ export interface RunDeps {
   name?: string;
   /** The dialect settings layers the runner received (CA-40); absent means every dialect reads with its defaults. */
   dialectSettings?: RunDialectSettings;
+  /** The limit CA-42 resolves for the schematic; absent means the default of its role (A-168). */
+  astCacheLimit?: AstCacheLimit;
 }
 
 /**
@@ -350,7 +398,7 @@ export function defineFactory<O, R = void>(
     declaredDialects?: readonly string[];
   }
 ): (o: O, deps: RunDeps) => Promise<R> {
-  const wrapped = async (o: O, { client, role, name, dialectSettings }: RunDeps): Promise<R> => {
+  const wrapped = async (o: O, { client, role, name, dialectSettings, astCacheLimit }: RunDeps): Promise<R> => {
     if (role === "evaluation" && name === undefined) {
       throw new Error("defineFactory: an evaluation factory needs the qualified name collection:schematic of the schematic");
     }
@@ -378,6 +426,7 @@ export function defineFactory<O, R = void>(
       session: new Session(client, inScope),
       factory: new DirectiveFactory(),
       dialects: new DialectRegistryImpl(),
+      astCache: new AstCache(astCacheLimit ?? defaultAstCacheLimit(role)),
       packageAnchors,
       packageFiles,
       declaredDialects: new Set(options?.declaredDialects),

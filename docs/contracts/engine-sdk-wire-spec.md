@@ -233,6 +233,33 @@ rejection). The bridge carries the same object as `BridgeParams.dialectSettings`
 the same flag. The runner manifest lists the declared settings of the built-in dialects under
 `dialectSettings`, beside `dialects`.
 
+## AST Cache Limit (`--ast-cache-limit`, A-168 / CA-42)
+
+A Session keeps the parsed AST of each file its handles use. A large evaluation can open thousands
+of files, so `settings.astCache` bounds how many of those ASTs stay in memory. It has one field,
+`limit`: a positive integer or the string `"unbounded"`.
+
+Launch resolves the limit of the schematic and passes it as `--ast-cache-limit <n|unbounded>`.
+The flag is optional. When it is absent the Session uses the default of the role: 16 for
+`evaluation` and `unbounded` for `generator`, and the lifecycle roles `setup` and `teardown` take
+the generator default. Any other value fails as bad argv (exit 1) with fixed text that never
+echoes the value. The bridge carries the same value as `BridgeParams.astCacheLimit` and converts it
+to the same flag.
+
+Where the setting is written and how its levels combine belongs to the Manifest (CA-42): in the
+workspace Manifest and in a Collection definition it is keyed by role, as
+`{"evaluation": {"limit": 16}, "generator": {"limit": "unbounded"}}`, and in a schematic entry it
+is a plain `{"limit": 4}`. The most specific level wins. Lower the limit when an evaluation runs out
+of memory on a large workspace, and raise it or set `"unbounded"` when it re-parses the same files
+many times.
+
+Past the limit the Session drops the least recently used live AST and the handle parses the file
+again on its next op. The limit affects only the time and memory a run spends. Every op sees
+the same content, so the same factory writes the same bytes with any limit. The Session never drops the AST of
+a handle with pending edits or with ops still queued, even when that keeps more ASTs than the
+limit. A handle whose AST was dropped keeps the text of its file, so parsing it again does not read
+the file from the engine while nothing else changed it.
+
 ## Describing a Dialect (`--describe-dialect`, A-165 / CA-41)
 
 `--describe-dialect <json>` is a mode of its own. The runner loads one author-defined dialect, prints

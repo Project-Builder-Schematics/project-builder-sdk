@@ -1,6 +1,6 @@
 import type { ReadOps } from "../entities/base-handle.ts";
 import { type DialectSettings, type ResolvedSettings } from "./dialect-settings.ts";
-export { query, settingsReadBy } from "../entities/dialect-handle.ts";
+export { cacheStateOf, query, settingsReadBy } from "../entities/dialect-handle.ts";
 export type { DialectSettings, ResolvedSettings, SettingDeclaration, SettingsSchema } from "./dialect-settings.ts";
 export type Op<Ast = any> = (ast: Ast, ...args: never[]) => void;
 declare const QUERY: unique symbol;
