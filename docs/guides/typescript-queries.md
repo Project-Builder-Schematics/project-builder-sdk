@@ -53,7 +53,7 @@ The view is plain data: `path`, and `types` mapping each name the file declares 
 
 How the program is built:
 
-- One program serves the whole run. It is built on the first `.types()` call and reused by every schematic that declared the capability, children included. Each Frame is its own runner process, so the sharing holds within one process.
+- Each Frame builds its own program, on its first `.types()` call, and reuses it for its later calls. A child schematic that asks builds its own, and the engine merges the modules each Frame reports.
 - The compiler options come from the workspace `tsconfig` setting, or `tsconfig.json` when the setting is absent, and from the `extends` chain of that file. A per-path override of `tsconfig` does not apply, since one program cannot hold two configurations.
 - The program describes the workspace as it was when the run started. Files the run has staged, created or deleted never show in it.
 - Every read goes through the engine, declaration files under `node_modules` included, so the Read Set holds them. A file over 8 MiB rejects the call with the read-ceiling error (E-41).

@@ -117,7 +117,7 @@ async function runChild(
   inputs: InvokeInputs | undefined,
   children: Readonly<Record<string, ChildSchematic>>,
   depth: number,
-  typeRun: TypeRun
+  frames: TypeRun[]
 ): Promise<unknown> {
   if (depth >= FRAME_DEPTH_LIMIT) throw new FrameDepthExceededError();
   if (!/^[^:]+:[^:]+$/.test(name)) throw new Error(`runFactoryForTest: "${name}" is not a qualified name collection:schematic`);
@@ -137,9 +137,13 @@ async function runChild(
     discard: () => fork.discard(),
     invoke: oneAtATime((childName, childInputs) => {
       running++;
-      return runChild(fork, childName, childInputs, children, depth + 1, typeRun).finally(() => running--);
+      return runChild(fork, childName, childInputs, children, depth + 1, frames).finally(() => running--);
     }),
   };
+  // Each Frame builds its own program, as each Frame is its own runner process (A-170).
+  const typeRun = new TypeRun();
+  if (hasRequirements(child.requires)) typeRun.track();
+  frames.push(typeRun);
   const run = defineFactory(
     child.factory as (input: unknown) => unknown,
     child.packageDir !== undefined ? { packageDir: child.packageDir, packageFiles: nodePackageFiles } : undefined
@@ -248,11 +252,10 @@ export async function runFactoryForTest<O, R = void>(
   const reads = new Map<string, number>();
   let committed: R | undefined;
   let reported: readonly string[] = [];
-  // One TypeRun for the root and every child it invokes: they are one Run (A-170).
   const typeRun = new TypeRun();
+  if (hasRequirements(options?.requires)) typeRun.track();
+  const frames: TypeRun[] = [typeRun];
   const children = options?.children;
-  const anyDeclares = [options?.requires, ...Object.values(children ?? {}).map((child) => child.requires)].some(hasRequirements);
-  if (anyDeclares) typeRun.track();
   const client: RecordingClient = {
     emit(batch) {
       emitted.push(batch);
@@ -274,7 +277,7 @@ export async function runFactoryForTest<O, R = void>(
       return fake.discard();
     },
     invoke: oneAtATime((name, inputs) => {
-      return children === undefined ? fake.invoke(name, inputs) : runChild(fake, name, inputs, children, 1, typeRun);
+      return children === undefined ? fake.invoke(name, inputs) : runChild(fake, name, inputs, children, 1, frames);
     }),
   };
 
@@ -294,6 +297,6 @@ export async function runFactoryForTest<O, R = void>(
 
   const outcome: RunResult<R> = { tree: fake.committedTree(), emitted, reads, error, result: committed };
   // Not a field of the result (A-170, A-172 are checked by the acceptance suite only): a symbol the result does not list.
-  Object.defineProperty(outcome, Symbol.for("@pbuilder/sdk:test/type-report"), { value: { builds: typeRun.builds, modulesWithoutTypes: reported } });
+  Object.defineProperty(outcome, Symbol.for("@pbuilder/sdk:test/type-report"), { value: { builds: frames.reduce((sum, frame) => sum + frame.builds, 0), modulesWithoutTypes: [...new Set([...reported, ...frames.flatMap((frame) => [...frame.modulesWithoutTypes])])] } });
   return outcome;
 }

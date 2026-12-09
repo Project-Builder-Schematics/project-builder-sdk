@@ -22,8 +22,8 @@ change.
   `@pbuilder/sdk/commons`.
 - **Added**: the runner reads `--requires <json>`, a JSON object that maps a dialect to a list of
   capabilities, and the bridge carries it as `requires`. A value of any other shape exits 1.
-- **Added**: the first `.types()` call builds one program that every declaring schematic of the
-  process shares. It takes the compiler options from the workspace `tsconfig`, reads only through
+- **Added**: the first `.types()` call of a Frame builds that Frame's program, and the Frame reuses it for
+  its later calls. It takes the compiler options from the workspace `tsconfig`, reads only through
   the engine, and describes the workspace as it was when the run started.
 - **Added**: packages that resolve to JavaScript without types are typed `any` and reported once, as
   `modulesWithoutTypes` in the `ir.commit` params.

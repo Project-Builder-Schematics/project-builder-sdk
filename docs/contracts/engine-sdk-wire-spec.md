@@ -279,14 +279,14 @@ converts it to the same flag. SDK runners older than 0.36.0 do not know the flag
 ## Type-Aware Program and Modules Without Types (A-170 to A-172 / CA-48)
 
 The first `.types()` call of a run that is allowed to ask builds one TypeScript program, and every
-later call of the same runner process reuses it. A call that builds it reads through the engine
+later call of the same Frame reuses it. A call that builds it reads through the engine
 only, with `tree.list` and `tree.read`: the `tsconfig` and its `extends` chain, the files its
 `include` selects, the `package.json` files and the declaration files of the dependencies. Every
 read enters the Read Set, and a file over 8 MiB, a `.d.ts` included, rejects the call with the
 read-ceiling error of E-41 (exit 2 with the `pbuilder-runner-fault` line, when nothing catches it).
 The program describes the workspace as it was when the run started: the runner remembers a path as
 it was before the run first wrote it, so staged edits never reach the program. Each Frame is its own
-runner process, so the sharing of one program holds within a process.
+runner process and builds its own program, a child's included.
 
 The runner collects the modules a workspace file imports whose package resolves to JavaScript with
 no declaration file and no `@types` package, each by package name, once. When it commits, it adds
