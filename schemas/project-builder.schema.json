@@ -164,6 +164,7 @@
       "additionalProperties": false,
       "properties": {
         "$schema": { "type": "string", "description": "Path or URL of the schema of a collection.json." },
+        "version": { "type": "string", "description": "Format version that earlier CLIs wrote at the root of a collection.json." },
         "settings": { "$ref": "#/$defs/collectionSettings" },
         "schematics": {
           "type": "object",
@@ -184,6 +185,7 @@
           "type": "string",
           "description": "Workspace-relative path to a schematic directory, in path mode."
         },
+        "inputs": { "type": "object", "description": "The object the CLI writes in every inline entry it registers." },
         "role": {
           "enum": ["generator", "setup", "teardown", "evaluation"],
           "default": "generator",

@@ -32,6 +32,7 @@ At collection level:
 | `settings` | `dialects` (settings that change how a dialect reads a file, under the dialect's name) and `astCache`, keyed by role (`evaluation`, `generator`), each `{ "limit": <positive integer or "unbounded"> }`. |
 | `schematics` | The schematics of the collection, by name. |
 | `$schema` | The path of the schema of a `collection.json`. |
+| `version` | A string, written at the root of a `collection.json` by earlier CLIs. |
 
 In a schematic entry:
 
@@ -39,6 +40,7 @@ In a schematic entry:
 |---|---|
 | `factory` | The factory file, in inline mode and in a `collection.json`. |
 | `path` | The schematic directory, in path mode. |
+| `inputs` | An object, written by the CLI in every inline entry. |
 | `role` | `generator` (the default), `setup`, `teardown` or `evaluation`. |
 | `verifiedBy` | Qualified names (`collection:schematic`) of the evaluators that verify a generator. |
 | `title`, `jobs`, `keywords`, `description` | Selection metadata. `title`, each job and each keyword are non-empty strings. |
@@ -58,8 +60,9 @@ raises `warn_collection_definition_unknown_key` once for it; registration goes o
 The schema checks shape only. It does not know the dialects of a workspace, so a `requires` that
 names an unknown dialect is valid against the schema and the CLI refuses it at registration.
 
-Keys the CLI has written in older files, such as `version` in a `collection.json` or `inputs` in
-an inline entry, are not part of the definition and an editor flags them.
+Every key the CLI writes is in the definition: `inputs`, the object it writes in each inline
+entry, and `version`, which earlier CLIs wrote at the root of a `collection.json`. The definition
+is shared, so an inline collection accepts `version` too.
 
 ## Shared fixtures
 

@@ -35,6 +35,7 @@ function validators(): { manifest: ValidateFunction; collection: ValidateFunctio
 const ENTRY_VALUES: Record<string, unknown> = {
   factory: "./check/factory.ts",
   path: "./schematics/check",
+  inputs: {},
   role: "generator",
   verifiedBy: ["app:check-evaluator"],
   title: "Check",

@@ -16,8 +16,8 @@ for them, not a summary claiming no migration is needed.
   `requires`. `settings` holds `dialects` and `astCache` (CA-33, CA-42).
 - **Changed**: the Collection definition is closed (CA-50). An editor now flags a key that no rule
   gives a collection or a schematic entry, such as `requiers`, in the Manifest and in a
-  `collection.json`. The CLI keeps the key and warns at registration. Keys that older CLI versions
-  wrote, such as `version` in a `collection.json` or `inputs` in an inline entry, are flagged too.
+  `collection.json`. The CLI keeps the key and warns at registration. Every key the CLI writes is in
+  the schema: `inputs` in a schematic entry and `version` at the root of a `collection.json`.
   The Manifest still accepts a collection that points at a `collection.json`, and a collection
   with an `alias` and path-mode entries next to its definition. `schematicContainer` is no longer
   a `$defs` entry; `collectionDefinition`, `schematicEntry` and `pathModeCollection` replace it.

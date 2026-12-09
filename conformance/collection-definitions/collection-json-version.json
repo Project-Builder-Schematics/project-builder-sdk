@@ -1,0 +1,6 @@
+{
+  "version": "1",
+  "schematics": {
+    "check": { "factory": "./check/factory.ts" }
+  }
+}
