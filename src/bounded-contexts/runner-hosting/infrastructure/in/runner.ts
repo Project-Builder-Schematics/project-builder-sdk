@@ -200,7 +200,7 @@ function parseDescribeArgv(argv: string[]): DescribeRequest | { error: string } 
 // REQ-RUN-01: `--factory <url>#<export>` required; exactly one of `--input <json>` XOR
 // `--input-file <path>`; `--dialects <json>` optional, absent meaning none declared;
 // `--dialect-settings <json>` optional, absent meaning every dialect reads with its defaults;
-// `--ast-cache-limit <n|unbounded>` optional, absent meaning the default of the role (A-168); `--role`
+// `--ast-cache-limit <n|unbounded>` optional, absent meaning every AST stays (CA-43); `--role`
 // and `--name` optional, the root's role and qualified name (CA-19), `--name` also naming a
 // factory outside the project root in the failure note;
 // `--project-root` optional, the absolute path every message names paths relative to; any

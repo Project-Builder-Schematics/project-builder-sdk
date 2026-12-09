@@ -1,6 +1,6 @@
 // A-168: a Session keeps at most the limit of live ASTs and drops the least recently used droppable one.
 import { describe, expect, it } from "bun:test";
-import { AstCache, defaultAstCacheLimit } from "../../../../src/bounded-contexts/authoring/application/usecases/run-factory/context.ts";
+import { AstCache } from "../../../../src/bounded-contexts/authoring/application/usecases/run-factory/context.ts";
 
 type CachedAst = Parameters<AstCache["use"]>[0];
 
@@ -43,10 +43,5 @@ describe("AstCache (A-168)", () => {
     const cache = new AstCache("unbounded");
     for (const name of ["a", "b", "c", "d"]) cache.use(entry(name, dropped));
     expect(dropped).toEqual([]);
-  });
-
-  it("defaults to 16 for evaluation and unbounded for every other role", () => {
-    expect(defaultAstCacheLimit("evaluation")).toBe(16);
-    for (const role of ["generator", "setup", "teardown", undefined]) expect(defaultAstCacheLimit(role)).toBe("unbounded");
   });
 });

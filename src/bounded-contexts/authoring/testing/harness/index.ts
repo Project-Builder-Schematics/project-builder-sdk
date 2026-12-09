@@ -229,7 +229,7 @@ export async function runFactoryForTest<O, R = void>(
     children?: Readonly<Record<string, ChildSchematic>>;
     /** The dialect settings layers the runner would receive (CA-40). */
     dialectSettings?: RunDialectSettings;
-    /** The AST cache limit CA-42 resolves for the schematic (A-168); absent means the default of its role. */
+    /** The AST cache limit CA-42 resolves for the schematic (A-168); absent means every AST stays (CA-43). */
     astCacheLimit?: AstCacheLimit;
   }
 ): Promise<RunResult<R>> {
