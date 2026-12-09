@@ -1,0 +1,9 @@
+{
+  "schematics": {
+    "add-page": {
+      "factory": "./add-page/factory.ts",
+      "title": "Add a page",
+      "jobs": "scaffold a page"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "settings": {
+    "dialects": { "typescript": { "jsx": "react-jsx" } },
+    "astCache": {
+      "evaluation": { "limit": 16 },
+      "generator": { "limit": "unbounded" }
+    }
+  },
+  "schematics": {
+    "check": {
+      "factory": "./check/factory.ts",
+      "settings": { "astCache": { "limit": 4 } }
+    }
+  }
+}

@@ -86,7 +86,9 @@ describe("FIT-40 — conformance corpus structural integrity", () => {
 
   describe("REQ-CCR-05 — manifest-derived inventory, no orphan directories (ADR-0075)", () => {
     it("REQ-CCR-05.2: every directory under conformance/ is registered in corpus.json#fixtures", () => {
-      expect(checkOrphanDirectories(listSubdirectories(CORPUS_ROOT), corpus.fixtures)).toEqual([]);
+      // `collection-definitions/` holds the shared schema fixtures (CA-53), not runner fixtures.
+      const runnerDirectories = listSubdirectories(CORPUS_ROOT).filter((dir) => dir !== "collection-definitions");
+      expect(checkOrphanDirectories(runnerDirectories, corpus.fixtures)).toEqual([]);
     });
 
     it("every listed fixture landed (no dangling id)", () => {

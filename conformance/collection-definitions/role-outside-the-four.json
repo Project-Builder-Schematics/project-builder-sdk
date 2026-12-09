@@ -1,0 +1,5 @@
+{
+  "schematics": {
+    "check": { "factory": "./check/factory.ts", "role": "reviewer" }
+  }
+}

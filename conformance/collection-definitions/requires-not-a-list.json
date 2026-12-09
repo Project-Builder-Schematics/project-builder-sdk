@@ -1,0 +1,9 @@
+{
+  "schematics": {
+    "check": {
+      "factory": "./check/factory.ts",
+      "role": "evaluation",
+      "requires": { "typescript": "types" }
+    }
+  }
+}

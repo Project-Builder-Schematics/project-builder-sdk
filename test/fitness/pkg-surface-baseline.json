@@ -394,6 +394,7 @@
     "dist/testing/index.d.ts",
     "dist/testing/index.js",
     "package.json",
+    "schemas/collection.schema.json",
     "schemas/project-builder.schema.json",
     "schemas/schematic-input.schema.json"
   ]
