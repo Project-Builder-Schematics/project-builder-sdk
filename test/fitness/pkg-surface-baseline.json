@@ -88,7 +88,8 @@
   },
   "files": [
     "dist",
-    "schemas"
+    "schemas",
+    "conformance/collection-definitions"
   ],
   "bin": {
     "pbuilder-build": "dist/bin/pbuilder-build.js",
@@ -99,6 +100,19 @@
   "tarball": [
     "LICENSE",
     "README.md",
+    "conformance/collection-definitions/README.md",
+    "conformance/collection-definitions/astcache-limit-zero.json",
+    "conformance/collection-definitions/cli-written-inline-entry.json",
+    "conformance/collection-definitions/collection-json-version.json",
+    "conformance/collection-definitions/evaluator-with-requires.json",
+    "conformance/collection-definitions/full-generator.json",
+    "conformance/collection-definitions/index.json",
+    "conformance/collection-definitions/jobs-not-a-list.json",
+    "conformance/collection-definitions/minimal-entry.json",
+    "conformance/collection-definitions/requires-not-a-list.json",
+    "conformance/collection-definitions/role-outside-the-four.json",
+    "conformance/collection-definitions/settings-by-role.json",
+    "conformance/collection-definitions/unknown-entry-key.json",
     "dist/acl/irwire/frame-reader.d.ts",
     "dist/acl/irwire/frame-reader.js",
     "dist/acl/irwire/stdio-engine-client.d.ts",
