@@ -1,4 +1,4 @@
-import { Node, SyntaxKind, type Expression, type SourceFile } from "ts-morph";
+import { Node, SyntaxKind, type Expression, type SourceFile, type VariableDeclaration } from "ts-morph";
 import { unwrap } from "./array-element.ts";
 
 export type ReadProperty = { name: string; text: string; constant: boolean; value?: string | number };
@@ -8,35 +8,188 @@ export type AssignmentEntry = { target: string; operator: string; line: number; 
 export type ImportBinding = { kind: "default" | "namespace" | "named"; name: string; local: string };
 export type ImportEntry = { from: string; typeOnly: boolean; line: number; column: number; bindings: ImportBinding[] };
 
-// Keyed by the compiler tree, which an edit replaces, so the scan never outlives the text it read.
-const assignedCache = new WeakMap<object, Set<unknown>>();
+type Names = Map<string, Node[]>;
+type Scopes = { full: Map<Node, Names>; parameters: Map<Node, Names> };
+
+// Keyed by the compiler tree, which an edit replaces, so a scan never outlives the text it read.
+const scopesCache = new WeakMap<object, Scopes>();
+const assignedCache = new WeakMap<object, Set<Node[]>>();
+
+const FUNCTION_SCOPES = new Set<SyntaxKind>([
+  SyntaxKind.FunctionDeclaration,
+  SyntaxKind.FunctionExpression,
+  SyntaxKind.ArrowFunction,
+  SyntaxKind.MethodDeclaration,
+  SyntaxKind.Constructor,
+  SyntaxKind.GetAccessor,
+  SyntaxKind.SetAccessor,
+  SyntaxKind.ClassStaticBlockDeclaration,
+]);
+// Statements a `var` can hide in; a function or class body is its own scope and is not entered.
+const VAR_CARRIERS = new Set<SyntaxKind>([
+  SyntaxKind.Block,
+  SyntaxKind.IfStatement,
+  SyntaxKind.ForStatement,
+  SyntaxKind.ForInStatement,
+  SyntaxKind.ForOfStatement,
+  SyntaxKind.WhileStatement,
+  SyntaxKind.DoStatement,
+  SyntaxKind.TryStatement,
+  SyntaxKind.CatchClause,
+  SyntaxKind.SwitchStatement,
+  SyntaxKind.CaseBlock,
+  SyntaxKind.CaseClause,
+  SyntaxKind.DefaultClause,
+  SyntaxKind.LabeledStatement,
+  SyntaxKind.WithStatement,
+  SyntaxKind.VariableStatement,
+  SyntaxKind.VariableDeclarationList,
+]);
+
+function addName(names: Names, name: string, declaration: Node): void {
+  const list = names.get(name);
+  if (list === undefined) names.set(name, [declaration]);
+  else list.push(declaration);
+}
+
+function declareBinding(names: Names, binding: Node, declaration: Node): void {
+  if (Node.isIdentifier(binding)) addName(names, binding.getText(), declaration);
+  else if (Node.isObjectBindingPattern(binding) || Node.isArrayBindingPattern(binding)) {
+    for (const element of binding.getElements()) if (Node.isBindingElement(element)) declareBinding(names, element.getNameNode(), element);
+  }
+}
+
+function declareVariables(names: Names, list: Node, blockScoped: boolean): void {
+  if (!Node.isVariableDeclarationList(list) || (list.getDeclarationKind() === "var") === blockScoped) return;
+  for (const declaration of list.getDeclarations()) declareBinding(names, declaration.getNameNode(), declaration);
+}
+
+function declareVars(names: Names, node: Node): void {
+  node.forEachChild((child) => {
+    if (!VAR_CARRIERS.has(child.getKind())) return;
+    declareVariables(names, child, false);
+    declareVars(names, child);
+  });
+}
+
+function declareStatements(names: Names, statements: Node[]): void {
+  for (const statement of statements) {
+    if (Node.isVariableStatement(statement)) declareVariables(names, statement.getDeclarationList(), true);
+    else if (Node.isFunctionDeclaration(statement) || Node.isClassDeclaration(statement) || Node.isEnumDeclaration(statement)) {
+      const name = statement.getName();
+      if (name !== undefined) addName(names, name, statement);
+    } else if (Node.isModuleDeclaration(statement)) addName(names, statement.getName(), statement);
+    else if (Node.isImportEqualsDeclaration(statement)) addName(names, statement.getName(), statement);
+    else if (Node.isImportDeclaration(statement)) {
+      const clause = statement.getImportClause();
+      const bound = [clause?.getDefaultImport(), clause?.getNamespaceImport()];
+      for (const binding of bound) if (binding !== undefined) addName(names, binding.getText(), statement);
+      for (const specifier of clause?.getNamedImports() ?? []) addName(names, (specifier.getAliasNode() ?? specifier.getNameNode()).getText(), statement);
+    }
+  }
+}
+
+// What a scope node declares for code inside it, or undefined when the node is not a scope.
+// `parametersOnly` is for code written in a parameter list, which cannot see the body's declarations.
+function declaredIn(scope: Node, parametersOnly: boolean): Names | undefined {
+  const kind = scope.getKind();
+  const names: Names = new Map();
+  if (Node.isSourceFile(scope) || Node.isModuleBlock(scope)) {
+    declareStatements(names, scope.getStatements());
+    declareVars(names, scope);
+  } else if (Node.isBlock(scope)) declareStatements(names, scope.getStatements());
+  else if (Node.isCaseBlock(scope)) declareStatements(names, scope.getClauses().flatMap((clause) => clause.getStatements()));
+  else if (Node.isForStatement(scope)) {
+    const initializer = scope.getInitializer();
+    if (initializer !== undefined) declareVariables(names, initializer, true);
+  } else if (Node.isForInStatement(scope) || Node.isForOfStatement(scope)) declareVariables(names, scope.getInitializer(), true);
+  else if (Node.isCatchClause(scope)) {
+    const variable = scope.getVariableDeclaration();
+    if (variable !== undefined) declareBinding(names, variable.getNameNode(), variable);
+  } else if (Node.isClassDeclaration(scope) || Node.isClassExpression(scope)) {
+    const name = scope.getName();
+    if (name !== undefined) addName(names, name, scope);
+  } else if (Node.isEnumDeclaration(scope)) {
+    for (const member of scope.getMembers()) addName(names, member.getName(), member);
+  } else if (FUNCTION_SCOPES.has(kind)) {
+    const fn = scope as Node & { getParameters(): Node[]; getBody?(): Node | undefined };
+    if (Node.isFunctionExpression(scope)) {
+      const name = scope.getName();
+      if (name !== undefined) addName(names, name, scope);
+    }
+    for (const parameter of fn.getParameters()) {
+      if (Node.isParameterDeclaration(parameter)) declareBinding(names, parameter.getNameNode(), parameter);
+    }
+    const body = fn.getBody?.();
+    if (!parametersOnly && body !== undefined && Node.isBlock(body)) declareVars(names, body);
+  } else return undefined;
+  return names;
+}
+
+function scopesOf(file: SourceFile): Scopes {
+  let scopes = scopesCache.get(file.compilerNode);
+  if (scopes === undefined) {
+    scopes = { full: new Map(), parameters: new Map() };
+    scopesCache.set(file.compilerNode, scopes);
+  }
+  return scopes;
+}
+
+function namesIn(scope: Node, from: Node, scopes: Scopes): Names | undefined {
+  if (FUNCTION_SCOPES.has(scope.getKind()) && (Node.isComputedPropertyName(from) || Node.isDecorator(from))) return undefined;
+  const parametersOnly = FUNCTION_SCOPES.has(scope.getKind()) && Node.isParameterDeclaration(from);
+  const cache = parametersOnly ? scopes.parameters : scopes.full;
+  let names = cache.get(scope);
+  if (names === undefined) {
+    names = declaredIn(scope, parametersOnly) ?? new Map();
+    cache.set(scope, names);
+  }
+  return names;
+}
+
+/**
+ * The declarations the name of an identifier read refers to, found through the lexical scopes
+ * around it instead of the type checker, which builds a program per file. The same list (by
+ * identity) is returned for every read of one name. Undefined when no scope of the file declares it.
+ */
+function declarationsOf(identifier: Node): Node[] | undefined {
+  const parent = identifier.getParent();
+  if (
+    (Node.isPropertyAccessExpression(parent) && parent.getNameNode() === identifier) ||
+    (Node.isPropertyAssignment(parent) && parent.getNameNode() === identifier)
+  ) {
+    return undefined;
+  }
+  const scopes = scopesOf(identifier.getSourceFile());
+  const name = identifier.getText();
+  let from: Node = identifier;
+  for (let scope = parent; scope !== undefined; from = scope, scope = scope.getParent()) {
+    const found = namesIn(scope, from, scopes)?.get(name);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
 
 // One scan per tree: scanning once per declaration made a query quadratic in large files.
-function assignedSymbols(file: SourceFile): Set<unknown> {
+function assignedDeclarations(file: SourceFile): Set<Node[]> {
   const cached = assignedCache.get(file.compilerNode);
   if (cached !== undefined) return cached;
-  const assigned = new Set<unknown>();
+  const assigned = new Set<Node[]>();
   for (const binary of file.getDescendantsOfKind(SyntaxKind.BinaryExpression)) {
     const kind = binary.getOperatorToken().getKind();
     const left = binary.getLeft();
     if (kind >= SyntaxKind.FirstAssignment && kind <= SyntaxKind.LastAssignment && Node.isIdentifier(left)) {
-      const symbol = left.getSymbol();
-      if (symbol !== undefined) assigned.add(symbol.compilerSymbol);
+      const declarations = declarationsOf(left);
+      if (declarations !== undefined) assigned.add(declarations);
     }
   }
   assignedCache.set(file.compilerNode, assigned);
   return assigned;
 }
 
-function reassigned(declaration: Node): boolean {
-  const symbol = declaration.getSymbol();
-  return symbol !== undefined && assignedSymbols(declaration.getSourceFile()).has(symbol.compilerSymbol);
-}
-
-// A shorthand property's name identifier names the property symbol; the variable it reads is the value symbol.
-function symbolOf(identifier: Node) {
-  const parent = identifier.getParent();
-  return Node.isShorthandPropertyAssignment(parent) && parent.getNameNode() === identifier ? parent.getValueSymbol() : identifier.getSymbol();
+function reassigned(declaration: VariableDeclaration): boolean {
+  const declarations = declarationsOf(declaration.getNameNode());
+  return declarations !== undefined && assignedDeclarations(declaration.getSourceFile()).has(declarations);
 }
 
 /** Follows parentheses, casts, `!` and same-file variables that hold one value to what they wrap (A-140). */
@@ -51,7 +204,7 @@ export function resolve(node: Node, followed: Set<Node> = new Set()): Node {
     return resolve(node.getExpression(), followed);
   }
   if (!Node.isIdentifier(node)) return node;
-  for (const declaration of symbolOf(node)?.getDeclarations() ?? []) {
+  for (const declaration of declarationsOf(node) ?? []) {
     if (!Node.isVariableDeclaration(declaration)) continue;
     const initializer = declaration.getInitializer();
     const statement = declaration.getVariableStatement();
