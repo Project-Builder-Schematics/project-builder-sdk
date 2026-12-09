@@ -164,7 +164,7 @@
       "additionalProperties": false,
       "properties": {
         "$schema": { "type": "string", "description": "Path or URL of the schema of a collection.json." },
-        "version": { "type": "string", "description": "Format version that earlier CLIs wrote at the root of a collection.json." },
+        "version": { "type": ["integer", "string"], "description": "Format version the CLI writes at the root of a collection.json: the integer 1 today; a string is accepted too." },
         "settings": { "$ref": "#/$defs/collectionSettings" },
         "schematics": {
           "type": "object",

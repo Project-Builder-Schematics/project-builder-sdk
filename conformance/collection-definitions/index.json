@@ -6,6 +6,7 @@
     "settings-by-role": { "cli": "accepts" },
     "cli-written-inline-entry": { "cli": "accepts" },
     "collection-json-version": { "cli": "accepts" },
+    "collection-json-as-written": { "cli": "accepts" },
     "unknown-entry-key": { "cli": "warns" },
     "role-outside-the-four": { "cli": "refuses" },
     "jobs-not-a-list": { "cli": "refuses" },

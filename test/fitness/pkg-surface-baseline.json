@@ -103,6 +103,7 @@
     "conformance/collection-definitions/README.md",
     "conformance/collection-definitions/astcache-limit-zero.json",
     "conformance/collection-definitions/cli-written-inline-entry.json",
+    "conformance/collection-definitions/collection-json-as-written.json",
     "conformance/collection-definitions/collection-json-version.json",
     "conformance/collection-definitions/evaluator-with-requires.json",
     "conformance/collection-definitions/full-generator.json",
