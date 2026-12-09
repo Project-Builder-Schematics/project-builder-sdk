@@ -37,7 +37,6 @@ describe("read trichotomy — contract level (fake driven directly)", () => {
     const fake = new ContractFake({ seed: { "src/gone.ts": "old" } });
     await fake.emit({
       protocolVersion: 1,
-      force: false,
       instructions: [{ op: "delete", delete: { path: "src/gone.ts" } }],
     });
     let result: string | undefined;

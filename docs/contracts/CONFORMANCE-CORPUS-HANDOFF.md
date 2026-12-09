@@ -153,7 +153,7 @@ explicitly for engine-team awareness. (Origin: design ADR-0073.)
 - **Factory**: `rename` of `src.txt` → `dst.txt` (or the `move` equivalent).
 - **Cases**: `positive` (exit 0; expected = `{dst.txt: "payload", occupied.txt: "taken",
   adir/child.txt: "x"}` — src absent AND dst carries src's exact bytes);
-  `collision-twin` (destination = existing `occupied.txt`, no force → `collision`,
+  `collision-twin` (destination = existing `occupied.txt`, no conflict strategy → `collision`,
   `failedIndex` present, exit 2, `zero-effect`); `dir-source-twin` (source = `adir` →
   `unrepresentable`, batch-level, exit 2, `zero-effect`).
 

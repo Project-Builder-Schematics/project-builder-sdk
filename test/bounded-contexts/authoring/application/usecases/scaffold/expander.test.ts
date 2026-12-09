@@ -1,7 +1,7 @@
 /**
  * REQ-FSC-02/04/06 (S-001/S-003, design §Test Derivation): the expander's fan-out —
  * mirrored structure under `to` (REQ-FSC-02), the zero-entries-no-op vs
- * filters-eliminate-all distinction (REQ-FSC-04), and `force` pass-through to every
+ * filters-eliminate-all distinction (REQ-FSC-04), and `conflict` pass-through to every
  * emitted directive: REQ-FSC-06.1 (by-value only) plus REQ-FSC-06.2 (S-003 — mixed
  * by-value/by-reference collision, now that `copyIn` emission exists). Integration level
  * (design): drives `runScaffold` through a real `defineFactory` run against a
@@ -141,8 +141,8 @@ describe("judgment-day round 2 (F2) — scaffold `to`/`rename` validated at entr
   });
 });
 
-describe("REQ-FSC-06.1 — force: true passes to every emitted directive", () => {
-  it("a 3-file scaffold with force: true overwrites every pre-existing destination", async () => {
+describe("REQ-FSC-06.1 — conflict overwrite passes to every emitted directive", () => {
+  it("a 3-file scaffold with conflict overwrite overwrites every pre-existing destination", async () => {
     const dir = scratchDir();
     mkdirSync(join(dir, "files"));
     writeFileSync(join(dir, "files", "a.ts"), "A2", "utf-8");
@@ -151,7 +151,7 @@ describe("REQ-FSC-06.1 — force: true passes to every emitted directive", () =>
     const fake = new ContractFake({ seed: { "out/a.ts": "A1", "out/b.ts": "B1", "out/c.ts": "C1" } });
 
     const run = defineFactory<void>(() => {
-      scaffold({ from: "files", to: "out", force: true });
+      scaffold({ from: "files", to: "out", conflict: "overwrite" });
     }, { packageDir: dir, packageFiles: nodePackageFiles });
 
     await run(undefined, { client: fake });
@@ -165,7 +165,7 @@ describe("REQ-FSC-06.1 — force: true passes to every emitted directive", () =>
     );
   });
 
-  it("without force, scaffolding onto a pre-existing destination rejects (collision) — force off by default", async () => {
+  it("without a conflict strategy, scaffolding onto a pre-existing destination rejects (collision) — the default is error", async () => {
     const dir = scratchDir();
     mkdirSync(join(dir, "files"));
     writeFileSync(join(dir, "files", "a.ts"), "A2", "utf-8");
@@ -180,8 +180,8 @@ describe("REQ-FSC-06.1 — force: true passes to every emitted directive", () =>
   });
 });
 
-describe("REQ-FSC-06.2 — scaffold-level collision: mixed by-value/by-reference, with and without force", () => {
-  it("a binary (by-reference) destination collision rejects without force; the same scaffold with force: true overwrites both entries", async () => {
+describe("REQ-FSC-06.2 — scaffold-level collision: mixed by-value/by-reference, with and without a conflict strategy", () => {
+  it("a binary (by-reference) destination collision rejects without a conflict strategy; the same scaffold with conflict overwrite overwrites both entries", async () => {
     const dir = scratchDir();
     mkdirSync(join(dir, "files"));
     writeFileSync(join(dir, "files", "text.ts"), "export const a = 1;", "utf-8");
@@ -199,13 +199,13 @@ describe("REQ-FSC-06.2 — scaffold-level collision: mixed by-value/by-reference
 
     const fakeForce = new ContractFake({ seed: { "out/binary.png": "pre-existing", "out/text.ts": "stale" } });
     const runForce = defineFactory<void>(() => {
-      scaffold({ from: "files", to: "out", binary: ["binary.png"], force: true });
+      scaffold({ from: "files", to: "out", binary: ["binary.png"], conflict: "overwrite" });
     }, { packageDir: dir, packageFiles: nodePackageFiles });
 
     await runForce(undefined, { client: fakeForce });
 
-    // The by-value entry overwrote its stale seed (force wiring, REQ-FSC-06.1); the
-    // by-reference entry's collision was force-overwritten too (no rejection) but never
+    // The by-value entry overwrote its stale seed (conflict wiring, REQ-FSC-06.1); the
+    // by-reference entry's collision was overwritten too (no rejection) but never
     // lands bytes in result.tree (BRC-04/Q21, emit-only — REQ-FSC-06.2's own point: BOTH
     // entries are overwrite-eligible under the single scaffold-level flag, even though
     // only the by-value one is byte-observable here).

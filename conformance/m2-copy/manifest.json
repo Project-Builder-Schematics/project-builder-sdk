@@ -19,10 +19,10 @@
       }
     },
     {
-      "name": "collision-with-force",
+      "name": "collision-with-overwrite",
       "seed": "seed",
-      "expected": "expected-force",
-      "factory": { "module": "factory.ts", "export": "collisionWithForceProbe" },
+      "expected": "expected-overwrite",
+      "factory": { "module": "factory.ts", "export": "collisionWithOverwriteProbe" },
       "outcome": { "exitCode": 0, "emitRejectionCode": null, "failedIndex": null, "writtenPaths": ["occupied.txt"] },
       "transcript": {
         "callbacks": ["ir.emit", "ir.commit"],

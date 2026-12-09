@@ -29,18 +29,19 @@
  static  .stackTraceLimit: number
 . ChildFailureReason type: "invalid-input" | "invalid-result" | "exception" | "runner-guard" | "instruction-rejected" | "invoke-still-running"
 . classifyContent function: (content: string | undefined) => ContentState
+. ConflictStrategy type: "error" | "overwrite" | "keep-existing"
 . ContentState type: "absent" | "empty" | "present"
-. copy function: (from: string, to: string, opts?: { force?: boolean; }) => WritableHandle
-. copyIn function: (from: string, to: string, opts?: { force?: boolean; }) => void
-. create function: { <S>(path: string, opts: { template: string; options: { [K in keyof S]: S[K]; }; force?: boolean; }): WritableHandle; (path: string, opts: CreateOptions): WritableHandle; (path: string, opts: CreateFromTemplateFileOptions): WritableHandle; }
+. copy function: (from: string, to: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
+. copyIn function: (from: string, to: string, opts?: { conflict?: ConflictStrategy; }) => void
+. create function: { <S>(path: string, opts: { template: string; options: { [K in keyof S]: S[K]; }; conflict?: ConflictStrategy; }): WritableHandle; (path: string, opts: CreateOptions): WritableHandle; (path: string, opts: CreateFromTemplateFileOptions): WritableHandle; }
 . CreateFromTemplateFileOptions interface: CreateFromTemplateFileOptions
   .templateFile: string
   .options: JsonValue
-  .force?: boolean | undefined
+  .conflict?: ConflictStrategy | undefined
 . CreateOptions interface: CreateOptions
   .template: string
   .options: JsonValue
-  .force?: boolean | undefined
+  .conflict?: ConflictStrategy | undefined
 . DialectParseError class: typeof DialectParseError
   new (path: string, message: string): DialectParseError
   .prototype: DialectParseError
@@ -60,9 +61,9 @@
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
-  .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+  .rename: (newName: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .move: (toDir: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .copy: (to: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
 . FrameDepthExceededError class: typeof FrameDepthExceededError
   new (limit?: number): FrameDepthExceededError
   .prototype: FrameDepthExceededError
@@ -94,7 +95,7 @@
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
-. move function: (path: string, toDir: string, opts?: { force?: boolean; }) => WritableHandle
+. move function: (path: string, toDir: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
 . PendingDirective interface: PendingDirective
   .verb: AuthoringVerb
   .path: string
@@ -114,7 +115,7 @@
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
 . remove function: (path: string) => void
-. rename function: (path: string, newName: string, opts?: { force?: boolean; }) => WritableHandle
+. rename function: (path: string, newName: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
 . replaceContent function: (path: string, content: string) => WritableHandle
 . scaffold function: (args: ScaffoldOptions) => void
 . ScaffoldOptions type: ScaffoldArgs
@@ -124,7 +125,7 @@
   .include?: string[] | undefined
   .exclude?: string[] | undefined
   .rename?: Record<string, string> | undefined
-  .force?: boolean | undefined
+  .conflict?: ConflictStrategy | undefined
   .binary?: string[] | undefined
 . UndeclaredCollectionError class: typeof UndeclaredCollectionError
   new (collection: string): UndeclaredCollectionError
@@ -156,9 +157,9 @@
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
-  .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+  .rename: (newName: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .move: (toDir: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .copy: (to: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
 ./commons AuthoringError class: typeof AuthoringError
   new (fields: { verb: AuthoringVerb | undefined; path: string | undefined; reason: AuthoringReason; appliedCount: number; message?: string; }): AuthoringError
   .prototype: AuthoringError
@@ -190,18 +191,19 @@
  static  .stackTraceLimit: number
 ./commons ChildFailureReason type: "invalid-input" | "invalid-result" | "exception" | "runner-guard" | "instruction-rejected" | "invoke-still-running"
 ./commons classifyContent function: (content: string | undefined) => ContentState
+./commons ConflictStrategy type: "error" | "overwrite" | "keep-existing"
 ./commons ContentState type: "absent" | "empty" | "present"
-./commons copy function: (from: string, to: string, opts?: { force?: boolean; }) => WritableHandle
-./commons copyIn function: (from: string, to: string, opts?: { force?: boolean; }) => void
-./commons create function: { <S>(path: string, opts: { template: string; options: { [K in keyof S]: S[K]; }; force?: boolean; }): WritableHandle; (path: string, opts: CreateOptions): WritableHandle; (path: string, opts: CreateFromTemplateFileOptions): WritableHandle; }
+./commons copy function: (from: string, to: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
+./commons copyIn function: (from: string, to: string, opts?: { conflict?: ConflictStrategy; }) => void
+./commons create function: { <S>(path: string, opts: { template: string; options: { [K in keyof S]: S[K]; }; conflict?: ConflictStrategy; }): WritableHandle; (path: string, opts: CreateOptions): WritableHandle; (path: string, opts: CreateFromTemplateFileOptions): WritableHandle; }
 ./commons CreateFromTemplateFileOptions interface: CreateFromTemplateFileOptions
   .templateFile: string
   .options: JsonValue
-  .force?: boolean | undefined
+  .conflict?: ConflictStrategy | undefined
 ./commons CreateOptions interface: CreateOptions
   .template: string
   .options: JsonValue
-  .force?: boolean | undefined
+  .conflict?: ConflictStrategy | undefined
 ./commons DialectParseError class: typeof DialectParseError
   new (path: string, message: string): DialectParseError
   .prototype: DialectParseError
@@ -221,9 +223,9 @@
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
-  .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+  .rename: (newName: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .move: (toDir: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .copy: (to: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
 ./commons FrameDepthExceededError class: typeof FrameDepthExceededError
   new (limit?: number): FrameDepthExceededError
   .prototype: FrameDepthExceededError
@@ -255,7 +257,7 @@
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
-./commons move function: (path: string, toDir: string, opts?: { force?: boolean; }) => WritableHandle
+./commons move function: (path: string, toDir: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
 ./commons PendingDirective interface: PendingDirective
   .verb: AuthoringVerb
   .path: string
@@ -275,7 +277,7 @@
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
 ./commons remove function: (path: string) => void
-./commons rename function: (path: string, newName: string, opts?: { force?: boolean; }) => WritableHandle
+./commons rename function: (path: string, newName: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
 ./commons replaceContent function: (path: string, content: string) => WritableHandle
 ./commons scaffold function: (args: ScaffoldOptions) => void
 ./commons ScaffoldOptions type: ScaffoldArgs
@@ -285,7 +287,7 @@
   .include?: string[] | undefined
   .exclude?: string[] | undefined
   .rename?: Record<string, string> | undefined
-  .force?: boolean | undefined
+  .conflict?: ConflictStrategy | undefined
   .binary?: string[] | undefined
 ./commons UndeclaredCollectionError class: typeof UndeclaredCollectionError
   new (collection: string): UndeclaredCollectionError
@@ -317,9 +319,9 @@
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
-  .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+  .rename: (newName: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .move: (toDir: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .copy: (to: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
 ./conformance checkDialectPackage function: (dir: string) => Promise<ConformanceReport>
 ./conformance checkLocalDialect function: ({ name, path, conformance }: LocalDialect) => Promise<ConformanceReport>
 ./conformance ConformanceFailure interface: ConformanceFailure
@@ -393,9 +395,9 @@
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<Ast, Ops>
-  .rename: (newName: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
-  .move: (toDir: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
-  .copy: (to: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
+  .rename: (newName: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
+  .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
+  .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
   .modify: (fn: (ast: Ast) => void) => Edited<Ast, Ops>
   .inspect: <R>(fn: (ast: Ast) => R) => Promise<Awaited<R>>
   .then: <TResult1, TResult2>(onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null | undefined, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null | undefined) => PromiseLike<TResult1 | TResult2>
@@ -416,15 +418,14 @@
 ./dialect SettingsSchema type: { readonly [x: string]: SettingDeclaration; }
 ./dialect withOps function: <Ast, B extends OpPack<Ast>, P extends OpPack<Ast>[]>(base: Dialect<Ast, B>, ...packs: P) => Dialect<Ast, B & UnionToIntersection<P[number]>>
 ./dialect withoutOps function: <Ast, Ops extends OpPack<Ast>>(dialect: Dialect<Ast, Ops>, names: readonly (keyof Ops & string)[], reason: string) => Dialect<Ast, Ops>
-./testing Batch type: { protocolVersion: 1; force: boolean; instructions: Directive[]; }
+./testing Batch type: { protocolVersion: 1; instructions: Directive[]; }
   .protocolVersion: 1
-  .force: boolean
   .instructions: Directive[]
 ./testing ChildSchematic interface: ChildSchematic
   .factory: (input: never) => unknown
   .packageDir?: string | URL | undefined
   .role?: Role | undefined
-./testing Directive type: { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; force?: boolean; }; } | { op: "modify"; modify: { path: string; content: string; }; } | { op: "delete"; delete: { path: string; }; } | { op: "rename"; rename: { path: string; newName: string; force?: boolean; }; } | { op: "move"; move: { path: string; toDir: string; force?: boolean; }; } | { op: "copy"; copy: { from: string; to: string; force?: boolean; }; } | { op: "copyIn"; copyIn: { from: string; to: string; force?: boolean; }; }
+./testing Directive type: { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; conflict?: ConflictStrategy; }; } | { op: "modify"; modify: { path: string; content: string; }; } | { op: "delete"; delete: { path: string; }; } | { op: "rename"; rename: { path: string; newName: string; conflict?: ConflictStrategy; }; } | { op: "move"; move: { path: string; toDir: string; conflict?: ConflictStrategy; }; } | { op: "copy"; copy: { from: string; to: string; conflict?: ConflictStrategy; }; } | { op: "copyIn"; copyIn: { from: string; to: string; conflict?: ConflictStrategy; }; }
   .op: "create" | "modify" | "rename" | "move" | "copy" | "copyIn" | "delete"
 ./testing runFactoryForTest function: <O, R = void>(fn: (input: O) => R | Promise<R>, input: O, options?: { seed?: Record<string, string>; packageDir?: string | URL; declaredDialects?: readonly string[]; role?: Role; name?: string; children?: Readonly<Record<string, ChildSchematic>>; dialectSettings?: RunDialectSettings; astCacheLimit?: AstCacheLimit; }) => Promise<RunResult<R>>
 ./testing RunResult interface: RunResult<R>
@@ -700,9 +701,8 @@ reachable AuthoringError@authoring-error class: AuthoringError
 reachable AuthoringOrigin@authoring-error type: "write-rejected" | "authoring-rejected"
 reachable AuthoringReason@authoring-error type: "path-collision" | "path-not-found" | "unrepresentable-content" | "changes-too-large" | "outside-session" | "unknown" | "invalid-input" | "reserved-name" | "source-not-found" | "source-not-regular-file" | "source-unreadable" | "invalid-result"
 reachable AuthoringVerb@authoring-error type: "create" | "modify" | "remove" | "rename" | "move" | "copy" | "copyIn"
-reachable Batch@wire type: { protocolVersion: 1; force: boolean; instructions: Directive[]; }
+reachable Batch@wire type: { protocolVersion: 1; instructions: Directive[]; }
   .protocolVersion: 1
-  .force: boolean
   .instructions: Directive[]
 reachable Bound@define-dialect type: F extends (ast: Ast, ...rest: infer R) => void ? (...rest: R) => void : never
   call (...rest: unknown[]): void
@@ -731,6 +731,7 @@ reachable CommentOptions@presentation type: DocumentOption & { position?: Commen
   .document?: number | undefined
   .position?: CommentPosition | undefined
 reachable CommentPosition@presentation type: "before" | "inline"
+reachable ConflictStrategy@wire type: "error" | "overwrite" | "keep-existing"
 reachable ConformanceFailure@run-package interface: ConformanceFailure
   .case: string
   .reason: string
@@ -743,11 +744,11 @@ reachable ContentState@classify-content type: "absent" | "empty" | "present"
 reachable CreateFromTemplateFileOptions@index interface: CreateFromTemplateFileOptions
   .templateFile: string
   .options: JsonValue
-  .force?: boolean | undefined
+  .conflict?: ConflictStrategy | undefined
 reachable CreateOptions@index interface: CreateOptions
   .template: string
   .options: JsonValue
-  .force?: boolean | undefined
+  .conflict?: ConflictStrategy | undefined
 reachable CsharpDocument@ast interface: CsharpDocument
   .text: string
 reachable CsharpOps@pack type: { addUsing: (ast: CsharpDocument, namespace: string, options?: UsingOptions) => void; addBaseType: (ast: CsharpDocument, typeName: string, base: string, options?: FromOptions) => void; addMember: (ast: CsharpDocument, typeName: string, source: string) => void; addConstructorParameter: (ast: CsharpDocument, typeName: string, name: string, type: string, options?: FromOptions) => void; calls: Query<CsharpDocument, [callee?: string], ReturnType<typeof calls>>; getUsings: Query<CsharpDocument, [], ReturnType<typeof getUsings>>; getTypes: Query<CsharpDocument, [], ReturnType<typeof getTypes>>; }
@@ -821,13 +822,13 @@ reachable DialectSettings@dialect-settings interface: DialectSettings
   .dialect?: string | undefined
   .schema: Readonly<Record<string, SettingDeclaration>>
   .fromFile?: ((setting: string, path: string, read: ReadWorkspaceFile) => Promise<Readonly<Record<string, SettingValue>>>) | undefined
-reachable DialectWriteOps@define-dialect type: { replaceContent(content: string): Edited<Ast, Ops>; rename(newName: string, opts?: { force?: boolean; }): Edited<Ast, Ops>; move(toDir: string, opts?: { force?: boolean; }): Edited<Ast, Ops>; copy(to: string, opts?: { force?: boolean; }): Edited<Ast, Ops>; }
+reachable DialectWriteOps@define-dialect type: { replaceContent(content: string): Edited<Ast, Ops>; rename(newName: string, opts?: { conflict?: ConflictStrategy; }): Edited<Ast, Ops>; move(toDir: string, opts?: { conflict?: ConflictStrategy; }): Edited<Ast, Ops>; copy(to: string, opts?: { conflict?: ConflictStrategy; }): Edited<Ast, Ops>; }
   .replaceContent: (content: string) => Edited<Ast, Ops>
-  .rename: (newName: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
-  .move: (toDir: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
-  .copy: (to: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
+  .rename: (newName: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
+  .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
+  .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
 reachable DialectsByExtension@define-dialect type: { readonly [extension: string]: Dialect<any, OpPack<any>>; }
-reachable Directive@wire type: { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; force?: boolean; }; } | { op: "modify"; modify: { path: string; content: string; }; } | { op: "delete"; delete: { path: string; }; } | { op: "rename"; rename: { path: string; newName: string; force?: boolean; }; } | { op: "move"; move: { path: string; toDir: string; force?: boolean; }; } | { op: "copy"; copy: { from: string; to: string; force?: boolean; }; } | { op: "copyIn"; copyIn: { from: string; to: string; force?: boolean; }; }
+reachable Directive@wire type: { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; conflict?: ConflictStrategy; }; } | { op: "modify"; modify: { path: string; content: string; }; } | { op: "delete"; delete: { path: string; }; } | { op: "rename"; rename: { path: string; newName: string; conflict?: ConflictStrategy; }; } | { op: "move"; move: { path: string; toDir: string; conflict?: ConflictStrategy; }; } | { op: "copy"; copy: { from: string; to: string; conflict?: ConflictStrategy; }; } | { op: "copyIn"; copyIn: { from: string; to: string; conflict?: ConflictStrategy; }; }
   .op: "create" | "modify" | "rename" | "move" | "copy" | "copyIn" | "delete"
 reachable DocumentOption@paths interface: DocumentOption
   .document?: number | undefined
@@ -835,9 +836,9 @@ reachable Edited@define-dialect type: ReadOps & DialectWriteOps<Ast, Ops> & { mo
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<Ast, Ops>
-  .rename: (newName: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
-  .move: (toDir: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
-  .copy: (to: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
+  .rename: (newName: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
+  .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
+  .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
   .modify: (fn: (ast: Ast) => void) => Edited<Ast, Ops>
   .inspect: <R>(fn: (ast: Ast) => R) => Promise<Awaited<R>>
   .then: <TResult1, TResult2>(onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null | undefined, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null | undefined) => PromiseLike<TResult1 | TResult2>
@@ -850,9 +851,9 @@ reachable FoundHandle@handle-state interface: FoundHandle
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
-  .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+  .rename: (newName: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .move: (toDir: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .copy: (to: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
 reachable FrameDepthExceededError@invoke-error class: FrameDepthExceededError
   .limit: number
   .name: string
@@ -870,9 +871,9 @@ reachable Handle@define-dialect type: ReadOps & DialectWriteOps<Ast, Ops> & { mo
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<Ast, Ops>
-  .rename: (newName: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
-  .move: (toDir: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
-  .copy: (to: string, opts?: { force?: boolean; }) => Edited<Ast, Ops>
+  .rename: (newName: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
+  .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
+  .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
   .modify: (fn: (ast: Ast) => void) => Edited<Ast, Ops>
   .inspect: <R>(fn: (ast: Ast) => R) => Promise<Awaited<R>>
   .then: <TResult1, TResult2>(onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null | undefined, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null | undefined) => PromiseLike<TResult1 | TResult2>
@@ -881,9 +882,9 @@ reachable HandleOf@define-dialect type: D extends Dialect<infer A, infer O exten
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<unknown, OpPack<unknown>>
-  .rename: (newName: string, opts?: { force?: boolean; }) => Edited<unknown, OpPack<unknown>>
-  .move: (toDir: string, opts?: { force?: boolean; }) => Edited<unknown, OpPack<unknown>>
-  .copy: (to: string, opts?: { force?: boolean; }) => Edited<unknown, OpPack<unknown>>
+  .rename: (newName: string, opts?: { conflict?: ConflictStrategy; }) => Edited<unknown, OpPack<unknown>>
+  .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => Edited<unknown, OpPack<unknown>>
+  .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => Edited<unknown, OpPack<unknown>>
   .modify: (fn: (ast: unknown) => void) => Edited<unknown, OpPack<unknown>>
   .inspect: <R>(fn: (ast: unknown) => R) => Promise<Awaited<R>>
   .remove: () => void
@@ -1345,9 +1346,9 @@ reachable RouteHandle@define-dialect type: { [Key in K]: HandleOf<M[Key]> & { re
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<any, OpPack<any>>
-  .rename: (newName: string, opts?: { force?: boolean; }) => Edited<any, OpPack<any>>
-  .move: (toDir: string, opts?: { force?: boolean; }) => Edited<any, OpPack<any>>
-  .copy: (to: string, opts?: { force?: boolean; }) => Edited<any, OpPack<any>>
+  .rename: (newName: string, opts?: { conflict?: ConflictStrategy; }) => Edited<any, OpPack<any>>
+  .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => Edited<any, OpPack<any>>
+  .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => Edited<any, OpPack<any>>
   .modify: (fn: (ast: any) => void) => Edited<any, OpPack<any>>
   .inspect: <R>(fn: (ast: any) => R) => Promise<Awaited<R>>
   .remove: () => void
@@ -1361,9 +1362,9 @@ reachable RoutedHandle@define-dialect type: string extends P ? RouteHandle<M, ke
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => Edited<any, OpPack<any>>
-  .rename: (newName: string, opts?: { force?: boolean; }) => Edited<any, OpPack<any>>
-  .move: (toDir: string, opts?: { force?: boolean; }) => Edited<any, OpPack<any>>
-  .copy: (to: string, opts?: { force?: boolean; }) => Edited<any, OpPack<any>>
+  .rename: (newName: string, opts?: { conflict?: ConflictStrategy; }) => Edited<any, OpPack<any>>
+  .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => Edited<any, OpPack<any>>
+  .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => Edited<any, OpPack<any>>
   .modify: (fn: (ast: any) => void) => Edited<any, OpPack<any>>
   .inspect: <R>(fn: (ast: any) => R) => Promise<Awaited<R>>
   .remove: () => void
@@ -1386,7 +1387,7 @@ reachable ScaffoldArgs@expander interface: ScaffoldArgs
   .include?: string[] | undefined
   .exclude?: string[] | undefined
   .rename?: Record<string, string> | undefined
-  .force?: boolean | undefined
+  .conflict?: ConflictStrategy | undefined
   .binary?: string[] | undefined
 reachable ScalarStyle@presentation type: "plain" | "single" | "double" | "literal" | "folded"
 reachable Scope@ops type: "public" | "protected" | "private"
@@ -1488,21 +1489,21 @@ reachable WritableHandle@handle-state interface: WritableHandle
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => import("…/base-handle").WritableHandleRef
-  .rename: (newName: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .move: (toDir: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
-  .copy: (to: string, opts?: { force?: boolean; }) => import("…/base-handle").WritableHandleRef
+  .rename: (newName: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .move: (toDir: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
+  .copy: (to: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
 reachable WritableHandleRef@base-handle interface: WritableHandleRef
   .path: string
   .read: () => Promise<string | undefined>
   .replaceContent: (content: string) => WritableHandleRef
-  .rename: (newName: string, opts?: { force?: boolean; }) => WritableHandleRef
-  .move: (toDir: string, opts?: { force?: boolean; }) => WritableHandleRef
-  .copy: (to: string, opts?: { force?: boolean; }) => WritableHandleRef
+  .rename: (newName: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandleRef
+  .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandleRef
+  .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandleRef
 reachable WriteOps@base-handle interface: WriteOps
   .replaceContent: (content: string) => WritableHandleRef
-  .rename: (newName: string, opts?: { force?: boolean; }) => WritableHandleRef
-  .move: (toDir: string, opts?: { force?: boolean; }) => WritableHandleRef
-  .copy: (to: string, opts?: { force?: boolean; }) => WritableHandleRef
+  .rename: (newName: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandleRef
+  .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandleRef
+  .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandleRef
 reachable YamlNodeInfo@queries interface: YamlNodeInfo
   .value: import("…/json-value").JsonValue
   .line: number

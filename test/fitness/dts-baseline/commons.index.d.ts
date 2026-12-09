@@ -1,9 +1,10 @@
-import type { JsonValue } from "../../../domain/valueobjects/wire.ts";
+import type { ConflictStrategy, JsonValue } from "../../../domain/valueobjects/wire.ts";
 import type { FoundHandle, WritableHandle } from "../../../domain/entities/handle-state.ts";
 import { AuthoringError } from "../../../domain/valueobjects/authoring-error.ts";
 import type { AuthoringVerb, AuthoringReason, AuthoringOrigin } from "../../../domain/valueobjects/authoring-error.ts";
 import type { ScaffoldArgs } from "../../../application/usecases/scaffold/index.ts";
 export type { FoundHandle, WritableHandle };
+export type { ConflictStrategy };
 export type { GlobOptions } from "../../../domain/services/define-dialect.ts";
 export { AuthoringError };
 export type { AuthoringVerb, AuthoringReason, AuthoringOrigin };
@@ -13,6 +14,7 @@ export { find, glob, invoke, replaceContent, remove, rename, move, copy, pending
 export type { InvokeRegistry } from "../../../application/usecases/authoring-verbs/index.ts";
 export { ChildFailedError, UndeclaredCollectionError, InvokeUnavailableError, FrameDepthExceededError, UnknownSchematicError } from "../../../domain/valueobjects/invoke-error.ts";
 export { ReadTooLargeError } from "../../../domain/valueobjects/read-error.ts";
+export { DialectParseError } from "../../../domain/valueobjects/parse-error.ts";
 export type { ChildFailureReason } from "../../../domain/valueobjects/invoke-error.ts";
 /**
  * Options for the `create` author verb.
@@ -26,7 +28,7 @@ export type { ChildFailureReason } from "../../../domain/valueobjects/invoke-err
 export interface CreateOptions {
     template: string;
     options: JsonValue;
-    force?: boolean;
+    conflict?: ConflictStrategy;
 }
 /**
  * Options for the `create({ templateFile })` render request — an explicit, package-local
@@ -46,7 +48,7 @@ export interface CreateOptions {
 export interface CreateFromTemplateFileOptions {
     templateFile: string;
     options: JsonValue;
-    force?: boolean;
+    conflict?: ConflictStrategy;
 }
 /**
  * Schedules a file-creation directive and returns a `WritableHandle` for chaining.
@@ -57,9 +59,10 @@ export interface CreateFromTemplateFileOptions {
  * SEAM-01 (REQ-01): a generic type parameter `S` narrows `options` from the bare
  * `JsonValue` to the schema's keys at the type level only — the runtime body is unchanged.
  *
- * Creating over an existing file is rejected at the engine seam unless
- * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
- * rejected Session throws `AuthoringError`.
+ * Creating over a file that already exists in the workspace is rejected unless the create
+ * declares a `conflict` strategy (E-4): `"error"` (the default) rejects, `"overwrite"`
+ * replaces the file and `"keep-existing"` leaves it untouched. A path this run created is
+ * not in conflict: the later claim wins. A rejected Session throws `AuthoringError`.
  *
  * `templateFile` is a THIRD overload (REQ-FEH-01): pass a package-local path instead of an
  * inline `template` string — its content is read at emission time and becomes the
@@ -93,7 +96,7 @@ export declare function create<S>(path: string, opts: {
     options: {
         [K in keyof S]: S[K];
     };
-    force?: boolean;
+    conflict?: ConflictStrategy;
 }): WritableHandle;
 export declare function create(path: string, opts: CreateOptions): WritableHandle;
 export declare function create(path: string, opts: CreateFromTemplateFileOptions): WritableHandle;
@@ -101,7 +104,7 @@ export declare function create(path: string, opts: CreateFromTemplateFileOptions
  * Author-facing options for the `scaffold` verb — walks a package-local folder and mirrors
  * it into the target tree. `from`/`to` are mandatory. `options` defaults `{}`, `include`
  * defaults to matching everything, `exclude` defaults to matching nothing (`exclude` wins
- * on overlap), `rename` defaults to no remap, `force` defaults `false`.
+ * on overlap), `rename` defaults to no remap, `conflict` defaults to `"error"`.
  *
  * @example
  * const opts: ScaffoldOptions = {
@@ -122,8 +125,8 @@ export type ScaffoldOptions = ScaffoldArgs;
  * copy: one that is not valid UTF-8 text (with a `binary: [...]` suggestion), one too large
  * for one emit frame (naming its size), or one both `.template`-marked and declared binary. A `from` folder with zero entries
  * no-ops silently; `include`/`exclude` eliminating every entry rejects fail-loud, naming
- * the filters (REQ-FSC-04 — two distinct outcomes, never collapsed). `force` (default
- * `false`) passes through unchanged to every emitted directive, no per-file override
+ * the filters (REQ-FSC-04 — two distinct outcomes, never collapsed). `conflict` (default
+ * `"error"`) passes through unchanged to every emitted directive, no per-file override
  * (REQ-FSC-06). Two or more sources collapsing to the same destination reject fail-loud,
  * naming every offending source (REQ-FSC-08). Only usable inside a
  * factory invocation started with packageDir — there is no resolution anchor to walk a
@@ -167,9 +170,10 @@ export declare function scaffold(args: ScaffoldOptions): void;
  * (`content-classification` REQ-CCL-04). Contrast with tree→tree `copy`: `copyIn`'s source
  * is a PACKAGE-LOCAL path read at emission time, not an existing tree entry.
  *
- * `from`/`to` are mandatory; `force` defaults `false`. A missing `from`/`to` rejects
- * fail-loud before any emission (REQ-FEH-04.1/.2). Collision without `force` rejects;
- * `force: true` overwrites (`by-reference-copy-wire` REQ-BRC-05). Only usable inside a
+ * `from`/`to` are mandatory; `conflict` defaults to `"error"`. A missing `from`/`to` rejects
+ * fail-loud before any emission (REQ-FEH-04.1/.2). A destination that already exists in the
+ * workspace rejects under `"error"`, is replaced under `"overwrite"` and is left untouched
+ * under `"keep-existing"` (E-4, `by-reference-copy-wire` REQ-BRC-05). Only usable inside a
  * factory invocation started with packageDir — there is no resolution anchor to read a
  * package-local file against otherwise (`invalid-input`, never a cwd fallback).
  *
@@ -183,7 +187,7 @@ export declare function scaffold(args: ScaffoldOptions): void;
  * copyIn("assets/logo.svg", "src/generated/logo.svg");
  */
 export declare function copyIn(from: string, to: string, opts?: {
-    force?: boolean;
+    conflict?: ConflictStrategy;
 }): void;
 import type { PendingDirective } from "../../../application/usecases/pending-directives/render.ts";
 export type { PendingDirective };

@@ -10,7 +10,7 @@
         "pathTemplate": "out/a.ts",
         "template": "export const a = 1;\n",
         "options": {},
-        "force": false
+        "conflict": "error"
       }
     ]
   },

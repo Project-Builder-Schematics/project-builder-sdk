@@ -14,7 +14,7 @@
           "visibility": "public",
           "withTests": true
         },
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "create",
@@ -25,7 +25,7 @@
           "visibility": "public",
           "withTests": true
         },
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "create",
@@ -36,13 +36,13 @@
           "visibility": "public",
           "withTests": true
         },
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "copyIn",
         "from": "assets/logo.png",
         "to": "generated/assets/logo.png",
-        "force": false
+        "conflict": "error"
       },
       {
         "op": "create",
@@ -51,7 +51,7 @@
         "options": {
           "name": "Widgets"
         },
-        "force": false
+        "conflict": "error"
       }
     ]
   },

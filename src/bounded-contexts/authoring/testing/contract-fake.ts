@@ -1,14 +1,15 @@
 // FAKE-01..06 (S-002 full fidelity): seeded flat in-memory tree, single-phase eager apply.
 // Tree-first read: staged content takes precedence over the seed.
 // served:"tree"|"disk" is fake-internal test state (lastServed), never in the EngineClient.read return.
-// Force semantics (FAKE-04): effective = envelope.force OR op.force.
-// E-3/E-4/X2 (engine#227): create/rename/move/copy over a workspace file → collision unless
-// effective; over a path the Run created, the last claim wins. An Instruction on a path absent
+// Conflict strategy (E-4): create/rename/move/copy/copyIn over a workspace file → the op's `conflict`
+// decides (`error` is the default and rejects, `overwrite` replaces, `keep-existing` skips the op);
+// over a path the Run created, the last claim wins.
+// E-3/X2 (engine#227): An Instruction on a path absent
 // from the tree as it is now (never staged, deleted, moved away) → not-found, delete included.
 
 import { posix as path } from "node:path";
 import type { EngineClient, InvokeInputs } from "../domain/ports/engine-client.ts";
-import type { Batch, Directive } from "../domain/valueobjects/wire.ts";
+import type { Batch, ConflictStrategy, Directive } from "../domain/valueobjects/wire.ts";
 import { InvokeUnavailableError } from "../domain/valueobjects/invoke-error.ts";
 import { exceedsEmitBatchBudget } from "../domain/valueobjects/wire.ts";
 import { EMIT_BATCH_BUDGET_BYTES, EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES, SOURCE_READ_CAP_BYTES } from "../../../shared-kernel/batch-cap.ts";
@@ -19,7 +20,7 @@ import { deepEqual } from "../../../platform/deep-equal.ts";
 import {
   CONTRACT_FAKE_PREFIX,
   ALREADY_EXISTS,
-  USE_FORCE_TO_OVERWRITE,
+  DECLARE_CONFLICT_OVERWRITE,
   NOT_FOUND,
   EXCEEDS_SIZE_CAP,
   ROUND_TRIP_FIDELITY_CHECK,
@@ -113,7 +114,7 @@ export class ContractFake implements EngineClient {
     }
 
     for (const [index, directive] of batch.instructions.entries()) {
-      this.#apply(directive, batch.force, index);
+      this.#apply(directive, index);
     }
   }
 
@@ -213,36 +214,33 @@ export class ContractFake implements EngineClient {
     return this.#seed[p]!;
   }
 
-  // FAKE-04: envelope force wins over an absent/false op-level force.
-  #effectiveForce(envelopeForce: boolean, opForce: boolean | undefined): boolean {
-    return envelopeForce || (opForce ?? false);
-  }
-
   #requireExists(target: string, label: string, pos: { failedIndex: number; appliedCount: number }): void {
     if (!this.#exists(target)) {
       throw new EmitRejection("not-found", `${CONTRACT_FAKE_PREFIX} ${label} ${NOT_FOUND}: "${target}"`, pos);
     }
   }
 
-  // E-4: only a workspace file the Run did not create is protected by the default strategy;
-  // a path the Run created, copied or moved onto is a free destination, and the last claim wins.
-  #rejectIfCollides(
+  // E-4: only a workspace file the Run did not create is in conflict; a path the Run created,
+  // copied or moved onto is a free destination, and the last claim wins. In conflict, the
+  // Instruction's strategy decides: `overwrite` goes on, `keep-existing` skips the Instruction,
+  // and `error` (the default) rejects.
+  #proceedPastConflict(
     target: string,
-    effective: boolean,
+    strategy: ConflictStrategy | undefined,
     label: string,
     pos: { failedIndex: number; appliedCount: number }
-  ): void {
-    if (this.#workspaceOwned(target) && !effective) {
-      throw new EmitRejection(
-        "collision",
-        `${CONTRACT_FAKE_PREFIX} ${label} ${ALREADY_EXISTS} (${USE_FORCE_TO_OVERWRITE})`,
-        pos
-      );
-    }
+  ): boolean {
+    if (!this.#workspaceOwned(target) || strategy === "overwrite") return true;
+    if (strategy === "keep-existing") return false;
+    throw new EmitRejection(
+      "collision",
+      `${CONTRACT_FAKE_PREFIX} ${label} ${ALREADY_EXISTS} (${DECLARE_CONFLICT_OVERWRITE})`,
+      pos
+    );
   }
 
-  // E-4: a present path's origin is the Run unless it came from the workspace; a modify or a
-  // forced overwrite keeps it.
+  // E-4: a present path's origin is the Run unless it came from the workspace; a modify or an
+  // overwrite keeps it.
   #isRun(p: string): boolean {
     return this.#meta.get(p)?.run ?? !this.#workspace.has(p);
   }
@@ -333,13 +331,12 @@ export class ContractFake implements EngineClient {
   // `index` is this directive's position in the batch — every earlier directive already
   // applied (eager array-order apply), so a throw HERE means `appliedCount === index`
   // (emit-rejection-metadata REQ-ERM-01). A rejected directive changes nothing.
-  #apply(directive: Directive, envelopeForce: boolean, index: number): void {
+  #apply(directive: Directive, index: number): void {
     const pos = { failedIndex: index, appliedCount: index };
 
     if (directive.op === "create") {
-      const { pathTemplate, template, force: opForce } = directive.create;
-      const effective = this.#effectiveForce(envelopeForce, opForce);
-      this.#rejectIfCollides(pathTemplate, effective, `create collision — "${pathTemplate}"`, pos);
+      const { pathTemplate, template, conflict } = directive.create;
+      if (!this.#proceedPastConflict(pathTemplate, conflict, `create collision — "${pathTemplate}"`, pos)) return;
       // The fake stores the template as content; rendering is the engine's concern.
       this.#land(pathTemplate, template, {});
       return;
@@ -363,26 +360,24 @@ export class ContractFake implements EngineClient {
     }
 
     if (directive.op === "rename") {
-      const { path: src, newName, force: opForce } = directive.rename;
+      const { path: src, newName, conflict } = directive.rename;
       this.#requireExists(src, "rename source", pos);
       const dir = path.dirname(src);
       const dst = dir === "." ? newName : path.join(dir, newName);
-      const effective = this.#effectiveForce(envelopeForce, opForce);
-      this.#rejectIfCollides(dst, effective, `rename collision — destination "${dst}"`, pos);
+      if (!this.#proceedPastConflict(dst, conflict, `rename collision — destination "${dst}"`, pos)) return;
       this.#move(src, dst, `rename collision — destination "${dst}"`, pos);
       return;
     }
 
     if (directive.op === "copy") {
-      const { from, to, force: opForce } = directive.copy;
+      const { from, to, conflict } = directive.copy;
       this.#requireExists(from, "copy source", pos);
       // COPY-SRC-MOVE-DST: the commit renames after it copies, so a move destination's bytes
       // are not on the disk when the copy reads them.
       if (this.#meta.get(from)?.movedFrom !== undefined) {
         throw new EmitRejection("collision", `${CONTRACT_FAKE_PREFIX} copy source "${from}" ${MOVE_DESTINATION_SOURCE}`, pos);
       }
-      const effective = this.#effectiveForce(envelopeForce, opForce);
-      this.#rejectIfCollides(to, effective, `copy collision — destination "${to}"`, pos);
+      if (!this.#proceedPastConflict(to, conflict, `copy collision — destination "${to}"`, pos)) return;
       const ref = this.#referenceOf(from);
       this.#rejectCycle(to, ref, `copy collision — destination "${to}"`, pos);
       this.#land(to, this.#getContent(from), ref === undefined ? {} : { ref });
@@ -396,22 +391,20 @@ export class ContractFake implements EngineClient {
     // no simulation surface ever materializes by-reference bytes) — only the destination
     // collision is checked, mirroring `create`'s own collision semantics (REQ-BRC-05).
     if (directive.op === "copyIn") {
-      const { to, force: opForce } = directive.copyIn;
-      const effective = this.#effectiveForce(envelopeForce, opForce);
-      this.#rejectIfCollides(to, effective, `copyIn collision — destination "${to}"`, pos);
+      const { to, conflict } = directive.copyIn;
+      this.#proceedPastConflict(to, conflict, `copyIn collision — destination "${to}"`, pos);
       return;
     }
 
     if (directive.op === "move") {
-      const { path: src, toDir, force: opForce } = directive.move;
+      const { path: src, toDir, conflict } = directive.move;
       this.#requireExists(src, "move source", pos);
       const base = path.basename(src);
       // Use path.join to normalize trailing-slash toDir (e.g. "lib/" → "lib/foo.ts").
       const dst = path.join(toDir, base);
       // ADR-0017 self-move identity amendment: dst === src is a file-preserving success.
       if (dst === src) return;
-      const effective = this.#effectiveForce(envelopeForce, opForce);
-      this.#rejectIfCollides(dst, effective, `move collision — destination "${dst}"`, pos);
+      if (!this.#proceedPastConflict(dst, conflict, `move collision — destination "${dst}"`, pos)) return;
       this.#move(src, dst, `move collision — destination "${dst}"`, pos);
       return;
     }

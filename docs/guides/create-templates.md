@@ -84,18 +84,26 @@ Recorded batches from `@pbuilder/sdk/testing` show these values as you passed th
 on `options.methods` in a test sees the native array you passed,
 `[{ name: "load" }, { name: "save" }]`, copied when `create` was called.
 
-### Overwrite behavior (`force`)
+### When the target file already exists (`conflict`)
 
-`force` is **not** part of a template — it's a flag that controls what happens when the target
-file already exists:
+`conflict` is **not** part of a template — it's an option on one `create()` that decides what
+happens when the target file already exists in the workspace:
 
-- **Default (no force):** a collision is an error. Zero files written, the existing file is
-  untouched.
-- **Per-operation force:** pass `{ force: true }` to that `create()` and that file is
-  overwritten.
+- **`"error"` (the default):** a create onto an existing file fails with `path-collision`.
+  Zero files are written and the existing file is untouched.
+- **`"overwrite"`:** the create replaces the existing file.
+- **`"keep-existing"`:** the create does not happen and the existing file stays as it is.
 
-The engine wire also carries a run-wide force ("overwrite everything"), but the v1 author
-surface does not expose it — in v1, force is always a per-operation decision.
+A create onto an existing file therefore fails unless it declares `conflict: "overwrite"` or
+`conflict: "keep-existing"`:
+
+```ts
+create("src/index.ts", { template: "export {};", options: {}, conflict: "overwrite" });
+```
+
+The strategy belongs to that one instruction. There is no run-wide setting, and a path the
+run created itself is never in conflict: a later write to it replaces it. `force` no longer
+exists; replace `force: true` with `conflict: "overwrite"`.
 
 ### What the SDK does — and does not — do
 
@@ -480,4 +488,5 @@ matter of reading the position, not hunting.
 - **data context** — the whole `options` object as one render sees it.
 - **pipe** — one of the 7 case/word transforms. Built-in operators (`eq`, `len`, …) are not
   pipes, even though they look similar.
-- **force** — the overwrite flag; not part of the template language.
+- **conflict** — the option that decides what a create does when its target file exists; not
+  part of the template language.

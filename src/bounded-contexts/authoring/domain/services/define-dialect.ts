@@ -14,6 +14,7 @@
 
 import { basename } from "node:path";
 import type { ReadOps } from "../entities/base-handle.ts";
+import type { ConflictStrategy } from "../valueobjects/wire.ts";
 import { createDialectHandle } from "../entities/dialect-handle.ts";
 import type { Session } from "../aggregates/session/session.ts";
 import { currentRun } from "./run-context.ts";
@@ -92,9 +93,9 @@ type OpMethods<Ast, Ops extends OpPack<Ast>> = {
 // chains keep the thenable dialect return (ADR-0037 clause 1b).
 type DialectWriteOps<Ast, Ops extends OpPack<Ast>> = {
   replaceContent(content: string): Edited<Ast, Ops>;
-  rename(newName: string, opts?: { force?: boolean }): Edited<Ast, Ops>;
-  move(toDir: string, opts?: { force?: boolean }): Edited<Ast, Ops>;
-  copy(to: string, opts?: { force?: boolean }): Edited<Ast, Ops>;
+  rename(newName: string, opts?: { conflict?: ConflictStrategy }): Edited<Ast, Ops>;
+  move(toDir: string, opts?: { conflict?: ConflictStrategy }): Edited<Ast, Ops>;
+  copy(to: string, opts?: { conflict?: ConflictStrategy }): Edited<Ast, Ops>;
 };
 
 // The open, awaitable dialect handle (ADR-0010, ADR-0037, ADR-0050). Awaitable via

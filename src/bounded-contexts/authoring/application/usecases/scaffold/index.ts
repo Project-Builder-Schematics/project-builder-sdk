@@ -6,8 +6,8 @@
 
 import { currentContext, requirePackageAnchors } from "../run-factory/context.ts";
 import { invalidInput } from "../../../domain/valueobjects/authoring-error.ts";
-import { forceEntry } from "../../../domain/services/directive-factory.ts";
-import type { JsonValue } from "../../../domain/valueobjects/wire.ts";
+import { conflictEntry } from "../../../domain/services/directive-factory.ts";
+import type { ConflictStrategy, JsonValue } from "../../../domain/valueobjects/wire.ts";
 import { validateSourceLexical, statSourceForRead, validateDestinationLexical } from "./path-guards.ts";
 import { classifyTransport } from "./classify-transport.ts";
 
@@ -54,13 +54,13 @@ export { isSniffableText } from "./classify-transport.ts";
  * reason `invalid-input` via the pinned templateFile message pair (these are
  * RENDER-REQUEST failures, distinct from the source-* containment/existence failures).
  *
- * `destPath`/`options`/`force` are the SAME `pathTemplate`/`options`/`force` the caller
+ * `destPath`/`options`/`conflict` are the SAME `pathTemplate`/`options`/`conflict` the caller
  * (`commons/index.ts`'s `create({templateFile})` handler) will put on the `create`
  * directive it builds from this call's return value — threaded through so the CCL-02
  * budget gate below measures the PROSPECTIVE DIRECTIVE, matching the emit authority,
  * never the template content alone.
  */
-export function readTemplateFile(relPath: string, destPath: string, options: JsonValue, force?: boolean): string {
+export function readTemplateFile(relPath: string, destPath: string, options: JsonValue, conflict?: ConflictStrategy): string {
   const { packageDir, files } = requirePackageAnchors(noResolutionAnchorMessage(relPath));
   validateSourceLexical(relPath);
   return classifyTransport({
@@ -70,7 +70,7 @@ export function readTemplateFile(relPath: string, destPath: string, options: Jso
     isTemplateMarked: false,
     destPath,
     options,
-    force,
+    conflict,
     failMessages: {
       binary: templateFileBinaryMessage(relPath),
       oversized: templateFileOversizedMessage(relPath),
@@ -102,7 +102,7 @@ function noResolutionAnchorForCopyInMessage(): string {
  * (`package-source-io-hygiene` REQ-PSH-01/02, `by-reference-copy-wire` REQ-BRC-06);
  * content is never read (`copyIn` never classifies, REQ-FEH-03).
  */
-export function runCopyIn(args: { from: string | undefined; to: string | undefined; force?: boolean }): void {
+export function runCopyIn(args: { from: string | undefined; to: string | undefined; conflict?: ConflictStrategy }): void {
   if (args.from === undefined) {
     throw invalidInput(missingCopyInArgMessage("from"));
   }
@@ -119,5 +119,5 @@ export function runCopyIn(args: { from: string | undefined; to: string | undefin
   validateSourceLexical(args.from);
   statSourceForRead({ files, packageDir, relPath: args.from });
 
-  session.buffer(factory.copyIn({ from: args.from, to: args.to, ...forceEntry(args.force) }));
+  session.buffer(factory.copyIn({ from: args.from, to: args.to, ...conflictEntry(args.conflict, "copyIn", args.from) }));
 }

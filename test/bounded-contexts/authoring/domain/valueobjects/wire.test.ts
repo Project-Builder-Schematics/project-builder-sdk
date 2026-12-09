@@ -83,7 +83,7 @@ describe("REQ-WPS-04.1 (spec V4) — exceedsEmitBatchBudget, the deterministic o
 describe("serializedBatchSize delegates to serializedBatchBytes (single source, no drift)", () => {
   it("returns the identical byte count serializedBatchBytes would compute for the same envelope", () => {
     const instructions = [{ op: "delete" as const, delete: { path: "a.ts" } }];
-    const batch = { protocolVersion: 1 as const, force: false, instructions };
+    const batch = { protocolVersion: 1 as const, instructions };
     expect(serializedBatchSize(instructions)).toEqual(serializedBatchBytes(batch));
   });
 });

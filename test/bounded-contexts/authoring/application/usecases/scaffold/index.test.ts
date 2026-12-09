@@ -55,7 +55,7 @@ describe("REQ-FSC-01.3 — missing mandatory 'to' rejects before any directory r
 });
 
 describe("REQ-FSC-01.2 — optional args default correctly", () => {
-  it("a call with only from/to scaffolds both files with no filtering, no rename, force: false", async () => {
+  it("a call with only from/to scaffolds both files with no filtering, no rename, no conflict strategy", async () => {
     const dir = scratchDir();
     mkdirSync(join(dir, "files"));
     writeFileSync(join(dir, "files", "a.ts"), "A", "utf-8");

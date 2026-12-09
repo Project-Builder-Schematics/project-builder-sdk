@@ -35,11 +35,11 @@ function normalizeDirective(d: Directive): NormativeDirective {
       pathTemplate: d.create.pathTemplate,
       template: embedTemplate(d.create.template),
       options: d.create.options,
-      force: d.create.force ?? false,
+      conflict: d.create.conflict ?? "error",
     };
   }
   if (d.op === "copyIn") {
-    return { op: "copyIn", from: d.copyIn.from, to: d.copyIn.to, force: d.copyIn.force ?? false };
+    return { op: "copyIn", from: d.copyIn.from, to: d.copyIn.to, conflict: d.copyIn.conflict ?? "error" };
   }
   throw new Error(
     `ir-transcript: directive op "${d.op}" is outside this capture module's scope (create/copyIn only, ITC-05)`

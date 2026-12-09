@@ -2,7 +2,7 @@
  * REQ-ATH-16 (S-005, design §Test Derivation): the fake (`ContractFake`) and the
  * conformance kit's own `run-vehicle.ts` transport MUST agree on the ACCEPT/REJECT
  * verdict for the SAME by-reference (`copyIn`) fixture set — valid, missing-source,
- * collision without/with force (REQ-ATH-16.1).
+ * collision without/with conflict overwrite (REQ-ATH-16.1).
  *
  * Verdict, not reason: `run-vehicle.ts` is architecturally BARRED from importing
  * `EmitRejection`/`EngineClient` (FIT-10's structural port guard, `fit-10-engine-client-
@@ -100,7 +100,7 @@ describe("REQ-ATH-16.1 — fake/vehicle parity across the SAME copyIn fixture se
     expect(vehicleResult).toEqual({ verdict: "rejected", reason: "source-not-found" });
   });
 
-  it("collision without force (destination already exists): both surfaces reject", async () => {
+  it("collision without a conflict strategy (destination already exists): both surfaces reject", async () => {
     const dir = scratchDir();
     writeFileSync(`${dir}/asset.svg`, "<svg/>", "utf-8");
 
@@ -118,18 +118,18 @@ describe("REQ-ATH-16.1 — fake/vehicle parity across the SAME copyIn fixture se
     expect(vehicleResult.verdict).toEqual("rejected");
   });
 
-  it("collision with force: true (destination already exists): both surfaces accept (overwrite)", async () => {
+  it("collision with conflict overwrite (destination already exists): both surfaces accept (overwrite)", async () => {
     const dir = scratchDir();
     writeFileSync(`${dir}/asset.svg`, "<svg/>", "utf-8");
 
     const fake = new ContractFake({ seed: { "dest/asset.svg": "already here" } });
     const fakeResult = await driveVerdict(fake, dir, () => {
-      copyIn("asset.svg", "dest/asset.svg", { force: true });
+      copyIn("asset.svg", "dest/asset.svg", { conflict: "overwrite" });
     });
 
     const { client: vehicle } = createRunVehicle({ "dest/asset.svg": "already here" });
     const vehicleResult = await driveVerdict(vehicle, dir, () => {
-      copyIn("asset.svg", "dest/asset.svg", { force: true });
+      copyIn("asset.svg", "dest/asset.svg", { conflict: "overwrite" });
     });
 
     expect(fakeResult.verdict).toEqual("accepted");

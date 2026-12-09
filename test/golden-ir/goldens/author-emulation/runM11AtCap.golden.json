@@ -2,13 +2,12 @@
   "emitted": [
     {
       "protocolVersion": 1,
-      "force": false,
       "instructions": [
         {
           "op": "create",
           "create": {
             "pathTemplate": "m11-at-cap.txt",
-            "template": "<sha256:6633e98f4fe7f051973750f2b64b12a4d36ace530abc688194f8b3977e6d8a5f:67108644>",
+            "template": "<sha256:6b360f577ef3789ee53592599f9d17225de24979f6aa6a8659c69e32a963d773:67108658>",
             "options": {}
           }
         }
@@ -16,7 +15,6 @@
     },
     {
       "protocolVersion": 1,
-      "force": false,
       "instructions": [
         {
           "op": "create",

@@ -1,7 +1,7 @@
 // Author surface: positional + trailing options, frozen public API (KIT-03/SKEL-01/KIT-04).
 // No AST imports. All handle write-ops wired (S-003).
 
-import type { JsonValue } from "../../../domain/valueobjects/wire.ts";
+import type { ConflictStrategy, JsonValue } from "../../../domain/valueobjects/wire.ts";
 import * as verbs from "../../../application/usecases/authoring-verbs/index.ts";
 import type { FoundHandle, WritableHandle } from "../../../domain/entities/handle-state.ts";
 import { AuthoringError } from "../../../domain/valueobjects/authoring-error.ts";
@@ -10,6 +10,7 @@ import { readTemplateFile, runScaffold, runCopyIn } from "../../../application/u
 import type { ScaffoldArgs } from "../../../application/usecases/scaffold/index.ts";
 
 export type { FoundHandle, WritableHandle };
+export type { ConflictStrategy };
 export type { GlobOptions } from "../../../domain/services/define-dialect.ts";
 // ADR-0023: AuthoringError (+ its supporting types) is an author-facing DATA type, not
 // kit MACHINERY (the port, the session, the directive factory stay unexported) — it
@@ -46,7 +47,7 @@ export type { ChildFailureReason } from "../../../domain/valueobjects/invoke-err
 export interface CreateOptions {
   template: string;
   options: JsonValue;
-  force?: boolean;
+  conflict?: ConflictStrategy;
 }
 
 /**
@@ -67,10 +68,10 @@ export interface CreateOptions {
 export interface CreateFromTemplateFileOptions {
   templateFile: string;
   options: JsonValue;
-  force?: boolean;
+  conflict?: ConflictStrategy;
 }
 
-const CREATE_OPTION_KEYS = new Set(["template", "templateFile", "options", "force"]);
+const CREATE_OPTION_KEYS = new Set(["template", "templateFile", "options", "conflict"]);
 
 function createRejection(path: string, message: string): AuthoringError {
   return new AuthoringError({ verb: "create", path, reason: "invalid-input", appliedCount: 0, message });
@@ -84,7 +85,7 @@ function assertCreateOptionKeys(path: string, opts: unknown): void {
   const unknown = keys.filter((key) => !CREATE_OPTION_KEYS.has(key));
   if (unknown.length > 0) {
     const named = unknown.map((key) => `the option ${JSON.stringify(key)} is not one create accepts`).join("; ");
-    throw createRejection(path, `invalid input: ${call}: ${named}; it takes "template" or "templateFile", "options" and "force"`);
+    throw createRejection(path, `invalid input: ${call}: ${named}; it takes "template" or "templateFile", "options" and "conflict"`);
   }
   if (keys.includes("template") === keys.includes("templateFile")) {
     throw createRejection(path, `invalid input: ${call}: create needs exactly one of "template" and "templateFile"`);
@@ -100,9 +101,10 @@ function assertCreateOptionKeys(path: string, opts: unknown): void {
  * SEAM-01 (REQ-01): a generic type parameter `S` narrows `options` from the bare
  * `JsonValue` to the schema's keys at the type level only — the runtime body is unchanged.
  *
- * Creating over an existing file is rejected at the engine seam unless
- * `{ force: true }` is passed (overwrite-on-collision, ADR-0017 fail-closed) — a
- * rejected Session throws `AuthoringError`.
+ * Creating over a file that already exists in the workspace is rejected unless the create
+ * declares a `conflict` strategy (E-4): `"error"` (the default) rejects, `"overwrite"`
+ * replaces the file and `"keep-existing"` leaves it untouched. A path this run created is
+ * not in conflict: the later claim wins. A rejected Session throws `AuthoringError`.
  *
  * `templateFile` is a THIRD overload (REQ-FEH-01): pass a package-local path instead of an
  * inline `template` string — its content is read at emission time and becomes the
@@ -133,14 +135,14 @@ function assertCreateOptionKeys(path: string, opts: unknown): void {
  */
 export function create<S>(
   path: string,
-  opts: { template: string; options: { [K in keyof S]: S[K] }; force?: boolean }
+  opts: { template: string; options: { [K in keyof S]: S[K] }; conflict?: ConflictStrategy }
 ): WritableHandle;
 export function create(path: string, opts: CreateOptions): WritableHandle;
 export function create(path: string, opts: CreateFromTemplateFileOptions): WritableHandle;
 export function create(path: string, opts: CreateOptions | CreateFromTemplateFileOptions): WritableHandle {
   assertCreateOptionKeys(path, opts);
   return verbs.create(path, opts, (options) =>
-    "templateFile" in opts ? readTemplateFile(opts.templateFile, path, options, opts.force) : opts.template
+    "templateFile" in opts ? readTemplateFile(opts.templateFile, path, options, opts.conflict) : opts.template
   );
 }
 
@@ -148,7 +150,7 @@ export function create(path: string, opts: CreateOptions | CreateFromTemplateFil
  * Author-facing options for the `scaffold` verb — walks a package-local folder and mirrors
  * it into the target tree. `from`/`to` are mandatory. `options` defaults `{}`, `include`
  * defaults to matching everything, `exclude` defaults to matching nothing (`exclude` wins
- * on overlap), `rename` defaults to no remap, `force` defaults `false`.
+ * on overlap), `rename` defaults to no remap, `conflict` defaults to `"error"`.
  *
  * @example
  * const opts: ScaffoldOptions = {
@@ -170,8 +172,8 @@ export type ScaffoldOptions = ScaffoldArgs;
  * copy: one that is not valid UTF-8 text (with a `binary: [...]` suggestion), one too large
  * for one emit frame (naming its size), or one both `.template`-marked and declared binary. A `from` folder with zero entries
  * no-ops silently; `include`/`exclude` eliminating every entry rejects fail-loud, naming
- * the filters (REQ-FSC-04 — two distinct outcomes, never collapsed). `force` (default
- * `false`) passes through unchanged to every emitted directive, no per-file override
+ * the filters (REQ-FSC-04 — two distinct outcomes, never collapsed). `conflict` (default
+ * `"error"`) passes through unchanged to every emitted directive, no per-file override
  * (REQ-FSC-06). Two or more sources collapsing to the same destination reject fail-loud,
  * naming every offending source (REQ-FSC-08). Only usable inside a
  * factory invocation started with packageDir — there is no resolution anchor to walk a
@@ -218,9 +220,10 @@ export function scaffold(args: ScaffoldOptions): void {
  * (`content-classification` REQ-CCL-04). Contrast with tree→tree `copy`: `copyIn`'s source
  * is a PACKAGE-LOCAL path read at emission time, not an existing tree entry.
  *
- * `from`/`to` are mandatory; `force` defaults `false`. A missing `from`/`to` rejects
- * fail-loud before any emission (REQ-FEH-04.1/.2). Collision without `force` rejects;
- * `force: true` overwrites (`by-reference-copy-wire` REQ-BRC-05). Only usable inside a
+ * `from`/`to` are mandatory; `conflict` defaults to `"error"`. A missing `from`/`to` rejects
+ * fail-loud before any emission (REQ-FEH-04.1/.2). A destination that already exists in the
+ * workspace rejects under `"error"`, is replaced under `"overwrite"` and is left untouched
+ * under `"keep-existing"` (E-4, `by-reference-copy-wire` REQ-BRC-05). Only usable inside a
  * factory invocation started with packageDir — there is no resolution anchor to read a
  * package-local file against otherwise (`invalid-input`, never a cwd fallback).
  *
@@ -233,8 +236,8 @@ export function scaffold(args: ScaffoldOptions): void {
  * @example
  * copyIn("assets/logo.svg", "src/generated/logo.svg");
  */
-export function copyIn(from: string, to: string, opts?: { force?: boolean }): void {
-  runCopyIn({ from, to, force: opts?.force });
+export function copyIn(from: string, to: string, opts?: { conflict?: ConflictStrategy }): void {
+  runCopyIn({ from, to, conflict: opts?.conflict });
 }
 
 // --- Stage 3: pending Directives exposure (REQ-DRE-01..04) ---

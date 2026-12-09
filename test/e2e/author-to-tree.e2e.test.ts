@@ -31,7 +31,7 @@ describe("e2e — author-to-tree (pyramid REQ-04.1)", () => {
     expect(fake.committedTree()).toEqual(golden);
   });
 
-  it("move with force overwrites an existing destination — golden end-state (REQ-KIT-03.*, REQ-FAKE-04.m1-m3)", async () => {
+  it("move with conflict overwrite overwrites an existing destination — golden end-state (REQ-KIT-03.*, REQ-FAKE-04.m1-m3)", async () => {
     const fake = new ContractFake({
       seed: {
         "src/utils/helper.ts": "export const helper = 1;",
@@ -40,7 +40,7 @@ describe("e2e — author-to-tree (pyramid REQ-04.1)", () => {
     });
 
     const run = defineFactory<void>(async () => {
-      const moved = move("src/utils/helper.ts", "src/shared", { force: true });
+      const moved = move("src/utils/helper.ts", "src/shared", { conflict: "overwrite" });
       // Observable via the public read surface, not just the committed golden below:
       // the destination carries the moved source's content, and the source no longer
       // resolves (read() flushes the pending move directive before delegating).

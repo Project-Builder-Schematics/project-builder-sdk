@@ -38,47 +38,47 @@ describe("DirectiveFactory.create", () => {
     }
   });
 
-  it("includes force when provided", () => {
+  it("includes conflict when provided", () => {
     const factory = new DirectiveFactory();
     const directive = factory.create({
       pathTemplate: "a.ts",
       template: "",
       options: {},
-      force: true,
+      conflict: "overwrite",
     });
 
     if (directive.op === "create") {
-      expect(directive.create.force).toEqual(true);
+      expect(directive.create.conflict).toEqual("overwrite");
     }
   });
 
-  it("omits force key when not provided", () => {
+  it("omits conflict key when not provided", () => {
     const factory = new DirectiveFactory();
     const directive = factory.create({ pathTemplate: "a.ts", template: "", options: {} });
 
     if (directive.op === "create") {
-      expect("force" in directive.create).toEqual(false);
+      expect("conflict" in directive.create).toEqual(false);
     }
   });
 });
 
-describe("DirectiveFactory.move (REQ-KIT-03.1 — force threading)", () => {
-  it("threads force:true from MoveArgs to the wire directive", () => {
+describe("DirectiveFactory.move (REQ-KIT-03.1 — conflict threading)", () => {
+  it("threads conflict overwrite from MoveArgs to the wire directive", () => {
     const factory = new DirectiveFactory();
-    const directive = factory.move({ path: "src/foo.ts", toDir: "lib", force: true });
+    const directive = factory.move({ path: "src/foo.ts", toDir: "lib", conflict: "overwrite" });
 
     expect(directive).toEqual({
       op: "move",
-      move: { path: "src/foo.ts", toDir: "lib", force: true },
+      move: { path: "src/foo.ts", toDir: "lib", conflict: "overwrite" },
     });
   });
 
-  it("omits force key when not provided (REQ-KIT-03.3)", () => {
+  it("omits conflict key when not provided (REQ-KIT-03.3)", () => {
     const factory = new DirectiveFactory();
     const directive = factory.move({ path: "src/foo.ts", toDir: "lib" });
 
     if (directive.op === "move") {
-      expect("force" in directive.move).toEqual(false);
+      expect("conflict" in directive.move).toEqual(false);
     }
   });
 });

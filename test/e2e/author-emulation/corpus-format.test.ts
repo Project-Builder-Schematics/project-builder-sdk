@@ -37,7 +37,7 @@ describe("corpus-format — chunk-boundary-only difference is not NORMATIVE drif
       slug: "infra-skeleton",
       normative: {
         outcome: "committed",
-        directives: [{ op: "create", pathTemplate: "a.ts", template: "x", options: {}, force: false }],
+        directives: [{ op: "create", pathTemplate: "a.ts", template: "x", options: {}, conflict: "error" }],
       },
       informative: { batchGrouping: [{ directiveCount: 1, protocolVersion: 1 }] },
     };
@@ -81,7 +81,7 @@ describe("corpus-format — options subtree is recursively lexicographically key
               beta: [{ delta: 2, charlie: 3 }],
               alpha: "last-inserted",
             },
-            force: false,
+            conflict: "error",
           },
         ],
       },
@@ -117,7 +117,7 @@ describe("corpus-format — options subtree is recursively lexicographically key
           },
           "zeta": 1
         },
-        "force": false
+        "conflict": "error"
       }
     ]
   },

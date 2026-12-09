@@ -4,7 +4,7 @@
 // byte-compare) — no second implementation can drift from this one. No fs anywhere here
 // (FIT-27's write-boundary partition depends on this module staying pure).
 import { createHash } from "node:crypto";
-import type { JsonValue } from "../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
+import type { ConflictStrategy, JsonValue } from "../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
 
 export const FORMAT_VERSION = 0;
 
@@ -23,14 +23,14 @@ export interface NormativeDirectiveCreate {
   pathTemplate: string;
   template: string | ContentDigest;
   options: JsonValue;
-  force: boolean;
+  conflict: ConflictStrategy;
 }
 
 export interface NormativeDirectiveCopyIn {
   op: "copyIn";
   from: string;
   to: string;
-  force: boolean;
+  conflict: ConflictStrategy;
 }
 
 // design.md §4.3: only `create`/`copyIn` are pinned — the only two wire ops this family's
@@ -119,15 +119,15 @@ function canonicalDirective(d: NormativeDirective): JsonValue {
       pathTemplate: d.pathTemplate,
       template: canonicalTemplate(d.template),
       options: sortKeysDeep(d.options),
-      force: d.force,
+      conflict: d.conflict,
     };
   }
-  return { op: "copyIn", from: d.from, to: d.to, force: d.force };
+  return { op: "copyIn", from: d.from, to: d.to, conflict: d.conflict };
 }
 
 /**
  * The ONE pure canonicalization step (ADR-0049) — pinned key order at every level,
- * `options` recursively key-sorted, `force` always boolean, `rejection` present only when
+ * `options` recursively key-sorted, `conflict` always a strategy (`"error"` when the author declared none), `rejection` present only when
  * the outcome is "rejected". Shared verbatim by the regen writer and every verifier, so
  * writer/verifier drift is structurally impossible.
  */

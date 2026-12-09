@@ -4,9 +4,9 @@
 //
 // Payload assertions (per REQ-KIT-03 author→factory mapping):
 //   modify: { path, content }
-//   rename: { path, newName, force? }
+//   rename: { path, newName, conflict? }
 //   move:   { path, toDir }
-//   copy:   { from, to, force? }
+//   copy:   { from, to, conflict? }
 //   delete: { path }
 
 import { describe, expect, test } from "bun:test";
@@ -62,7 +62,7 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     if (dir?.op === "rename") {
       expect(dir.rename.path).toBe("src/foo.ts");
       expect(dir.rename.newName).toBe("bar.ts");
-      expect(dir.rename.force).toBeUndefined();
+      expect(dir.rename.conflict).toBeUndefined();
     }
   });
 
@@ -103,7 +103,7 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     if (dir?.op === "copy") {
       expect(dir.copy.from).toBe("src/foo.ts");
       expect(dir.copy.to).toBe("src/bar.ts");
-      expect(dir.copy.force).toBeUndefined();
+      expect(dir.copy.conflict).toBeUndefined();
     }
   });
 
@@ -143,12 +143,12 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     }
   });
 
-  test("rename with force passes force:true to directive payload", async () => {
+  test("rename with conflict overwrite passes conflict overwrite to directive payload", async () => {
     const { spy, emitted } = makeSpy({ "src/foo.ts": "content", "dummy": "x" });
 
     const factory = defineFactory(async () => {
       const { rename, find } = await import("../../src/commons/index.ts");
-      rename("src/foo.ts", "bar.ts", { force: true });
+      rename("src/foo.ts", "bar.ts", { conflict: "overwrite" });
       await find("dummy").read();
     });
     await factory({}, { client: spy });
@@ -159,16 +159,16 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     if (dir?.op === "rename") {
       expect(dir.rename.path).toBe("src/foo.ts");
       expect(dir.rename.newName).toBe("bar.ts");
-      expect(dir.rename.force).toBe(true);
+      expect(dir.rename.conflict).toBe("overwrite");
     }
   });
 
-  test("copy with force passes force:true to directive payload", async () => {
+  test("copy with conflict overwrite passes conflict overwrite to directive payload", async () => {
     const { spy, emitted } = makeSpy({ "src/foo.ts": "content", "dummy": "x" });
 
     const factory = defineFactory(async () => {
       const { copy, find } = await import("../../src/commons/index.ts");
-      copy("src/foo.ts", "src/bar.ts", { force: true });
+      copy("src/foo.ts", "src/bar.ts", { conflict: "overwrite" });
       await find("dummy").read();
     });
     await factory({}, { client: spy });
@@ -179,7 +179,7 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     if (dir?.op === "copy") {
       expect(dir.copy.from).toBe("src/foo.ts");
       expect(dir.copy.to).toBe("src/bar.ts");
-      expect(dir.copy.force).toBe(true);
+      expect(dir.copy.conflict).toBe("overwrite");
     }
   });
 
@@ -253,12 +253,12 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     await factory({}, { client: spy });
   });
 
-  test("move with force passes force:true to directive payload (REQ-KIT-03.1 — free function)", async () => {
+  test("move with conflict overwrite passes conflict overwrite to directive payload (REQ-KIT-03.1 — free function)", async () => {
     const { spy, emitted } = makeSpy({ "src/foo.ts": "content", "dummy": "x" });
 
     const factory = defineFactory(async () => {
       const { move, find } = await import("../../src/commons/index.ts");
-      move("src/foo.ts", "lib/", { force: true });
+      move("src/foo.ts", "lib/", { conflict: "overwrite" });
       await find("dummy").read();
     });
     await factory({}, { client: spy });
@@ -269,11 +269,11 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     if (dir?.op === "move") {
       expect(dir.move.path).toBe("src/foo.ts");
       expect(dir.move.toDir).toBe("lib/");
-      expect(dir.move.force).toBe(true);
+      expect(dir.move.conflict).toBe("overwrite");
     }
   });
 
-  test("move omits force key when opts not provided (REQ-KIT-03.3 — free function)", async () => {
+  test("move omits conflict key when opts not provided (REQ-KIT-03.3 — free function)", async () => {
     const { spy, emitted } = makeSpy({ "src/foo.ts": "content", "dummy": "x" });
 
     const factory = defineFactory(async () => {
@@ -287,16 +287,16 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     const dir = dirs.find((d) => d.op === "move");
     expect(dir).toBeDefined();
     if (dir?.op === "move") {
-      expect(dir.move.force).toBeUndefined();
+      expect(dir.move.conflict).toBeUndefined();
     }
   });
 
-  test("WritableHandle.move with force passes force:true to directive payload (REQ-KIT-03.2)", async () => {
+  test("WritableHandle.move with conflict overwrite passes conflict overwrite to directive payload (REQ-KIT-03.2)", async () => {
     const { spy, emitted } = makeSpy({ "src/foo.ts": "v1", "dummy": "x" });
 
     const factory = defineFactory(async () => {
       const { replaceContent, find } = await import("../../src/commons/index.ts");
-      replaceContent("src/foo.ts", "v2").move("lib", { force: true });
+      replaceContent("src/foo.ts", "v2").move("lib", { conflict: "overwrite" });
       await find("dummy").read();
     });
     await factory({}, { client: spy });
@@ -306,16 +306,16 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     expect(dir).toBeDefined();
     if (dir?.op === "move") {
       expect(dir.move.toDir).toBe("lib");
-      expect(dir.move.force).toBe(true);
+      expect(dir.move.conflict).toBe("overwrite");
     }
   });
 
-  test("FoundHandle.move with force passes force:true to directive payload (REQ-KIT-03.2)", async () => {
+  test("FoundHandle.move with conflict overwrite passes conflict overwrite to directive payload (REQ-KIT-03.2)", async () => {
     const { spy, emitted } = makeSpy({ "src/foo.ts": "content", "dummy": "x" });
 
     const factory = defineFactory(async () => {
       const { find } = await import("../../src/commons/index.ts");
-      find("src/foo.ts").move("lib", { force: true });
+      find("src/foo.ts").move("lib", { conflict: "overwrite" });
       await find("dummy").read();
     });
     await factory({}, { client: spy });
@@ -325,11 +325,11 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     expect(dir).toBeDefined();
     if (dir?.op === "move") {
       expect(dir.move.toDir).toBe("lib");
-      expect(dir.move.force).toBe(true);
+      expect(dir.move.conflict).toBe("overwrite");
     }
   });
 
-  test("WritableHandle.move omits force key when opts not provided (REQ-KIT-03.3 — handle form)", async () => {
+  test("WritableHandle.move omits conflict key when opts not provided (REQ-KIT-03.3 — handle form)", async () => {
     const { spy, emitted } = makeSpy({ "src/foo.ts": "v1", "dummy": "x" });
 
     const factory = defineFactory(async () => {
@@ -344,11 +344,11 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     expect(dir).toBeDefined();
     if (dir?.op === "move") {
       expect(dir.move.toDir).toBe("lib");
-      expect(dir.move.force).toBeUndefined();
+      expect(dir.move.conflict).toBeUndefined();
     }
   });
 
-  test("FoundHandle.move omits force key when opts not provided (REQ-KIT-03.3 — handle form)", async () => {
+  test("FoundHandle.move omits conflict key when opts not provided (REQ-KIT-03.3 — handle form)", async () => {
     const { spy, emitted } = makeSpy({ "src/foo.ts": "content", "dummy": "x" });
 
     const factory = defineFactory(async () => {
@@ -363,7 +363,7 @@ describe("handle chaining — verb dispatch (S-003 / KIT-04)", () => {
     expect(dir).toBeDefined();
     if (dir?.op === "move") {
       expect(dir.move.toDir).toBe("lib");
-      expect(dir.move.force).toBeUndefined();
+      expect(dir.move.conflict).toBeUndefined();
     }
   });
 

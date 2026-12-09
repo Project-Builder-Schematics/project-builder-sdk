@@ -2,11 +2,6 @@
 // version per path as typed (A-7). No tree. read() flushes pending BEFORE delegating to the client.
 // REQ-KIT-05: flush() is package-internal — called by defineFactory after fn resolves
 // so write-only factories (no read call) still emit their batch.
-//
-// envelope-level `force` is part of the engine wire contract that the fake honors,
-// but v1's author surface exposes only op-level `force`; this field is hard-coded false
-// here because the author API has no run-wide force concept yet. The fake's Row-3 test
-// (FAKE-04) is intentional engine-contract coverage, not dead-code coverage.
 
 import type { EngineClient, InvokeInputs } from "../../ports/engine-client.ts";
 import type { Batch, Directive } from "../../valueobjects/wire.ts";
@@ -138,7 +133,6 @@ export class Session {
     if (this.#pending.length === 0) return this.#emitting;
     const batch: Batch = {
       protocolVersion: 1,
-      force: false,
       instructions: this.#pending.splice(0),
     };
     const emit = this.#inFlight === 0 ? this.#emit(batch) : this.#emitting.then(() => this.#emit(batch));

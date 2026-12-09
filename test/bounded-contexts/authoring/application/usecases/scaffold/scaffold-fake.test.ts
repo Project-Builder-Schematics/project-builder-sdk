@@ -1,15 +1,15 @@
 /**
  * REQ-BRC-01/05/07, REQ-CCL-04, REQ-FEH-05 (S-003, design §Test Derivation): the
  * by-reference copy wire contract exercised against the REAL fake — directive shape
- * (source path/destination pathTemplate/force, structurally distinguishable from
+ * (source path/destination pathTemplate/conflict, structurally distinguishable from
  * `create`), never a content field (BRC-01.2), package-relative source paths only
- * (BRC-07), collision with/without force (BRC-05/FEH-05), and the CCL-04 escape
+ * (BRC-07), collision with/without a conflict strategy (BRC-05/FEH-05), and the CCL-04 escape
  * (`copyIn` preserves template-like sequences verbatim that `scaffold` would otherwise
  * render by-value).
  *
  * Uses `runFactoryForTest` (not a bare `ContractFake`) so `result.emitted` exposes the
  * exact wire `Batch`/`Directive` shapes — `pendingDirectives()`'s `PendingDirective` deliberately strips
- * content/force, insufficient for BRC-01.2's "scan the full serialized directive"
+ * content/conflict, insufficient for BRC-01.2's "scan the full serialized directive"
  * assertion.
  */
 import { describe, it, expect } from "bun:test";
@@ -67,8 +67,8 @@ describe("REQ-BRC-01.2 — the directive carries a path REFERENCE, never the sou
   });
 });
 
-describe("REQ-BRC-05.1 — by-reference collision without force rejects; with force overwrites", () => {
-  it("copyIn onto a pre-existing destination rejects path-collision without force; force: true overwrites", async () => {
+describe("REQ-BRC-05.1 — by-reference collision without a conflict strategy rejects; with conflict overwrite overwrites", () => {
+  it("copyIn onto a pre-existing destination rejects path-collision without a conflict strategy; conflict overwrite overwrites", async () => {
     const dir = scratchDir();
     writeFileSync(join(dir, "asset.svg"), "<svg/>", "utf-8");
 
@@ -85,7 +85,7 @@ describe("REQ-BRC-05.1 — by-reference collision without force rejects; with fo
     expect((resultNoForce.error as AuthoringError).verb).toEqual("copyIn");
 
     const runForce = (): void => {
-      copyIn("asset.svg", "dest/asset.svg", { force: true });
+      copyIn("asset.svg", "dest/asset.svg", { conflict: "overwrite" });
     };
     const resultForce = await runFactoryForTest(runForce, undefined, {
       packageDir: dir,
@@ -158,8 +158,8 @@ describe("REQ-CCL-04.1 — template-like text renders via scaffold by-value; cop
   });
 });
 
-describe("REQ-FEH-05.1 — create({templateFile}) collision without force rejects; with force overwrites", () => {
-  it("create({templateFile}) onto an existing target rejects path-collision without force; force: true overwrites", async () => {
+describe("REQ-FEH-05.1 — create({templateFile}) collision without a conflict strategy rejects; with conflict overwrite overwrites", () => {
+  it("create({templateFile}) onto an existing target rejects path-collision without a conflict strategy; conflict overwrite overwrites", async () => {
     const dir = scratchDir();
     writeFileSync(join(dir, "tpl.ts.template"), "export const x = {= x =};", "utf-8");
 
@@ -175,7 +175,7 @@ describe("REQ-FEH-05.1 — create({templateFile}) collision without force reject
     expect((resultNoForce.error as AuthoringError).reason).toEqual("path-collision");
 
     const runForce = (): void => {
-      create("dest.ts", { templateFile: "tpl.ts.template", options: { x: 1 }, force: true });
+      create("dest.ts", { templateFile: "tpl.ts.template", options: { x: 1 }, conflict: "overwrite" });
     };
     const resultForce = await runFactoryForTest(runForce, undefined, {
       packageDir: dir,
@@ -187,8 +187,8 @@ describe("REQ-FEH-05.1 — create({templateFile}) collision without force reject
   });
 });
 
-describe("REQ-FEH-05.2 — copyIn collision without force rejects; with force overwrites (author-surface pin)", () => {
-  it("copyIn's public commons signature exhibits the same fail-closed/force-overwrite contract the BRC-05.1 wire-level pin establishes", async () => {
+describe("REQ-FEH-05.2 — copyIn collision without a conflict strategy rejects; with conflict overwrite overwrites (author-surface pin)", () => {
+  it("copyIn's public commons signature exhibits the same fail-closed/conflict-overwrite contract the BRC-05.1 wire-level pin establishes", async () => {
     const dir = scratchDir();
     writeFileSync(join(dir, "asset.svg"), "<svg/>", "utf-8");
 
@@ -202,7 +202,7 @@ describe("REQ-FEH-05.2 — copyIn collision without force rejects; with force ov
     expect((resultNoForce.error as AuthoringError).reason).toEqual("path-collision");
 
     const runForce = (): void => {
-      copyIn("asset.svg", "dest/asset.svg", { force: true });
+      copyIn("asset.svg", "dest/asset.svg", { conflict: "overwrite" });
     };
     const resultForce = await runFactoryForTest(runForce, undefined, {
       packageDir: dir,

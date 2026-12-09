@@ -12,13 +12,13 @@
         "options": {
           "name": "Widgets"
         },
-        "force": true
+        "conflict": "overwrite"
       },
       {
         "op": "copyIn",
         "from": "files-mixed/photo.png",
         "to": "m05-out/photo.png",
-        "force": true
+        "conflict": "overwrite"
       }
     ]
   },

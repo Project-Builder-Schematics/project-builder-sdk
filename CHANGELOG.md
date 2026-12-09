@@ -6,6 +6,42 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.35.0
+
+This release changes the wire: the `create`, `rename`, `move`, `copy` and `copyIn` directives
+carry an optional `conflict` field in place of `force`, and the batch envelope no longer has a
+`force` field. The engine accepts `conflict` and rejects an envelope with `force: true`.
+
+### A conflict strategy replaces `force` (E-4)
+
+- **Breaking**: the boolean `force` is gone from `create`, `createFromTemplateFile`, `rename`,
+  `move`, `copy`, `copyIn` and `scaffold`, and from the same operations on a handle. There is no
+  alias. Each takes `conflict: "error" | "overwrite" | "keep-existing"` instead, and the SDK
+  exports the `ConflictStrategy` type. When the destination already exists in the workspace,
+  `"error"` (the default) fails the run, `"overwrite"` replaces the destination and
+  `"keep-existing"` skips the instruction. The strategy belongs to one instruction and is never
+  batch-wide. `scaffold` passes its one strategy to every `create` and `copyIn` it emits.
+- **Changed**: for a `move` and a `rename`, `"error"` rejects and both paths stay intact,
+  `"overwrite"` gives the destination the source's content and the source is gone, and
+  `"keep-existing"` means the move does not happen. A path the run created is not in conflict,
+  so a later write to it wins, and a path the run deleted is free to write.
+- **Changed**: a `conflict` value other than the three strategies rejects with `invalid-input`
+  at the call, and a `create` that still passes `force` rejects with `invalid-input` too. The
+  collision message of the test fake and of `runFactoryForTest` now says to declare conflict
+  `"overwrite"` instead of "use force to overwrite".
+- **Changed**: `ContractFake` and `runFactoryForTest` apply all three strategies on `create`,
+  `rename`, `move`, `copy` and `copyIn`. They no longer read an envelope `force`.
+- **Fixed**: `docs/guides/create-templates.md` said `{ force: true }` on `create` overwrites the
+  file. A create onto an existing file fails unless it declares `conflict: "overwrite"` or
+  `conflict: "keep-existing"`.
+- **Migration**: replace `force: true` with `conflict: "overwrite"` on every `create`, `rename`,
+  `move`, `copy`, `copyIn` and `scaffold` call, and drop `force: false`, which was the default.
+  A wire consumer reads `conflict` on those five directives instead of `force`, and no longer
+  receives `force` on the batch envelope. The conformance case `collision-with-force` of
+  `m2-copy` and `m2-copyin` is now `collision-with-overwrite`, and its `expected-force`
+  directory is `expected-overwrite`. The `wire-create-reject-twin` case of
+  `m2-create-composition` is gone, because it passed `force: true` on a create.
+
 ## 0.34.0
 
 Architecture rules pinned at v0.26.119. The runner takes one new argument, `--ast-cache-limit`;

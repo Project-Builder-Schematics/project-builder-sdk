@@ -63,7 +63,7 @@ const verbs = new Proxy(commons, {
 export async function verbMatrix(input: { name: string }): Promise<void> {
   // Every returned handle writes once more, so the path it points at is part of the golden.
   verbs.create("created/plain.ts", { template: "export const name = '{= .name =}';", options: { name: input.name } }).replaceContent("plain returned");
-  verbs.create("created/forced.ts", { template: "forced", options: {}, force: true }).replaceContent("forced returned");
+  verbs.create("created/forced.ts", { template: "forced", options: {}, conflict: "overwrite" }).replaceContent("forced returned");
   verbs.create("created/no-options.ts", { template: "no options" } as unknown as { template: string; options: object }).replaceContent("no options returned");
   verbs.create("created/from-file.ts", { templateFile: "templates/greeting.ts.template", options: { name: input.name } }).replaceContent("from file returned");
   verbs.scaffold({ from: "files", to: "scaffolded", options: { name: input.name } });
@@ -72,24 +72,24 @@ export async function verbMatrix(input: { name: string }): Promise<void> {
   verbs.replaceContent("seed/replace.txt", "replaced").replaceContent("replace returned");
   verbs.remove("seed/remove.txt");
   verbs.rename("root-rename.txt", "root-renamed.txt").replaceContent("root rename returned");
-  verbs.rename("seed/rename.txt", "renamed.txt", { force: true }).replaceContent("rename returned");
-  verbs.move("seed/move.txt", "moved", { force: true }).replaceContent("move returned");
-  verbs.copy("seed/copy.txt", "copied/copy.txt", { force: true }).replaceContent("copy returned");
+  verbs.rename("seed/rename.txt", "renamed.txt", { conflict: "overwrite" }).replaceContent("rename returned");
+  verbs.move("seed/move.txt", "moved", { conflict: "overwrite" }).replaceContent("move returned");
+  verbs.copy("seed/copy.txt", "copied/copy.txt", { conflict: "overwrite" }).replaceContent("copy returned");
 
   observed.push(await verbs.find("seed/f-read.txt").read());
   verbs.find("seed/f-replace.txt").replaceContent("found replaced").replaceContent("found replace returned");
-  verbs.find("seed/f-rename.txt").rename("f-renamed.txt", { force: true }).replaceContent("found rename returned");
-  verbs.find("seed/f-move.txt").move("found-moved", { force: true }).replaceContent("found move returned");
-  verbs.find("seed/f-copy.txt").copy("found-copied/f-copy.txt", { force: true }).replaceContent("found copy returned");
+  verbs.find("seed/f-rename.txt").rename("f-renamed.txt", { conflict: "overwrite" }).replaceContent("found rename returned");
+  verbs.find("seed/f-move.txt").move("found-moved", { conflict: "overwrite" }).replaceContent("found move returned");
+  verbs.find("seed/f-copy.txt").copy("found-copied/f-copy.txt", { conflict: "overwrite" }).replaceContent("found copy returned");
   verbs.find("seed/f-remove.txt").remove();
 
   const written = verbs.create("chain/start.txt", { template: "start", options: {} });
   observed.push(await written.read());
   written
     .replaceContent("chained")
-    .rename("renamed.txt", { force: true })
-    .move("chain-moved", { force: true })
-    .copy("chain-copied/renamed.txt", { force: true })
+    .rename("renamed.txt", { conflict: "overwrite" })
+    .move("chain-moved", { conflict: "overwrite" })
+    .copy("chain-copied/renamed.txt", { conflict: "overwrite" })
     .replaceContent("chain returned");
 
   observed.push(verbs.pendingDirectives());

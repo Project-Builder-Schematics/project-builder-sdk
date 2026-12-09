@@ -48,7 +48,7 @@ error if a value is missed:
 
 | `reason` | Meaning |
 |---|---|
-| `path-collision` | The target path already exists and `{ force: true }` was not passed. |
+| `path-collision` | The destination already exists in the workspace and the instruction did not declare `conflict: "overwrite"` or `conflict: "keep-existing"`. |
 | `path-not-found` | The target path does not exist. |
 | `unrepresentable-content` | The content could not be represented in the engine's format. |
 | `changes-too-large` | The run's total change size exceeds the engine's cap. |

@@ -2,13 +2,12 @@
   "emitted": [
     {
       "protocolVersion": 1,
-      "force": false,
       "instructions": [
         {
           "op": "create",
           "create": {
             "pathTemplate": "m10-giant.txt",
-            "template": "<sha256:889a680ea5516f717d8d7b5643191de7b84060c05457f54e484a346c4fae9b57:67109751>",
+            "template": "<sha256:650af0cde1a7830ffc02b7d8384f423c6e3881e4510f21c7bd48d44bd52da066:67109765>",
             "options": {}
           }
         }

@@ -366,7 +366,6 @@ describe("TypeScript dialect — REQ-TSD-03 edge scenarios (S-003)", () => {
     function serializedModifyBytes(content: string): number {
       const batch = {
         protocolVersion: 1,
-        force: false,
         instructions: [{ op: "modify", modify: { path: CAP_PATH, content } }],
       };
       return Buffer.byteLength(JSON.stringify(batch), "utf8");

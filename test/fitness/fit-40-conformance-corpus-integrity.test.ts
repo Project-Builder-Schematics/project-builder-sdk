@@ -226,15 +226,14 @@ describe("FIT-40 — conformance corpus structural integrity", () => {
     // The corpus-wide invariant that stays green at BOTH checkpoints (PR#1 and post-PR#2) is
     // no longer a cardinality ceiling: any number of create()-authoring cases MAY exist, but
     // ALL of them must be quarantined inside m2-create-composition/factory.ts's named-export
-    // blocks (createRejectProbe's reject probe, createComposite's positive case, and any
-    // future addition) — never anywhere else in the corpus.
+    // blocks (createComposite's positive case, and any future addition) — never anywhere else in the corpus.
     it("REQ-CFX-02: create() appears in exactly the corpus's sole sanctioned factory file", () => {
       // Structural invariant, not a case-scoped scan: collects the SET of factory files
       // (corpus-wide, across every fixture AND every case-level factory override) whose
       // source contains a `create(` call. A default-export factory authoring `create()`
       // used to slip past the old predicate (it filtered on `export !== null`, which only
       // ever matches NAMED-export cases) — this catches `create()` in ANY factory file,
-      // default-export included, while still accepting the one sanctioned reject-probe site.
+      // default-export included, while still accepting the one sanctioned site.
       const SANCTIONED_SITE = "m2-create-composition/factory.ts";
       const factoryFilesWithCreate = new Map<string, string>(); // "fixtureId/module" -> fixtureId
 
@@ -256,7 +255,7 @@ describe("FIT-40 — conformance corpus structural integrity", () => {
       const violations: string[] = [];
       for (const [path, fixtureId] of factoryFilesWithCreate) {
         if (path !== SANCTIONED_SITE) {
-          violations.push(ruleFail(fixtureId, null, "REQ-CFX-02.1", `factory file "${path}" authors create() outside the sole sanctioned reject probe (${SANCTIONED_SITE})`));
+          violations.push(ruleFail(fixtureId, null, "REQ-CFX-02.1", `factory file "${path}" authors create() outside the sole sanctioned site (${SANCTIONED_SITE})`));
         }
       }
       // Vacuous before m2-create-composition lands (two-checkpoint cadence, PR#1): only
@@ -284,7 +283,7 @@ describe("FIT-40 — conformance corpus structural integrity", () => {
       expect(/sanctioned/i.test(text)).toBe(true);
     });
 
-    it("REQ-CFX-03.1: the reject-probe's create call is preceded by a DO-NOT-COPY 5-clause comment", () => {
+    it("REQ-CFX-03.1: the sanctioned create call is preceded by a DO-NOT-COPY 5-clause comment", () => {
       const probeFixture = fixtures.find((f) => f.id === "m2-create-composition");
       if (probeFixture === undefined) return; // not landed yet (PR#2) — vacuous
       const factoryPath = join(probeFixture.dir, probeFixture.manifest.factory.module);
@@ -302,9 +301,9 @@ describe("FIT-40 — conformance corpus structural integrity", () => {
 
       const CLAUSE_KEYWORDS: Record<string, RegExp> = {
         "(a)": /sanctioned-file quarantine invariant/,
-        "(b)": /REJECT PROBE/,
+        "(b)": /wire-create PROBE/,
         "(c)": /do NOT imitate/i,
-        "(d)": /unrepresentable/,
+        "(d)": /collision/,
         "(e)": /move\/copy\/copyIn/,
       };
 
@@ -579,18 +578,6 @@ describe("FIT-40 — conformance corpus structural integrity", () => {
       expect(readFileSync(join(f.dir, "expected", "existing.txt"), "utf8")).toBe("composed");
     });
 
-    it("REQ-CFX-09.2/.3: wire-create-reject-twin's outcome triple is pinned to the ADR-0064-resolved values, never an unresolved placeholder", () => {
-      expect(fixture).not.toBeUndefined();
-      const f = fixture as LoadedFixture;
-      const twin = f.manifest.cases.find((c) => c.name === "wire-create-reject-twin");
-      expect(twin).not.toBeUndefined();
-      const c = twin as Case;
-      expect(c.outcome).toEqual({ exitCode: 2, emitRejectionCode: "unrepresentable", failedIndex: null, writtenPaths: [] });
-      expect(c.transcript).toEqual({ callbacks: ["ir.emit", "ir.discard"], singleCommit: true, forbidDiscard: false, emitBeforeCommit: true });
-      expect(c.expected).toBe("zero-effect");
-      expect(c.factory).toEqual({ module: "factory.ts", export: "createRejectProbe" });
-    });
-
     it("REQ-CFX-09.4/REQ-CFX-12.3/REQ-CFX-13.6: create-composite authors a quarantined create with composite options, exit 0, byte-exact output, a genuinely new writtenPaths entry, single-emit-single-commit", () => {
       expect(fixture).not.toBeUndefined();
       const f = fixture as LoadedFixture;
@@ -611,21 +598,6 @@ describe("FIT-40 — conformance corpus structural integrity", () => {
       expect(readFileSync(join(f.dir, "expected-composite", "create-composite.txt"), "utf8")).toBe("composite: [x][y]");
       expect(readFileSync(join(f.dir, "expected-composite", "generated.txt"), "utf8")).toBe("generated");
       expect(readFileSync(join(f.dir, "expected-composite", "existing.txt"), "utf8")).toBe("orig");
-    });
-
-    it("REQ-CFX-09.5: wire-create-reject-twin's factory call carries force: true, staying a valid rejection under the engine's new create semantics (ADR-0078)", () => {
-      expect(fixture).not.toBeUndefined();
-      const f = fixture as LoadedFixture;
-      const twin = f.manifest.cases.find((c) => c.name === "wire-create-reject-twin");
-      expect(twin).not.toBeUndefined();
-      const c = twin as Case;
-      expect(c.factory).toEqual({ module: "factory.ts", export: "createRejectProbe" });
-      const factoryPath = join(f.dir, (c.factory as { module: string }).module);
-      const source = stripComments(readFileSync(factoryPath, "utf8"));
-      const probeBlockStart = source.indexOf("function createRejectProbe");
-      expect(probeBlockStart).toBeGreaterThan(-1);
-      const probeBlock = source.slice(probeBlockStart);
-      expect(/force\s*:\s*true/.test(probeBlock)).toBe(true);
     });
   });
 
@@ -648,16 +620,16 @@ describe("FIT-40 — conformance corpus structural integrity", () => {
       expect(readFileSync(join(f.dir, "expected", "adir", "child.txt"), "utf8")).toBe("x");
     });
 
-    it("REQ-CFX-15.2: collision-with-force overwrites and exits 0", () => {
+    it("REQ-CFX-15.2: collision-with-overwrite overwrites and exits 0", () => {
       expect(fixture).not.toBeUndefined();
       const f = fixture as LoadedFixture;
-      const twin = f.manifest.cases.find((c) => c.name === "collision-with-force");
+      const twin = f.manifest.cases.find((c) => c.name === "collision-with-overwrite");
       expect(twin).not.toBeUndefined();
       const c = twin as Case;
       expect(c.outcome).toEqual({ exitCode: 0, emitRejectionCode: null, failedIndex: null, writtenPaths: ["occupied.txt"] });
       expect(c.transcript).toEqual({ callbacks: ["ir.emit", "ir.commit"], singleCommit: true, forbidDiscard: true, emitBeforeCommit: true });
-      expect(readFileSync(join(f.dir, "expected-force", "occupied.txt"), "utf8")).toBe("payload");
-      expect(readFileSync(join(f.dir, "expected-force", "src.txt"), "utf8")).toBe("payload");
+      expect(readFileSync(join(f.dir, "expected-overwrite", "occupied.txt"), "utf8")).toBe("payload");
+      expect(readFileSync(join(f.dir, "expected-overwrite", "src.txt"), "utf8")).toBe("payload");
     });
 
     it("REQ-CFX-15.3: collision-no-force twin rejects fail-closed", () => {
@@ -746,20 +718,20 @@ describe("FIT-40 — conformance corpus structural integrity", () => {
       expect(expectedBytes.includes("{= name =}")).toBe(true);
     });
 
-    it("REQ-CFX-16.3: collision-with-force overwrites and exits 0", () => {
+    it("REQ-CFX-16.3: collision-with-overwrite overwrites and exits 0", () => {
       expect(fixture).not.toBeUndefined();
       const f = fixture as LoadedFixture;
-      const twin = f.manifest.cases.find((c) => c.name === "collision-with-force");
+      const twin = f.manifest.cases.find((c) => c.name === "collision-with-overwrite");
       expect(twin).not.toBeUndefined();
       const c = twin as Case;
       expect(c.outcome).toEqual({ exitCode: 0, emitRejectionCode: null, failedIndex: null, writtenPaths: ["occupied.txt"] });
       expect(c.transcript).toEqual({ callbacks: ["ir.emit", "ir.commit"], singleCommit: true, forbidDiscard: true, emitBeforeCommit: true });
-      // Defense-in-depth symmetry with REQ-CFX-16.1: ties the force-case output directly to the
+      // Defense-in-depth symmetry with REQ-CFX-16.1: ties the overwrite-case output directly to the
       // shared by-reference source, so a stray byte in assets/ goes RED through BOTH paths.
-      expect(readFileSync(join(f.dir, "expected-force", "occupied.txt"), "utf8")).toBe(
+      expect(readFileSync(join(f.dir, "expected-overwrite", "occupied.txt"), "utf8")).toBe(
         readFileSync(join(f.dir, "assets", "payload.txt"), "utf8"),
       );
-      expect(readFileSync(join(f.dir, "expected-force", "existing-dir", "child.txt"), "utf8")).toBe("x");
+      expect(readFileSync(join(f.dir, "expected-overwrite", "existing-dir", "child.txt"), "utf8")).toBe("x");
     });
 
     it("REQ-CFX-16.4: collision-no-force twin rejects fail-closed", () => {

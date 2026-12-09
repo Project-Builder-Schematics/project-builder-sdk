@@ -11,7 +11,6 @@ describe("ContractFake (S-000 minimal)", () => {
       const fake = new ContractFake({ seed: {} });
       await fake.emit({
         protocolVersion: 1,
-        force: false,
         instructions: [{ op: "create", create: { pathTemplate: "a.ts", template: "content-A", options: {} } }],
       });
 
@@ -26,8 +25,7 @@ describe("ContractFake (S-000 minimal)", () => {
       // force:true on the op — required by FAKE-04 (fail-closed) when the path already exists.
       await fake.emit({
         protocolVersion: 1,
-        force: false,
-        instructions: [{ op: "create", create: { pathTemplate: "a.ts", template: "staged-content", options: {}, force: true } }],
+        instructions: [{ op: "create", create: { pathTemplate: "a.ts", template: "staged-content", options: {}, conflict: "overwrite" } }],
       });
 
       const result = await fake.read("a.ts");
@@ -58,7 +56,6 @@ describe("ContractFake (S-000 minimal)", () => {
 
       await fake.emit({
         protocolVersion: 1,
-        force: false,
         instructions: [{ op: "create", create: { pathTemplate: path, template: content, options: {} } }],
       });
 

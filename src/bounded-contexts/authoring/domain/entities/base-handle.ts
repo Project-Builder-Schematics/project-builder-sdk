@@ -2,6 +2,8 @@
 // ReadOps: the read path. WriteOps: the write verbs available on all handles.
 // Both FoundHandle and WritableHandle compose from these via handle-state.ts.
 
+import type { ConflictStrategy } from "../valueobjects/wire.ts";
+
 export interface ReadOps {
   /**
    * The workspace-relative path this handle addresses: as `find` was given it, as `glob` listed
@@ -13,9 +15,9 @@ export interface ReadOps {
 
 export interface WriteOps {
   replaceContent(content: string): WritableHandleRef;
-  rename(newName: string, opts?: { force?: boolean }): WritableHandleRef;
-  move(toDir: string, opts?: { force?: boolean }): WritableHandleRef;
-  copy(to: string, opts?: { force?: boolean }): WritableHandleRef;
+  rename(newName: string, opts?: { conflict?: ConflictStrategy }): WritableHandleRef;
+  move(toDir: string, opts?: { conflict?: ConflictStrategy }): WritableHandleRef;
+  copy(to: string, opts?: { conflict?: ConflictStrategy }): WritableHandleRef;
 }
 
 // Forward reference — handle-state.ts provides the concrete type.

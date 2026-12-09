@@ -129,7 +129,7 @@ describe("A-7: rename and move", () => {
     await defineFactory<void>(async () => {
       const a = toyDialect.find("a.toy");
       await a.push("x");
-      rename("b.toy", "a.toy", { force: true });
+      rename("b.toy", "a.toy", { conflict: "overwrite" });
       await a.push("y");
     })(undefined, { client });
     expect(collectModifies(emitted).at(-1)?.modify.content).toBe("B\ny");
