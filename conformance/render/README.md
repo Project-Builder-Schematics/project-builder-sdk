@@ -26,8 +26,8 @@ error carries and a consumer asserts: `name` for an unknown pipe, `pipe` and `ki
 value that is not a string, `resource` (`output` or `path`) for a budget, `rule` and `character` for
 a path component. A consumer compares the kind and every key of `detail` the case lists.
 
-The cases that name a missing key add `detail.key`. The engine's error does not carry the key yet,
-so only the SDK port checks that key.
+The cases that name a missing key add `detail.key`. The engine compares it with the missing key its
+render diagnostic names, and the SDK port compares it with the key its own error carries.
 
 ## How the expectations were made
 
