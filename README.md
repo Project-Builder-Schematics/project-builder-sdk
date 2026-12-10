@@ -696,9 +696,10 @@ netting: a later write to a path the run created or wrote replaces it, so two
 `replaceContent` calls on one file keep the last. A `create`, `copy` or `move` onto a file
 that was in the workspace still needs a `conflict` strategy other than `"error"`, and an instruction on an absent path (one
 that never existed, or that the run deleted or moved away) is rejected with
-`path-not-found`. Until a `builder` release carries engine#227, `builder execute` still
-rejects a second write to the same path in one run with `path-collision`, so write each
-file once per run until then.
+`path-not-found`. `builder execute` applies the same netting from `builder` v0.19.12 on,
+so a second write to a path in one run no longer fails with `path-collision` and the last
+write wins. Before v0.19.12 it rejected a second write to the same path in one run, so
+write each file once per run on those versions.
 
 ## Beyond the verbs: dialects
 
