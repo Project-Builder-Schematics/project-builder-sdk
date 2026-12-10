@@ -6,6 +6,16 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.37.2
+
+- **Fixed**: the dialect ops that skip an element equal to one already in the file now compare a
+  string literal by its value, so quote style and escape spelling no longer make two equal elements
+  look different (A-68, A-69, A-70, A-96). `angular.addRoute({ path: 'new', ... })` over a route
+  written with single quotes ended with "a different route with path ... already exists"; it now
+  leaves the file as it is. The same holds for `addArrayElement`, `addClassProperty`, `addVariable`,
+  `addFunction`, `addClass` and the Angular metadata ops. A string with another value is still a
+  different element.
+
 ## 0.37.1
 
 - **Fixed**: `version` at the root of a `collection.json` accepts an integer. `builder new collection`

@@ -139,7 +139,8 @@ function elementNode(element: unknown, extension: ScriptExtension): Node {
 }
 
 // Tokens without trivia, so formatting, comments, and trailing commas never make two equal
-// elements look different.
+// elements look different. A string is compared by its value: quote style and escape spelling
+// are formatting too.
 export function tokensOf(node: Node): string[] {
   const sourceFile = node.getSourceFile().compilerNode;
   const tokens: string[] = [];
@@ -147,7 +148,7 @@ export function tokensOf(node: Node): string[] {
     if (current.kind >= ts.SyntaxKind.FirstJSDocNode && current.kind <= ts.SyntaxKind.LastJSDocNode) return;
     const children = current.getChildren(sourceFile);
     if (children.length === 0) {
-      const text = current.getText(sourceFile);
+      const text = ts.isStringLiteralLike(current) ? JSON.stringify(current.text) : current.getText(sourceFile);
       if (text !== "") tokens.push(text);
       return;
     }
