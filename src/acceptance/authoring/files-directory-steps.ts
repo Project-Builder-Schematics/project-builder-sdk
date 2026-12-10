@@ -44,7 +44,8 @@ function filesDirectory(world: World): FilesDirectory {
   return world.filesDirectory as FilesDirectory;
 }
 
-function plant(world: World, path: string): void {
+/** Plants a file of the files directory of the schematic. */
+export function plant(world: World, path: string, content = "content"): void {
   const directory = filesDirectory(world);
   directory.files.push(path);
   if (path.includes("\0")) {
@@ -55,7 +56,7 @@ function plant(world: World, path: string): void {
   }
   const file = join(directory.packageDir, "files", path);
   fs.mkdirSync(dirname(file), { recursive: true });
-  fs.writeFileSync(file, "content");
+  fs.writeFileSync(file, content);
 }
 
 /** Reads the files directory, listing each presented name in `files/` while the read runs. */

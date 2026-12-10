@@ -1,11 +1,11 @@
 . AuthoringError class: typeof AuthoringError
-  new (fields: { verb: AuthoringVerb | undefined; path: string | undefined; reason: AuthoringReason; appliedCount: number; message?: string; }): AuthoringError
+  new (fields: { verb: AuthoringVerb | undefined; path: string | undefined; reason: AuthoringReason; appliedCount: number; message?: string; cause?: unknown; }): AuthoringError
   .prototype: AuthoringError
   .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
   .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
   .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
   .stackTraceLimit: number
- static  new (fields: { verb: AuthoringVerb | undefined; path: string | undefined; reason: AuthoringReason; appliedCount: number; message?: string; }): AuthoringError
+ static  new (fields: { verb: AuthoringVerb | undefined; path: string | undefined; reason: AuthoringReason; appliedCount: number; message?: string; cause?: unknown; }): AuthoringError
  static  .prototype: AuthoringError
  static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
@@ -174,13 +174,13 @@
   .move: (toDir: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
   .copy: (to: string, opts?: { conflict?: import("…/wire").ConflictStrategy; }) => import("…/base-handle").WritableHandleRef
 ./commons AuthoringError class: typeof AuthoringError
-  new (fields: { verb: AuthoringVerb | undefined; path: string | undefined; reason: AuthoringReason; appliedCount: number; message?: string; }): AuthoringError
+  new (fields: { verb: AuthoringVerb | undefined; path: string | undefined; reason: AuthoringReason; appliedCount: number; message?: string; cause?: unknown; }): AuthoringError
   .prototype: AuthoringError
   .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
   .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
   .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
   .stackTraceLimit: number
- static  new (fields: { verb: AuthoringVerb | undefined; path: string | undefined; reason: AuthoringReason; appliedCount: number; message?: string; }): AuthoringError
+ static  new (fields: { verb: AuthoringVerb | undefined; path: string | undefined; reason: AuthoringReason; appliedCount: number; message?: string; cause?: unknown; }): AuthoringError
  static  .prototype: AuthoringError
  static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
@@ -454,13 +454,37 @@
   .requires?: Readonly<Record<string, readonly string[]>> | undefined
 ./testing Directive type: { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; conflict?: ConflictStrategy; }; } | { op: "modify"; modify: { path: string; content: string; }; } | { op: "delete"; delete: { path: string; }; } | { op: "rename"; rename: { path: string; newName: string; conflict?: ConflictStrategy; }; } | { op: "move"; move: { path: string; toDir: string; conflict?: ConflictStrategy; }; } | { op: "copy"; copy: { from: string; to: string; conflict?: ConflictStrategy; }; } | { op: "copyIn"; copyIn: { from: string; to: string; conflict?: ConflictStrategy; }; }
   .op: "create" | "modify" | "rename" | "move" | "copy" | "copyIn" | "delete"
-./testing runFactoryForTest function: <O, R = void>(fn: (input: O) => R | Promise<R>, input: O, options?: { seed?: Record<string, string>; packageDir?: string | URL; declaredDialects?: readonly string[]; role?: Role; name?: string; children?: Readonly<Record<string, ChildSchematic>>; dialectSettings?: RunDialectSettings; astCacheLimit?: AstCacheLimit; requires?: Requirements; }) => Promise<RunResult<R>>
+./testing renderPath function: (template: string, options: Record<string, unknown>, limit?: number) => string
+./testing RenderRejectionDetail interface: RenderRejectionDetail
+  .name?: string | undefined
+  .pipe?: string | undefined
+  .kind?: string | undefined
+  .resource?: "path" | "output" | undefined
+  .rule?: string | undefined
+  .character?: string | undefined
+  .key?: string | undefined
+./testing RenderRejectionKind type: "template-size" | "render" | "null-value" | "unknown-pipe" | "pipe-coercion" | "output-budget" | "path-component" | "unsupported"
+./testing renderTemplate function: (template: string, options: Record<string, unknown>) => string
+./testing runFactoryForTest function: <O, R = void>(fn: (input: O) => R | Promise<R>, input: O, options?: { seed?: Record<string, string>; packageDir?: string | URL; declaredDialects?: readonly string[]; role?: Role; name?: string; children?: Readonly<Record<string, ChildSchematic>>; dialectSettings?: RunDialectSettings; astCacheLimit?: AstCacheLimit; requires?: Requirements; render?: boolean; }) => Promise<RunResult<R>>
 ./testing RunResult interface: RunResult<R>
   .tree: ReadonlyMap<string, string>
   .emitted: Batch[]
   .reads: ReadonlyMap<string, number>
   .error: unknown
   .result: R | undefined
+./testing TemplateRenderError class: typeof TemplateRenderError
+  new (kind: RenderRejectionKind, message: string, detail?: RenderRejectionDetail): TemplateRenderError
+  .prototype: TemplateRenderError
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (kind: RenderRejectionKind, message: string, detail?: RenderRejectionDetail): TemplateRenderError
+ static  .prototype: TemplateRenderError
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 ./typescript astLibrary namespace: typeof import("ts-morph")
 ./typescript find function: (path: string) => Handle<"found", SourceFile, TypeScriptOps>
 ./typescript glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", SourceFile, TypeScriptOps>[]>
@@ -1366,6 +1390,15 @@ reachable ReadValue@queries type: Omit<ReadProperty, "name"> & { properties?: Re
   .spread?: boolean | undefined
 reachable ReadWorkspaceFile@dialect-settings type: (path: string) => Promise<string | undefined>
   call (path: string): Promise<string | undefined>
+reachable RenderRejectionDetail@errors interface: RenderRejectionDetail
+  .name?: string | undefined
+  .pipe?: string | undefined
+  .kind?: string | undefined
+  .resource?: "path" | "output" | undefined
+  .rule?: string | undefined
+  .character?: string | undefined
+  .key?: string | undefined
+reachable RenderRejectionKind@errors type: "template-size" | "render" | "null-value" | "unknown-pipe" | "pipe-coercion" | "output-budget" | "path-component" | "unsupported"
 reachable RequirementNotDeclaredError@requirement-error class: RequirementNotDeclaredError
   .dialect: string
   .capability: string
@@ -1466,6 +1499,15 @@ reachable StateOptions@ops type: { type?: string; scope?: Scope; imports?: reado
   .type?: string | undefined
   .scope?: Scope | undefined
   .imports?: readonly NamedImport[] | undefined
+reachable TemplateRenderError@errors class: TemplateRenderError
+  .field?: "path" | "content" | undefined
+  .path?: string | undefined
+  .kind: RenderRejectionKind
+  .detail: RenderRejectionDetail
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause?: unknown
 reachable TypeEntry@queries type: { name: string; kind: "class" | "record" | "struct" | "interface"; modifiers: string[]; attributes: string[]; bases: string[]; parameters: { name: string; type: string; }[]; members: MemberEntry[]; line: number; column: number; }
   .name: string
   .kind: "class" | "record" | "struct" | "interface"

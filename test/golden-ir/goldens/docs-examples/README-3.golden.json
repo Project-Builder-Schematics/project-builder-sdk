@@ -1,0 +1,26 @@
+[
+  {
+    "emitted": [
+      {
+        "protocolVersion": 1,
+        "instructions": [
+          {
+            "op": "create",
+            "create": {
+              "pathTemplate": "src/{= .name | dasherize =}.ts",
+              "template": "{= range .errors =}export const {= .code =} = '{= .code =}';\n{= end =}",
+              "options": {
+                "name": "Line Errors",
+                "errors": [
+                  {
+                    "code": "LINES_REQUIRED"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

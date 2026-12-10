@@ -233,7 +233,7 @@ describe("P-IR — recorded batches match the goldens", () => {
   });
 
   it("the docs examples run and are found", () => {
-    expect(scenarioIds.filter((id) => id.startsWith("docs-examples/"))).toEqual(["docs-examples/README-1", "docs-examples/README-2", "docs-examples/docs/guides/pending-directives-1"]);
+    expect(scenarioIds.filter((id) => id.startsWith("docs-examples/"))).toEqual(["docs-examples/README-1", "docs-examples/README-2", "docs-examples/README-3", "docs-examples/docs/guides/pending-directives-1"]);
   });
 
   it("the verb matrix commits", async () => {

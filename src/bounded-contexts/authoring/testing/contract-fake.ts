@@ -16,6 +16,7 @@ import { EMIT_BATCH_BUDGET_BYTES, EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES, SOURCE_RE
 import { ReadTooLargeError } from "../domain/valueobjects/read-error.ts";
 import { EmitRejection } from "../domain/ports/emit-rejection.ts";
 import { listMatching } from "./glob-pattern.ts";
+import { renderPath, renderTemplate, TemplateRenderError } from "./template-render/index.ts";
 import { deepEqual } from "../../../platform/deep-equal.ts";
 import {
   CONTRACT_FAKE_PREFIX,
@@ -27,6 +28,8 @@ import {
   JSON_SERIALIZATION,
   CLOSES_OVERWRITE_CYCLE,
   MOVE_DESTINATION_SOURCE,
+  OPTIONS_NOT_AN_OBJECT,
+  RENDER_FAILED,
 } from "./rejection-messages.ts";
 
 export type ServedFrom = "tree" | "disk";
@@ -43,6 +46,8 @@ interface PathMeta {
 
 export interface ContractFakeOptions {
   seed: Record<string, string>;
+  /** Renders the content and the path template of every `create` as the engine does, instead of storing them as written. */
+  render?: boolean;
 }
 
 // The engine answers -32007 for a file over MaxSourceReadBytes; the fake rejects it the same way.
@@ -50,6 +55,28 @@ function withinReadCap(filePath: string, content: string): string {
   const size = Buffer.byteLength(content, "utf8");
   if (size > SOURCE_READ_CAP_BYTES) throw new ReadTooLargeError(filePath, size, SOURCE_READ_CAP_BYTES);
   return content;
+}
+
+// The engine renders a wire `create` before it stages anything, so a template that fails rejects the
+// whole batch, with the code `unrepresentable`, or `cap` when the rendered path is too long. The
+// code is all the wire carries; the rejection also carries the render error as its cause.
+function renderCreate(create: Extract<Directive, { op: "create" }>["create"]): { path: string; content: string } {
+  const { pathTemplate, template, options } = create;
+  if (typeof options !== "object" || options === null || Array.isArray(options)) {
+    throw new EmitRejection("unrepresentable", `${CONTRACT_FAKE_PREFIX} create "${pathTemplate}": ${OPTIONS_NOT_AN_OBJECT}`);
+  }
+  let field: "path" | "content" = "path";
+  try {
+    const path = renderPath(pathTemplate, options);
+    field = "content";
+    return { path, content: renderTemplate(template, options) };
+  } catch (error) {
+    if (!(error instanceof TemplateRenderError)) throw error;
+    error.field = field;
+    error.path = pathTemplate;
+    const code = error.kind === "output-budget" && error.detail.resource === "path" ? "cap" : "unrepresentable";
+    throw new EmitRejection(code, `${CONTRACT_FAKE_PREFIX} create "${pathTemplate}": the ${field} ${RENDER_FAILED}: ${error.message}`, undefined, error);
+  }
 }
 
 export class ContractFake implements EngineClient {
@@ -67,11 +94,13 @@ export class ContractFake implements EngineClient {
   #workspace: ReadonlySet<string>;
   // What the fake knows of each path the Run staged (PathMeta); forks start from a copy.
   #meta: Map<string, PathMeta> = new Map();
+  readonly #render: boolean;
   lastServed: ServedFrom | null = null;
 
-  constructor({ seed }: ContractFakeOptions) {
+  constructor({ seed, render = false }: ContractFakeOptions) {
     this.#seed = Object.assign(Object.create(null) as Record<string, string>, seed);
     this.#workspace = new Set(Object.keys(seed));
+    this.#render = render;
   }
 
   async emit(batch: Batch): Promise<void> {
@@ -150,7 +179,7 @@ export class ContractFake implements EngineClient {
   fork(): ContractFake {
     const view = Object.assign(Object.create(null) as Record<string, string>, this.#seed, Object.fromEntries(this.#tree));
     for (const p of this.#deleted) delete view[p];
-    const child = new ContractFake({ seed: view });
+    const child = new ContractFake({ seed: view, render: this.#render });
     child.#workspace = this.#workspace;
     child.#meta = new Map(this.#meta);
     return child;
@@ -335,10 +364,11 @@ export class ContractFake implements EngineClient {
     const pos = { failedIndex: index, appliedCount: index };
 
     if (directive.op === "create") {
-      const { pathTemplate, template, conflict } = directive.create;
-      if (!this.#proceedPastConflict(pathTemplate, conflict, `create collision — "${pathTemplate}"`, pos)) return;
-      // The fake stores the template as content; rendering is the engine's concern.
-      this.#land(pathTemplate, template, {});
+      const { conflict } = directive.create;
+      // Without `render` the fake stores the template as content, and its path as the path.
+      const { path: target, content } = this.#render ? renderCreate(directive.create) : { path: directive.create.pathTemplate, content: directive.create.template };
+      if (!this.#proceedPastConflict(target, conflict, `create collision — "${target}"`, pos)) return;
+      this.#land(target, content, {});
       return;
     }
 

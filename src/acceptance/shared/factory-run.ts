@@ -52,6 +52,8 @@ export interface FactoryRun {
   astCacheLimit?: NonNullable<Parameters<typeof runFactoryForTest>[2]>["astCacheLimit"];
   /** What the Session held of each handle once the last action ran, before the run's own end drained it. */
   cacheStates: Map<string, { live: boolean; registered: boolean }>;
+  /** Whether the test harness renders the templates of every `create` (`render: true`). */
+  render?: boolean;
   /** The input the factory body received in the last replay, absent when the body never ran. */
   received?: Record<string, unknown>;
 }
@@ -154,6 +156,7 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
       dialectSettings: run.dialectSettings,
       astCacheLimit: run.astCacheLimit,
       requires: run.requires,
+      render: run.render,
       ...(evaluation ? { role: "evaluation" as const, name: `app:${run.schematic}` } : {}),
     }
   );

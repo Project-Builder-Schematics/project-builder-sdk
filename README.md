@@ -499,10 +499,11 @@ The essentials:
 - **Delimiters are `{= =}`, not `{{ }}`.** Inside them you reference options with a leading
   dot: `{= .name =}`, nested walks like `{= .user.address.city =}`, and `{= . =}` for the
   current context inside a loop.
-- **Rendering happens in the engine at `builder execute` time, never in the SDK.** Your
-  factory ships the template and options verbatim — so template errors (a typo'd option
-  name, a type mismatch) surface at run time, and the test harness stores the raw
-  `{= .name =}` text, not rendered output.
+- **Rendering happens in the engine at `builder execute` time.** Your factory ships the
+  template and options verbatim — so template errors (a typo'd option name, a type
+  mismatch) surface at run time. The test harness stores the raw `{= .name =}` text unless
+  the test passes `render: true`, which renders the way the engine does (see
+  [Testing your factory](#testing-your-factory)).
 - **7 pipes transform string values**, chained left to right with `|`. From `"userProfile"`:
   `upper` → `USERPROFILE`, `lower` → `userprofile`, `capitalize` → `UserProfile`,
   `dasherize` → `user-profile`, `underscore` → `user_profile`, `camelize` → `userProfile`,
@@ -674,6 +675,42 @@ Three things to know:
   into schema-derived input validation against the adjacent `schema.json`. Without it those
   verbs have nothing to resolve against.
 
+- `render: true` renders the content and the path template of every `create` before the
+  harness stores the file, so the tree holds what `builder execute` writes and a typo'd
+  option, an empty range or a wrong path variable fails in the test:
+
+  ```ts
+  import { test, expect } from "bun:test";
+  import { runFactoryForTest } from "@pbuilder/sdk/testing";
+  import { create } from "@pbuilder/sdk/commons";
+
+  test("the errors file lists every code", async () => {
+    const run = () => {
+      create("src/{= .name | dasherize =}.ts", {
+        template: "{= range .errors =}export const {= .code =} = '{= .code =}';\n{= end =}",
+        options: { name: "Line Errors", errors: [{ code: "LINES_REQUIRED" }] },
+      });
+    };
+
+    const result = await runFactoryForTest(run, {}, { render: true });
+
+    expect(result.error).toBeUndefined();
+    expect(result.tree.get("src/line-errors.ts")).toEqual("export const LINES_REQUIRED = 'LINES_REQUIRED';\n");
+  });
+  ```
+
+  A template the engine would reject (a key the options lack, a `null` that reaches the
+  output, a pipe on a number, an output over the budget) rejects the Instruction with the
+  reason `unrepresentable-content`, or `changes-too-large` for a path that is too long, as
+  `builder execute` does. The `cause` of that `AuthoringError` is a `TemplateRenderError`
+  that names the template (`field`, `path`) and the failure (`kind`, `message`, and the
+  missing `detail.key`). The renderer is a TypeScript port of the engine's, held equal to it
+  by the render section of the conformance corpus (`conformance/render/` in the repository). It
+  rejects the few constructs it does not port with the kind `unsupported`: the functions
+  `slice` and `js`, indexing a string, complex numbers, and `printf` verbs other than `%v`
+  and `%s`. `renderTemplate(template, options)` from the same entry renders one content
+  template with the same semantics.
+
 - `result.result` is the Result the run committed: what the factory returned, checked
   against the `result` its `schema.json` declares (see [Returning a Result](#returning-a-result)).
   It is `undefined` when the factory declares none or the run failed.
@@ -686,8 +723,8 @@ Three things to know:
   that the factory reads a file once however many ops it chains on it. A path the factory
   never read is absent.
 
-Templates are stored **verbatim** in the test tree — rendering is the engine's job, and the
-harness doesn't fake it. `./testing` ships `0.x`, semver-exempt, until real use validates
+Without `render: true`, templates are stored **verbatim** in the test tree, so a test that
+asserts on the raw `{= .name =}` text keeps passing. `./testing` ships `0.x`, semver-exempt, until real use validates
 the result shape. (It tests *your factory*; the separate `./conformance` surface
 conformance-tests a *dialect or op-pack* implementation — not the same audience.)
 

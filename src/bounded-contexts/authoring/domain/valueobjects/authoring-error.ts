@@ -274,8 +274,10 @@ export class AuthoringError extends Error {
      * `verb` + `path` as before.
      */
     message?: string;
+    /** What the rejection came from, when the engine client knows more than the code: the harness names the template that failed to render. */
+    cause?: unknown;
   }) {
-    super(fields.message ?? messageFor(fields.reason, fields.verb, fields.path));
+    super(fields.message ?? messageFor(fields.reason, fields.verb, fields.path), fields.cause === undefined ? undefined : { cause: fields.cause });
     this.name = "AuthoringError";
     this.verb = fields.verb;
     this.path = fields.path;
@@ -309,6 +311,7 @@ export function toAuthoringError(raw: unknown, batch: Batch): AuthoringError {
       path: offender ? primaryPath(offender) : undefined,
       reason,
       appliedCount: raw.appliedCount,
+      cause: raw.cause,
     });
   }
 
