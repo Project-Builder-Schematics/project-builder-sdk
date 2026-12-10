@@ -557,6 +557,8 @@ is using the Result as another type. `inputs` can be left out only when every in
 child is optional. A name the registry does not list, or a name held in a `string` variable,
 takes any inputs and resolves to `unknown`, as before. Include `invoke.generated.ts` in the
 project's `tsconfig.json` so the compiler reads it.
+Codegen does not format the file in the project's style and writes it again on every run, so list
+it in the formatter's ignore file, for example `.prettierignore`, instead of reformatting it.
 
 ```ts
 // project-builder.json registers "ports" with the schematic "allocate", whose Result is a number.
