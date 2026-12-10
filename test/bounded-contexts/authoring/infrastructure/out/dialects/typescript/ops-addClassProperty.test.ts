@@ -99,6 +99,19 @@ describe("addClassProperty — duplicates", () => {
     expect(content).toBe(seed);
   });
 
+  it("is a no-op for the same initializer written with other quotes", async () => {
+    const seed = "class A {\n  b = 'x';\n}\n";
+    const { caught, modifies, content } = await run(seed, (h) => h.addClassProperty("A", "b", '"x"'));
+    expect(caught).toBeUndefined();
+    expect(modifies).toHaveLength(0);
+    expect(content).toBe(seed);
+  });
+
+  it("rejects a string initializer that differs from the single-quoted one", async () => {
+    const message = await expectReject("class A {\n  b = 'x';\n}\n", ["A", "b", '"y"']);
+    expect(message).toContain("already has a different member");
+  });
+
   it("rejects a different property with the same name", async () => {
     const message = await expectReject("class A {\n  b = 1;\n}\n", ["A", "b", "2"]);
     expect(message).toBe(

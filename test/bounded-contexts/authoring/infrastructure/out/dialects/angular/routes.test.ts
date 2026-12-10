@@ -95,6 +95,18 @@ describe("angular addRoute", () => {
     expect(content).toBe('import { A } from "./a";\n\nconst appRoutes = [{ path: "a", component: A }] satisfies Routes;\n');
   });
 
+  it("is a no-op for an equal route written in single quotes", async () => {
+    const seed = "import { A } from './a/a';\n\nexport const routes: Routes = [{ path: 'new', component: A }];\n";
+    const content = await edit(seed, () => angular.find(PATH).addRoute({ path: "new", component: "A", from: "./a/a" }));
+    expect(content).toBeUndefined();
+  });
+
+  it("still rejects a route whose path string differs, whatever the quotes", async () => {
+    const seed = "import { A } from './a/a';\n\nexport const routes: Routes = [{ path: 'new', component: A }];\n";
+    const error = await expectReject(seed, () => angular.find(PATH).addRoute({ path: "new", component: "B", from: "./b/b" }));
+    expect(error.message).toContain('a different route with path "new" already exists');
+  });
+
   it("is a no-op for an equal route", async () => {
     const seed = 'import { About } from "./about/about";\n\nexport const routes: Routes = [{ path: "about", component: About }];\n';
     const content = await edit(seed, () => angular.find(PATH).addRoute({ path: "about", component: "About", from: "./about/about" }));

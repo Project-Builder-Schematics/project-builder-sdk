@@ -227,6 +227,18 @@ describe("addArrayElement — path segments and missing levels", () => {
     await expectNoOp("bootstrapApplication(App, { providers: [X] });\n", { call: "bootstrapApplication", argument: 1, path: ["providers"] }, "X");
   });
 
+  it("is a no-op for a string element equal to one written in single quotes", async () => {
+    await expectNoOp("export const list = ['a'];\n", { variable: "list", path: [] }, { expression: '"a"' });
+  });
+
+  it("appends a string element that differs from the single-quoted one", async () => {
+    const { caught, modifies } = await run("export const list = ['a'];\n", (h) =>
+      h.addArrayElement({ variable: "list", path: [] }, { expression: '"b"' })
+    );
+    expect(caught).toBeUndefined();
+    expect(modifies).toHaveLength(1);
+  });
+
   it("rejects when the match selects no element", async () => {
     const message = await expectReject(ROUTES, { variable: "routes", path: [{ path: "users" }, "providers"] }, "X");
     expect(message).toBe(locationMessage('{"variable":"routes","path":[{"path":"users"},"providers"]}', "path[0] matched no element"));

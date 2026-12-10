@@ -277,6 +277,21 @@ describe("a declaration identical to the one already there (A-68)", () => {
     });
   }
 
+  it("addVariable leaves a single-quoted declaration as it is", async () => {
+    const seed = "const label = 'x';\n";
+    const { caught, modifies, content } = await runOn(seed, (h) => h.addVariable("label", '"x"'));
+    expect(caught).toBeUndefined();
+    expect(modifies).toHaveLength(0);
+    expect(content).toBe(seed);
+  });
+
+  it("addVariable still rejects a different string value", async () => {
+    const seed = "const label = 'x';\n";
+    const { caught, modifies } = await runOn(seed, (h) => h.addVariable("label", '"y"'));
+    expect((caught as Error).message).toContain("already exists");
+    expect(modifies).toHaveLength(0);
+  });
+
   for (const [what, seed, apply] of [
     ["another body", "export function foo(): void {}\n", (h: Handle) => h.addFunction("foo", "(): number { return 1; }", { export: true })],
     ["another export modifier", "function foo(): void {}\n", (h: Handle) => h.addFunction("foo", "(): void {}", { export: true })],
