@@ -18,6 +18,7 @@ import { RUNNER_MANIFEST_STEPS } from "./runner-hosting/runner-manifest-steps.ts
 import { SDK_IMPORT_STEPS } from "./runner-hosting/sdk-import-steps.ts";
 import { COLLECTION_SCHEMA_STEPS } from "./authoring/collection-schema-steps.ts";
 import { INVOKE_STEPS } from "./authoring/invoke-steps.ts";
+import { TEMPLATE_RENDER_STEPS } from "./authoring/template-render-steps.ts";
 import type { StepDefinition } from "./runner/steps.ts";
 import { FACTORY_RUN_STEPS } from "./shared/factory-run.ts";
 
@@ -44,4 +45,5 @@ export const STEP_DEFINITIONS: readonly StepDefinition[] = [
   ...INVOKE_STEPS,
   ...TYPE_AWARE_STEPS,
   ...COLLECTION_SCHEMA_STEPS,
+  ...TEMPLATE_RENDER_STEPS,
 ];

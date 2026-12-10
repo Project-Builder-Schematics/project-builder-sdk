@@ -13,3 +13,5 @@ export const ROUND_TRIP_FIDELITY_CHECK = "round-trip fidelity check";
 export const JSON_SERIALIZATION = "JSON serialization";
 export const CLOSES_OVERWRITE_CYCLE = "would close a cycle of overwrites between workspace files";
 export const MOVE_DESTINATION_SOURCE = "is a move destination, whose bytes reach the disk only at the commit";
+export const RENDER_FAILED = "failed to render";
+export const OPTIONS_NOT_AN_OBJECT = "options are not a JSON object";

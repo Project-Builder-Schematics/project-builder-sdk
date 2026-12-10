@@ -31,9 +31,10 @@ export class EmitRejection extends Error {
   constructor(
     code: EmitRejectionCode,
     message: string,
-    pos?: { failedIndex: number; appliedCount: number }
+    pos?: { failedIndex: number; appliedCount: number },
+    cause?: unknown
   ) {
-    super(message);
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "EmitRejection";
     this.code = code;
     this.failedIndex = pos?.failedIndex;

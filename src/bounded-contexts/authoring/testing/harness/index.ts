@@ -46,8 +46,8 @@ export interface RunResult<R = unknown> {
   /**
    * The committed tree (`ContractFake.committedTree()`), path → content. Committed writes
    * ONLY — an unmodified seed path is never present here, even if the factory read it.
-   * Content is stored verbatim — `{= ... =}` template placeholders are never rendered here;
-   * interpolation is the engine's job, not the harness's.
+   * Content and paths are stored as the factory wrote them — `{= ... =}` placeholders stay as they
+   * are — unless the run opts in with `render: true`, which stores what `builder execute` writes.
    */
   tree: ReadonlyMap<string, string>;
   /** One `Batch` per `emit()` call, in call order. */
@@ -72,6 +72,7 @@ export interface RunResult<R = unknown> {
 
 
 export type { Batch, Directive };
+export { renderPath, renderTemplate, TemplateRenderError, type RenderRejectionDetail, type RenderRejectionKind } from "../template-render/index.ts";
 
 /**
  * A child schematic a factory under test may invoke (A-9): its bare factory and, to validate its
@@ -195,6 +196,12 @@ async function runChild(
  * schematic: each with its `source`, and only those inside the scope `include` and `exclude` name.
  * @param options.name - the qualified name `collection:schematic` of the schematic, which an
  * evaluation's findings carry as their `source`; required with the role `evaluation`.
+ * @param options.render - renders the content and the path template of every `create` with the
+ * engine's own semantics, so the tree holds what `builder execute` writes: `{= =}` actions run, a file-name
+ * token such as `__name@dasherize__` becomes its value, and a template the engine rejects (a missing
+ * key, a `null`, a pipe on a number, a budget) rejects the Instruction as `unrepresentable-content`, with
+ * the render error as the `cause` of the `AuthoringError`. The renderer is a TypeScript port held equal to
+ * the engine's by the render section of the conformance corpus. Without it, templates are stored as written.
  * @param options.children - the child schematics the factory may `invoke`, by qualified name
  * (A-9). Each runs on a fork of the run's tree: its edits join the run when it succeeds and are
  * dropped when it fails, and the parent receives its Result or a `ChildFailedError`. A collection
@@ -242,12 +249,14 @@ export async function runFactoryForTest<O, R = void>(
     astCacheLimit?: AstCacheLimit;
     /** What the schematic declares it requires of each dialect (CA-47); absent means nothing. */
     requires?: Requirements;
+    /** Renders the content and the path template of every `create` as `builder execute` does (A-174). */
+    render?: boolean;
   }
 ): Promise<RunResult<R>> {
   if (options?.role === "evaluation" && options.name === undefined) {
     throw new Error("runFactoryForTest: an evaluation factory needs options.name, the qualified name collection:schematic");
   }
-  const fake = new ContractFake({ seed: options?.seed ?? {} });
+  const fake = new ContractFake({ seed: options?.seed ?? {}, render: options?.render });
   const emitted: Batch[] = [];
   const reads = new Map<string, number>();
   let committed: R | undefined;

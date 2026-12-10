@@ -6,6 +6,24 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.38.0
+
+- **Added**: `render: true` on `runFactoryForTest` (A-174). The harness renders the content and the
+  path template of every `create` the way `builder execute` does, so the tree holds what the engine
+  writes. A template the engine rejects (a key the options lack, a `null` in the output, a pipe on
+  a number, a size over the budget) rejects the Instruction with the reason `unrepresentable-content`,
+  or `changes-too-large` for a path over its budget. The `cause` of the `AuthoringError` is a
+  `TemplateRenderError` that names the template (`field`, `path`), the `kind` of the failure and, for
+  a missing key, `detail.key`. Without `render` the harness stores templates as written, as before.
+- **Added**: `renderTemplate` and `TemplateRenderError` from `@pbuilder/sdk/testing`, the renderer
+  behind `render: true`. It is a TypeScript port of the engine's renderer. It rejects the few
+  constructs it does not port with the kind `unsupported`: the functions `slice` and `js`, indexing a
+  string, complex numbers and `printf` verbs other than `%v` and `%s`.
+- **Added**: the render section of the conformance corpus, `conformance/render/cases.json`: 298 cases
+  whose expected bytes and rejections come from the engine's own renderer. The suite checks the port
+  against every case (FIT-54), and the engine can check its renderer against the same file.
+- **Changed**: the architecture pin moves to v0.26.135.
+
 ## 0.37.2
 
 - **Fixed**: the dialect ops that skip an element equal to one already in the file now compare a

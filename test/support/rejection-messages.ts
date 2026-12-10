@@ -10,4 +10,6 @@ export {
   JSON_SERIALIZATION,
   CLOSES_OVERWRITE_CYCLE,
   MOVE_DESTINATION_SOURCE,
+  OPTIONS_NOT_AN_OBJECT,
+  RENDER_FAILED,
 } from "../../src/bounded-contexts/authoring/testing/rejection-messages.ts";

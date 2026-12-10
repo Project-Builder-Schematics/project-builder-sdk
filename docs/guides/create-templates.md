@@ -4,9 +4,10 @@ A guide to the template language you use inside `create()`: how to turn one set 
 into real, multi-section source files on disk.
 
 > **Audience.** Schematic authors using `@pbuilder/sdk`. You write templates and options; the
-> **engine** renders them and writes the files. The SDK never renders anything — it carries
+> **engine** renders them and writes the files. The SDK never renders in a real run: it carries
 > your template and options to the engine verbatim (see
-> [What the SDK does — and does not — do](#what-the-sdk-does--and-does-not--do)).
+> [What the SDK does — and does not — do](#what-the-sdk-does--and-does-not--do)). A test can opt in
+> to a port of the renderer with `render: true`; see [section 9](#9-when-something-goes-wrong).
 >
 > **Coming from JavaScript?** The template syntax is *not* JavaScript — loops and conditionals
 > in particular look different enough that guessing from JS habits will mislead you. If you read
@@ -459,9 +460,16 @@ Every failure is a **typed, positioned** error (it names a `File:Line:Column`) a
 **no files are written**. The engine fails the whole render closed rather than producing a
 partial or surprising file.
 
-Because the SDK never renders (see
+Because the SDK never renders in a real run (see
 [section 1](#what-the-sdk-does--and-does-not--do)), all of these surface **at run time**, when
 the engine renders — never at the moment `create()` is called.
+
+To see them in a unit test, run the factory with `runFactoryForTest(run, input, { render: true })`
+from `@pbuilder/sdk/testing`. The harness then renders every `create`, path template included,
+with a port of the engine's renderer, and rejects the Instruction when the engine would. The
+port is checked against the engine with a shared corpus, so a test sees what `builder execute`
+writes. It names the kind of the failure and, for a missing key, the key; the line and column are
+the engine's alone.
 
 | What happened | Trigger |
 |---|---|
