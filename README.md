@@ -391,6 +391,16 @@ schematic name that is empty or contains `:` fails its entry: a qualified name h
 `:`, so the engine cannot invoke it. Two entries may share a directory only with the same role;
 a second entry with another role fails and names the first, so one directory keeps one Result type.
 
+`pbuilder-codegen` does not format its output in the project's style, so a formatter such as
+Prettier may rewrite `schema.generated.ts` and `invoke.generated.ts`, and `prettier --check` may
+report them. Each codegen run writes the files again, which undoes any reformatting. Leave them
+to the generator and list them in the formatter's ignore file, for example `.prettierignore`:
+
+```text
+**/schema.generated.ts
+invoke.generated.ts
+```
+
 New JSON reads reject static nonregular inputs. Linux/macOS retain descriptor-bound output
 leaf checks; other platforms retain the existing writer after project-mode leaf validation.
 These checks do not promise protection against parent-directory substitution races or a
