@@ -38,6 +38,54 @@ The code follows project-builder-architecture's bounded-context layout ([ADR-008
 
 The layering rule, where new code goes and how to read a fit-49 failure are in [conventions.md](conventions.md). Writing a dialect is in [authoring-a-dialect.md](../docs/guides/authoring-a-dialect.md).
 
+## Packaging
+
+Packaging note: the internal kit under `dist/bounded-contexts/**` ships in the tarball,
+documented, not stripped — `./testing`'s runtime imports it, so it must be physically present;
+it stays unreachable via `package.json#exports` regardless (the boundary is
+advisory-by-convention, not enforced by tarball exclusion).
+
+`conformance/` — SDK↔engine live conformance corpus, consumed by `project-builder-engine` as a
+pinned git submodule; see `conformance/README.md` and `docs/contracts/CONFORMANCE-CORPUS-HANDOFF.md`.
+
+## Local registry (Verdaccio)
+
+Test real publishes — tarball, `files`, `exports`, `bin` — before anything reaches npmjs.
+Unlike `bun link`, this exercises the actual packaging step, so dist/packaging bugs surface
+locally instead of on first contact with a consumer.
+
+```sh
+# terminal 1 — start the registry (runs in foreground)
+bun run registry:up
+
+# terminal 2 — build + publish the version in package.json under dist-tag `local`
+bun run publish:local
+```
+
+Consume from another repo (e.g. `project-builder-engine`) by pointing only the `@pbuilder`
+scope at the local registry:
+
+```toml
+# bunfig.toml
+[install.scopes]
+"@pbuilder" = "http://localhost:4873"
+```
+
+```sh
+bun add @pbuilder/sdk@local   # always resolves the latest local publish
+```
+
+With npm, use `@pbuilder:registry=http://localhost:4873` in the consumer's `.npmrc` instead.
+
+Notes:
+
+- The `@pbuilder/*` scope is local-authoritative (no npmjs proxy) — a local publish can never
+  be shadowed by the public package. Everything else proxies through to npmjs with caching.
+- `publish:local` publishes the version currently in `package.json` — publishing the same
+  version twice fails, so bump the version or reset the registry storage between publishes.
+- To reset the registry, stop it and delete `tools/verdaccio/storage/` (git-ignored).
+- Registry config lives in `tools/verdaccio/config.yaml`.
+
 ## Pull request guidelines
 
 1. One logical change per PR.

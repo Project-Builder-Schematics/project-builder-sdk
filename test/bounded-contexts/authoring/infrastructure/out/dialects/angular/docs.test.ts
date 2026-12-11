@@ -5,7 +5,7 @@ import { PROJECT_ROOT } from "../../../../../../support/jsdoc-scan.ts";
 import { extractSection } from "../../../../../../support/markdown-section.ts";
 
 const doc = readFileSync(join(PROJECT_ROOT, "docs/guides/angular-dialect.md"), "utf-8");
-const readme = readFileSync(join(PROJECT_ROOT, "README.md"), "utf-8");
+const dialectsDoc = readFileSync(join(PROJECT_ROOT, "docs/guides/dialects.md"), "utf-8");
 
 const SIGNATURES = [
   "addComponentImport(element, imports?)",
@@ -42,8 +42,8 @@ describe("docs/guides/angular-dialect.md — author guide", () => {
     expect(extractSection(doc, "## NgModule")).toContain(`\`${op}(element, imports?)\``);
   });
 
-  it("the README has a section linking the guide", () => {
-    const section = extractSection(readme, "### `@pbuilder/sdk/angular`");
-    expect(section).toContain("https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/angular-dialect.md");
+  it("the dialects guide has a section linking the guide", () => {
+    const section = extractSection(dialectsDoc, "### `@pbuilder/sdk/angular`");
+    expect(section).toContain("./angular-dialect.md");
   });
 });
