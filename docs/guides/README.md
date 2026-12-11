@@ -5,6 +5,10 @@ quickstart; the rest is reference, read in whatever order you need it.
 
 1. **[Quickstart](./quickstart.md)** — install, generate types, write and test a typed
    factory. The fastest way to a working example.
+   **[Authoring essentials](./essentials.md)** gives a one-page tour of the verbs, templates
+   and scaffolding. **[Type generation](./type-generation.md)**, **[Results and
+   evaluators](./results-and-evaluators.md)**, **[Testing](./testing.md)** and
+   **[Dialects](./dialects.md)** cover the topics the quickstart only touches.
 2. **[Authoring verbs](./authoring-verbs.md)** — the seven directive-shaped verbs
    (`create`, `replaceContent`, `remove`, `rename`, `move`, `copy`, `copyIn`) and the
    `find().read()` read-trichotomy rule.

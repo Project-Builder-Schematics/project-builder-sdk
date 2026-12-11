@@ -17,7 +17,6 @@ import { PROJECT_ROOT } from "../../../../../../support/jsdoc-scan.ts";
 import { extractSection } from "../../../../../../support/markdown-section.ts";
 
 const DOC_PATH = join(PROJECT_ROOT, "docs/guides/authoring-a-dialect.md");
-const README_PATH = join(PROJECT_ROOT, "README.md");
 const REACT_INDEX_PATH = join(PROJECT_ROOT, "src/bounded-contexts/authoring/infrastructure/out/dialects/react/index.ts");
 
 const doc = () => readFileSync(DOC_PATH, "utf-8");
@@ -241,9 +240,9 @@ describe("REQ-RXD-15 — contributor docs teach the validatedOp pattern (ARCH-1)
   });
 });
 
-describe("README.md line-12 example gains @pbuilder/sdk/react", () => {
+describe("the dialects guide names @pbuilder/sdk/react", () => {
   it("the doc-index paragraph names both @pbuilder/sdk/typescript and @pbuilder/sdk/react", () => {
-    const readme = readFileSync(README_PATH, "utf-8");
+    const readme = readFileSync(join(PROJECT_ROOT, "docs/guides/dialects.md"), "utf-8");
     const start = readme.indexOf("[authoring a dialect]");
     expect(start).toBeGreaterThan(-1);
     const paragraph = readme.slice(start, readme.indexOf("\n\n", start));

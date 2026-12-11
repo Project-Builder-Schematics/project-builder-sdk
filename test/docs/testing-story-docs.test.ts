@@ -24,15 +24,16 @@ const ADR_0009_PATH = join(PROJECT_ROOT, "docs/adr/0009-two-audiences-contributo
 // mid-run — same precedent as test/e2e/installed-consumer.e2e.test.ts's `.tmp-testing-e2e/`.
 const SCRATCH_DIR = join(PROJECT_ROOT, ".tmp-readme-copy-runnable");
 
-const TESTING_SECTION_HEADING = "## Testing your factory";
+const TESTING_DOC_PATH = join(PROJECT_ROOT, "docs/guides/testing.md");
+const TESTING_SECTION_HEADING = "# Testing your factory";
 
 /**
- * Returns the README's `## Testing your factory` section (heading line through, but not
- * including, the next `## ` heading). Throws if the section is absent — the throw IS the RED
+ * Returns the testing guide from its `# Testing your factory` title through, but not
+ * including, the next `## ` heading. Throws if the section is absent — the throw IS the RED
  * evidence before the section exists.
  */
 function extractTestingSection(): string {
-  return extractSection(readFileSync(README_PATH, "utf-8"), TESTING_SECTION_HEADING, /^## /);
+  return extractSection(readFileSync(TESTING_DOC_PATH, "utf-8"), TESTING_SECTION_HEADING, /^## /);
 }
 
 /** Extracts every ```ts fenced code block's inner content from a markdown section. */
@@ -55,7 +56,7 @@ function withRelativeImports(block: string): string {
     .replace(/(['"])@pbuilder\/sdk\/commons\1/g, `$1${join(PROJECT_ROOT, "src/commons/index.ts")}$1`);
 }
 
-describe("REQ-TSD-01 — README testing section", () => {
+describe("REQ-TSD-01 — testing guide", () => {
   it("REQ-TSD-01.1: every code example is copy-runnable with only the import path swapped", () => {
     const section = extractTestingSection();
     const blocks = extractTsCodeBlocks(section);
@@ -69,7 +70,7 @@ describe("REQ-TSD-01 — README testing section", () => {
         const result = spawnSync("bun", ["test", scratchFile], { cwd: PROJECT_ROOT, encoding: "utf-8" });
         if (result.status !== 0) {
           throw new Error(
-            `README testing-section example #${i + 1} did not pass verbatim (only the import ` +
+            `Testing-guide example #${i + 1} did not pass verbatim (only the import ` +
               `path was swapped):\n${result.stdout}\n${result.stderr}`
           );
         }
@@ -110,7 +111,7 @@ describe("REQ-TSD-03 — README qualifying-line revert (sequence-gated)", () => 
   it("REQ-TSD-03.1: the qualifying line is removed from README.md and no other content is disturbed", () => {
     const readme = readFileSync(README_PATH, "utf-8");
     expect(readme).not.toContain(README_QUALIFYING_LINE);
-    expect(readme).toContain(TESTING_SECTION_HEADING);
+    expect(readFileSync(TESTING_DOC_PATH, "utf-8")).toContain(TESTING_SECTION_HEADING);
   });
 });
 

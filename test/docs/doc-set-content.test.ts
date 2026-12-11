@@ -127,9 +127,9 @@ describe("REQ-AOD-06 — pendingDirectives usage: ./commons function, not a subp
 });
 
 describe("REQ-FPS-06.2 — internal-kit document-not-strip rationale", () => {
-  const readme = readDoc("README.md");
+  const readme = readDoc("handbook/README.md");
 
-  it("README states the internal kit ships intentionally and stays unreachable via exports", () => {
+  it("the handbook states the internal kit ships intentionally and stays unreachable via exports", () => {
     expect(readme).toContain("dist/bounded-contexts/**");
     expect(readme).toMatch(/\.\/testing/);
     expect(readme).toMatch(/exports/);
@@ -153,8 +153,8 @@ describe("README front-door", () => {
     expect(readme).toContain("docs/guides/quickstart.md");
   });
 
-  it("links the dialect doc as the front door for dialect usage", () => {
-    expect(readme).toContain("docs/guides/authoring-a-dialect.md");
+  it("links the dialects guide as the front door for dialect usage", () => {
+    expect(readme).toContain("docs/guides/dialects.md");
   });
 
   // npm ships only package.json#files plus README and LICENSE, so a relative link to anything
@@ -178,7 +178,7 @@ describe("README front-door", () => {
       })
       .map(([subpath]) => subpath.replace(/^\.\//, ""))
       .sort();
-    const section = readme.slice(readme.indexOf("## Beyond the verbs: dialects"));
+    const section = readDoc("docs/guides/dialects.md");
     const paragraph = section.slice(0, section.indexOf("\n\n", section.indexOf("\n\n") + 2));
     const listed = [...paragraph.matchAll(/`@pbuilder\/sdk\/([a-z]+)`/g)].map((m) => m[1] as string).sort();
     expect(listed).toEqual(exported);

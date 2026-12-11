@@ -5,7 +5,7 @@ import { PROJECT_ROOT } from "../../../../../../support/jsdoc-scan.ts";
 import { extractSection } from "../../../../../../support/markdown-section.ts";
 
 const doc = readFileSync(join(PROJECT_ROOT, "docs/guides/nestjs-dialect.md"), "utf-8");
-const readme = readFileSync(join(PROJECT_ROOT, "README.md"), "utf-8");
+const dialectsDoc = readFileSync(join(PROJECT_ROOT, "docs/guides/dialects.md"), "utf-8");
 
 const SIGNATURES = [
   "addProvider(name, from)",
@@ -28,8 +28,8 @@ describe("docs/guides/nestjs-dialect.md — author guide", () => {
     expect(hatch).toContain("astLibrary");
   });
 
-  it("the README has a section linking the guide", () => {
-    const section = extractSection(readme, "### `@pbuilder/sdk/nestjs`");
-    expect(section).toContain("https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/nestjs-dialect.md");
+  it("the dialects guide has a section linking the guide", () => {
+    const section = extractSection(dialectsDoc, "### `@pbuilder/sdk/nestjs`");
+    expect(section).toContain("./nestjs-dialect.md");
   });
 });

@@ -166,7 +166,7 @@ which drives it against an in-memory fake — the factory itself never imports a
 
 This factory returns nothing, which is what a schematic without a declared Result must do:
 returning a value without declaring it fails the run. To hand a value back, declare it under
-`result` in `schema.json`; see [Returning a Result](../../README.md#returning-a-result).
+`result` in `schema.json`; see [Returning a Result](./results-and-evaluators.md#returning-a-result).
 
 A named export works here because this page only ever runs the factory through the test
 harness. A schematic executed by the `builder` CLI must expose its factory as the module's
