@@ -1,129 +1,129 @@
 # @pbuilder/sdk
 
-Write code generators in TypeScript and get the same files every time you run them.
+Write the checks and generators that keep AI-written code on your team's rules, in TypeScript.
 
-`@pbuilder/sdk` is the authoring library for [Project Builder](https://schematics.pbuilder.dev/)
-schematics. A schematic is a small, typed program that creates and edits files in a project.
-A prompt to an AI agent produces something different on each run; a schematic produces the
-same output byte for byte, so you write the change once and run it from then on, whether you
-run it or your agent does.
+`@pbuilder/sdk` is the authoring library for [Project Builder](https://schematics.pbuilder.dev/),
+deterministic guardrails for AI-written code. A schematic is a small, typed program of one of two
+kinds. An evaluator reads the code and returns findings, and `builder validate` turns them
+into an exit code that fails CI. A generator creates and edits files. Both give the same
+result for the same code and input, whether you run them or your agent does.
+
+## Check a rule
+
+This evaluator, trimmed from
+[pbuilder-evaluations-demo](https://github.com/Project-Builder-Schematics/pbuilder-evaluations-demo),
+reports every exported route handler that does not call `requireUser()` first:
 
 ```ts
-import { create } from "@pbuilder/sdk/commons";
-import type { Input } from "./schema.generated.ts";
+import type { Input, Result } from "./schema.generated.ts";
+import * as ts from "@pbuilder/sdk/typescript";
 
-export default (input: Input) => {
-  create("src/services/{= .name | dasherize =}.ts", {
-    template: 'export const serviceName = "{= .name =}";',
-    options: { name: input.name },
-  });
+export default async (_input: Input): Promise<Result> => {
+  const items: Result["items"] = [];
+  for (const file of await ts.glob("src/infrastructure/http/routes/**/*.ts")) {
+    const { path } = file;
+    const handlers = await file.inspect((ast) =>
+      ast.getFunctions().filter((f) => f.isExported()).map((f) => ({
+        name: f.getName() ?? "default",
+        line: f.getStartLineNumber(),
+        guarded: f.getStatements()[0]?.getText().startsWith("requireUser(") ?? false,
+      })),
+    );
+    for (const h of handlers.filter((h) => !h.guarded)) {
+      items.push({
+        rule: "route-without-guard",
+        severity: "error",
+        message: `${h.name} does not call requireUser() as its first statement`,
+        path,
+        range: { start: { line: h.line, column: 1 } },
+        fix: { schematic: "default:guard-route", inputs: { path, handler: h.name } },
+      });
+    }
+  }
+  return { items };
 };
 ```
 
 ```sh
-builder execute default:service --name=userProfile
-# ~ src/services/user-profile.ts
+builder validate default:route-guard
 ```
 
-## How it works
+```
+error route-without-guard src/infrastructure/http/routes/invoices.route.ts:5:1 — postInvoice does not call requireUser() as its first statement (fix: default:guard-route) [default:route-guard]
+✗ [CLI] the evaluation reported 1 finding(s) with the severity error
+```
 
-Three parts share the work:
+The command exits with code 6, so the CI job fails on that line.
 
-- The `builder` CLI is what you and your agent use: it creates a workspace, scaffolds
-  schematics and runs them.
-- This SDK is what you write schematics with: file verbs, templates, file-type-aware edits
-  (dialects) and a test harness.
-- The engine, which ships inside the CLI, runs your schematic against a staged copy of the
-  project and writes to disk only after it finishes. A failed run writes nothing.
+## Generate the fix
+
+The finding names `default:guard-route`, a generator that makes `requireUser()` the first
+statement of a handler. It edits the file through the TypeScript dialect, which adds the import and the statement
+by editing the syntax tree:
+
+```ts
+import type { Input } from "./schema.generated.ts";
+import * as ts from "@pbuilder/sdk/typescript";
+import { dirname, relative } from "node:path";
+
+export default async ({ path, handler }: Input) => {
+  const from = relative(dirname(path), "src/infrastructure/http/guard");
+  await ts
+    .find(path)
+    .addImport("requireUser", from.startsWith(".") ? from : `./${from}`)
+    .modify((ast) => {
+      const fn = ast.getFunctionOrThrow(handler);
+      const param = fn.getParameters()[0]?.getName() ?? "req";
+      if (fn.getStatements()[0]?.getText().startsWith("requireUser(")) return;
+      fn.insertStatements(0, `requireUser(${param});`);
+    });
+};
+```
+
+```sh
+builder execute default:guard-route --path=src/infrastructure/http/routes/invoices.route.ts --handler=postInvoice
+builder validate default:route-guard
+```
+
+```
+✓ done — 1 modify
+passed: 0 finding(s), none with the severity error
+```
+
+The engine runs a schematic against a staged copy of the project and writes to disk only after
+it finishes, so a failed run writes nothing.
 
 ## Install
 
 ```sh
-brew install project-builder-schematics/tap/pbuilder   # the builder CLI
-brew install oven-sh/bun/bun                           # schematics run on Bun
+brew install project-builder-schematics/tap/pbuilder
 ```
 
-Without Homebrew, download the `builder` binary from the
-[tap's releases](https://github.com/Project-Builder-Schematics/homebrew-tap/releases).
-On Windows, use WSL2 with the Linux steps. Bun runs only the schematics; your project keeps its own
-package manager.
+That installs the `builder` CLI, which ships the engine. On Windows, install it with Scoop; see
+[Installation](https://schematics.pbuilder.dev/getting-started/installation/) for every option.
+You do not need to install Bun: the CLI provisions the runtime that schematics run on.
 
-You rarely install the SDK yourself: `builder init` adds it to your `devDependencies`. To add
-it by hand, run `npm install -D @pbuilder/sdk`.
-
-## Your first schematic
+`builder init` adds the SDK to your `devDependencies`. To add it by hand, run
+`npm install -D @pbuilder/sdk`. Then scaffold a schematic:
 
 ```sh
-builder init                    # project-builder.json, schematics/, an agent skill
-builder new schematic hello     # schematics/hello/{schema.json, factory.ts, ...}
+builder init
+builder new schematic route-guard
 ```
 
-Declare the inputs in `schematics/hello/schema.json`:
-
-```json
-{
-  "properties": {
-    "name": { "type": "string", "label": "Service name", "required": true }
-  }
-}
-```
-
-Generate the typed `Input` from it:
-
-```sh
-bunx pbuilder-codegen schematics/hello
-```
-
-Write the factory in `schematics/hello/factory.ts`. This one creates a file, then reads
-`services.txt` back and appends to it, so a second run with another name adds a line instead
-of overwriting the file:
-
-```ts
-import { create, find, replaceContent } from "@pbuilder/sdk/commons";
-import type { Input } from "./schema.generated.ts";
-
-export default async (input: Input) => {
-  create(`src/services/${input.name}.ts`, {
-    template: `export const serviceName = "${input.name}";`,
-    options: {},
-  });
-
-  const existing = await find("services.txt").read();
-  if (existing === undefined) {
-    create("services.txt", { template: input.name, options: {} });
-  } else {
-    replaceContent("services.txt", `${existing}\n${input.name}`);
-  }
-};
-```
-
-Run it:
-
-```sh
-builder execute default:hello --name=payments
-```
-
-```
-~ services.txt
-~ src/services/payments.ts
-✓ done — 2 modified
-```
-
-Running it again with the same name fails with `path-collision`, because `create` refuses to
-overwrite an existing file unless you pass `conflict: "overwrite"`. The project is left as it
-was.
-
-You can test the factory without the CLI; see [Testing your factory](https://github.com/Project-Builder-Schematics/project-builder-sdk/blob/main/docs/guides/testing.md).
+[Write an evaluator](https://schematics.pbuilder.dev/guides/evaluations/) and
+[Your first schematic](https://schematics.pbuilder.dev/getting-started/your-first-schematic/)
+take it from there.
 
 ## What the SDK gives you
 
+- Evaluators: schematics that check a project and return findings.
 - Seven file verbs (`create`, `replaceContent`, `remove`, `rename`, `move`, `copy`, `copyIn`),
   plus `find().read()`, `glob` and `scaffold` for whole folders of templates.
 - A template language with `{= =}` delimiters and pipes such as `dasherize` and `classify`.
 - Dialects that edit code by its syntax tree: TypeScript, React, NestJS, Angular, JSON, YAML,
   CSS, C#, ASP.NET and MSBuild.
 - Typed inputs and results generated from `schema.json`.
-- Evaluators: schematics that check a project and return findings.
 - A test harness that runs a factory in memory.
 
 ## Documentation
