@@ -6,6 +6,13 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.38.2
+
+- **Changed**: the README opens with an evaluator and the generator that fixes what it finds: the
+  `route-guard` evaluator with its `builder validate` output and exit code 6, then the `guard-route`
+  generator and the passing re-check. Install lists one path (Homebrew, with a Scoop link for
+  Windows) and no longer asks for Bun, which the CLI installs. No API or behavior changes.
+
 ## 0.38.1
 
 - **Changed**: the README is a short introduction: what the SDK does, an example, install steps,
