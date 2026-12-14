@@ -471,7 +471,13 @@ parsing the note (see the [wire spec](../contracts/engine-sdk-wire-spec.md#namin
 
 When a dialect cannot parse a file, the op, query or callback that needed the parse rejects
 with `DialectParseError`, from `@pbuilder/sdk/commons`, which carries the file's `path`. Its
-message is `dialect operation failed: could not parse "<path>"`. Catching it leaves the run
+message is `dialect operation failed: could not parse "<path>"`. For the `csharp`, `aspnet`,
+`python`, `php` and `go` dialects, which parse with tree-sitter, the error also carries `line` and
+`column`, counted from 1: where the first node tree-sitter marks as an error or as missing starts.
+That is where the grammar's error recovery begins, which is not always where you would point; an
+unclosed brace can put it on the first line of the file. The two fields are absent when the tree
+shows no error, as for a `python` file whose indentation CPython rejects, and for every other
+dialect. Catching it leaves the run
 usable: the factory's other handles keep working and its writes still commit. This holds in
 every role and for every dialect, whether the workspace or the run itself wrote the content.
 Uncaught, the factory fails and nothing is written.

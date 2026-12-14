@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { Language, Parser, type Node, type Tree } from "web-tree-sitter";
+import { firstSyntaxError, syntaxError } from "../../../../../../platform/tree-sitter-error.ts";
 
 const BOM = "﻿";
 
@@ -64,7 +65,7 @@ export function isValidCsharp(text: string): boolean {
  */
 export function parse(source: string): CsharpDocument {
   const doc: CsharpDocument = { text: source.startsWith(BOM) ? source.slice(BOM.length) : source };
-  if (!isValidCsharp(doc.text)) throw new Error("invalid C#");
+  if (!isValidCsharp(doc.text)) throw syntaxError("C#", withTree(doc.text, firstSyntaxError));
   if (source.startsWith(BOM)) hadBom.add(doc);
   return doc;
 }

@@ -6,6 +6,28 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.44.0
+
+### PHP reads assignments and says what each call is; a parse error gives its position
+
+- **Added**: `getAssignments()` on the PHP dialect (A-230, A-231). It returns every value a file
+  gives to a variable, a property, a constant or an array key, as
+  `{ kind, target, name, value: { kind, text, string? }, line, column }`. The value's kind comes
+  from its syntax alone: `string`, `number`, `boolean`, `null`, `interpolated`, `concatenation`,
+  `call`, `identifier` or `other`. A destructuring gives each target the whole value. Only `=`
+  counts, so compound assignments, foreach variables and `$a[] =` are not listed.
+- **Added**: each PHP `calls()` entry gains `kind` (`function`, `method`, `static` or `new`),
+  `name` and, for a method or static call, `receiver` (A-233). It also gains `qualified`, the fully
+  qualified name, when the file alone settles it through a use statement, a leading `\` or the
+  namespace of a class (A-234). An unqualified function in a namespace with no `use function` has
+  no `qualified`, because PHP picks the namespace's function or the global one only at run time. A
+  language construct written like a call, such as `isset`, `empty` or `eval`, never has one.
+  `callee`, `line`, `column` and `args` are unchanged.
+- **Added**: `DialectParseError` gains optional `line` and `column`, counted from 1 (A-232). The
+  `csharp`, `aspnet`, `python`, `php` and `go` dialects set them to the start of the first node
+  tree-sitter marks as an error or as missing. The message and `path` are unchanged. A `python`
+  file refused for its indentation and every other dialect leave them out.
+
 ## 0.43.0
 
 ### The Python dialect gains getAssignments, addFunction and richer calls

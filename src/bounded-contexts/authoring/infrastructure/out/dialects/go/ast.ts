@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { Language, Parser, type Node, type Tree } from "web-tree-sitter";
+import { firstSyntaxError, syntaxError } from "../../../../../../platform/tree-sitter-error.ts";
 
 const BOM = "﻿";
 
@@ -147,7 +148,7 @@ export function isValidGo(text: string): boolean {
  */
 export function parse(source: string): GoDocument {
   const doc: GoDocument = { text: source.startsWith(BOM) ? source.slice(BOM.length) : source };
-  if (!isValidGo(doc.text)) throw new Error("invalid Go");
+  if (!isValidGo(doc.text)) throw syntaxError("Go", withTree(doc.text.endsWith("\n") ? doc.text : `${doc.text}\n`, firstSyntaxError));
   if (source.startsWith(BOM)) hadBom.add(doc);
   return doc;
 }

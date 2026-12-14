@@ -26,8 +26,11 @@ export function dialectError(tail: string): Error {
   return err;
 }
 
-export function dialectParseError(path: string): DialectParseError {
-  const err = new DialectParseError(path, `${ERROR_PREFIX}could not parse "${path}"`);
+/** `cause` is what the Dialect's `parse` threw; a tree-sitter Dialect puts the position of the first syntax error on it as `position`. */
+export function dialectParseError(path: string, cause?: unknown): DialectParseError {
+  const { line, column } = ((cause as { position?: object } | undefined)?.position ?? {}) as { line?: unknown; column?: unknown };
+  const position = typeof line === "number" && typeof column === "number" ? { line, column } : undefined;
+  const err = new DialectParseError(path, `${ERROR_PREFIX}could not parse "${path}"`, position);
   contained.add(err);
   return err;
 }

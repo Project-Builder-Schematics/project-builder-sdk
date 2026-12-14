@@ -447,8 +447,8 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> implements CachedAst
     let next: Ast;
     try {
       next = this.#dialectAst.parse(content, { path: this.#path, settings: settings ?? {} });
-    } catch {
-      throw dialectParseError(this.#path);
+    } catch (cause) {
+      throw dialectParseError(this.#path, cause);
     }
     // The drained directive prints the AST it was built from; fix its content before retiring it.
     if (this.#openDirective?.op === "modify") void this.#openDirective.modify.content;
