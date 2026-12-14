@@ -5,6 +5,7 @@ import { pythonOps, type PythonOps } from "./pack.ts";
 export * as astLibrary from "web-tree-sitter";
 export { isValidPython, language, withTree } from "./ast.ts";
 export type { PythonDocument };
+export type { BaseClassOptions, ImportOptions } from "./ops.ts";
 export type { CallEntry, ClassEntry, DefinitionEntry, FunctionEntry, ImportBinding, ImportEntry, MethodEntry, ReadValue } from "./queries.ts";
 
 const pythonDialect = withOps(defineDialect({ extensions: [".py"], ast: { parse, print }, ops: {} }), pythonOps);

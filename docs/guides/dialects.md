@@ -221,7 +221,11 @@ See [the MSBuild dialect guide](./msbuild-dialect.md).
 
 ### `@pbuilder/sdk/python`
 
-Reads `.py` files with three queries, for evaluators that check Python code: `calls(callee?)`
+Named ops: `addImport`, `addBaseClass`, `addMember`. Each new line takes the indentation of its
+block, and an edit that would leave the file invalid Python rejects. See
+[the Python dialect guide](./python-dialect.md).
+
+Three queries read `.py` files for evaluators that check Python code: `calls(callee?)`
 returns every call with its arguments as read values, `getImports()` every import with its module,
 relative level and bindings, and `getDefinitions()` every top-level function and class with its
 decorators, and each class with its bases and methods. A file that is not valid Python, indentation

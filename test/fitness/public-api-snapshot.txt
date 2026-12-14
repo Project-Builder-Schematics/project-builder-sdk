@@ -698,6 +698,8 @@
   .line: number
   .column: number
 ./python astLibrary namespace: typeof import("web-tree-sitter")
+./python BaseClassOptions interface: BaseClassOptions
+  .from?: string | undefined
 ./python CallEntry type: { callee: string; line: number; column: number; args: ReadValue[]; }
   .callee: string
   .line: number
@@ -737,6 +739,9 @@
   .line: number
   .column: number
   .bindings: ImportBinding[]
+./python ImportOptions interface: ImportOptions
+  .name?: string | undefined
+  .alias?: string | undefined
 ./python isValidPython function: (text: string) => boolean
 ./python language const: Language
 ./python MethodEntry type: { name: string; async: boolean; decorators: string[]; line: number; column: number; }
@@ -811,6 +816,8 @@ reachable AuthoringError@authoring-error class: AuthoringError
 reachable AuthoringOrigin@authoring-error type: "write-rejected" | "authoring-rejected"
 reachable AuthoringReason@authoring-error type: "path-collision" | "path-not-found" | "unrepresentable-content" | "changes-too-large" | "outside-session" | "unknown" | "invalid-input" | "reserved-name" | "source-not-found" | "source-not-regular-file" | "source-unreadable" | "invalid-result"
 reachable AuthoringVerb@authoring-error type: "create" | "modify" | "remove" | "rename" | "move" | "copy" | "copyIn"
+reachable BaseClassOptions@ops interface: BaseClassOptions
+  .from?: string | undefined
 reachable Batch@wire type: { protocolVersion: 1; instructions: Directive[]; }
   .protocolVersion: 1
   .instructions: Directive[]
@@ -1031,6 +1038,9 @@ reachable ImportEntry@queries type: { from: string; typeOnly: boolean; line: num
   .line: number
   .column: number
   .bindings: ImportBinding[]
+reachable ImportOptions@ops interface: ImportOptions
+  .name?: string | undefined
+  .alias?: string | undefined
 reachable InjectionOptions@ops type: { scope?: Scope; imports?: readonly NamedImport[]; }
   .scope?: Scope | undefined
   .imports?: readonly NamedImport[] | undefined
@@ -1419,7 +1429,10 @@ reachable ProjectReferenceEntry@queries type: { path: string; conditional: boole
   .column: number
 reachable PythonDocument@ast interface: PythonDocument
   .text: string
-reachable PythonOps@pack type: { calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
+reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
+  .addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void
+  .addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void
+  .addMember: (ast: PythonDocument, className: string, source: string) => void
   .calls: Query<PythonDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .getImports: Query<PythonDocument, [], import("…/queries").ImportEntry[]>
   .getDefinitions: Query<PythonDocument, [], import("…/queries").DefinitionEntry[]>

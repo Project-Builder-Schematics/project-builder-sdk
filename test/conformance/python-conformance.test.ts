@@ -6,9 +6,10 @@
 import { describe, it, expect, setDefaultTimeout } from "bun:test";
 import * as expectedAstLibrary from "web-tree-sitter";
 import * as python from "../../src/dialects/python/index.ts";
-import { defineDialect } from "../../src/bounded-contexts/authoring/domain/services/define-dialect.ts";
+import { defineDialect, withOps } from "../../src/bounded-contexts/authoring/domain/services/define-dialect.ts";
 import { parse, print, type PythonDocument } from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.ts";
-import { testDialect, type DialectFixture } from "../../src/conformance/index.ts";
+import { testDialect, testOpPack, type DialectFixture } from "../../src/conformance/index.ts";
+import { pythonOps } from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/pack.ts";
 
 setDefaultTimeout(30000);
 
@@ -53,5 +54,31 @@ describe("conformance kit", () => {
   it("invalid Python fails parse, indentation errors included", () => {
     expect(() => parse("def f(:\n")).toThrow("invalid Python");
     expect(() => parse("class A:\npass\n")).toThrow("invalid Python");
+  });
+
+  it("testOpPack python: named ops are byte-exact, coalesce, split at a read boundary, and are idempotent", async () => {
+    await expect(
+      testOpPack({
+        opPack: pythonOps,
+        baseDialect: withOps(baseDialect, pythonOps),
+        exercises: [
+          {
+            seed: '"""Orders."""\n\nclass Orders:\n    count = 0\n',
+            chain: [
+              { op: "addImport", args: ["logging"] },
+              { op: "addBaseClass", args: ["Orders", "OrderStore", { from: "shop.ports" }] },
+              { op: "addMember", args: ["Orders", "def total(self):\n    return self.count"] },
+            ],
+            expect:
+              '"""Orders."""\n\nimport logging\nfrom shop.ports import OrderStore\n\nclass Orders(OrderStore):\n    count = 0\n\n    def total(self):\n        return self.count\n',
+          },
+          {
+            seed: "\ufeffclass A: pass\r\n",
+            chain: [{ op: "addMember", args: ["A", "x = 1"] }],
+            expect: "\ufeffclass A:\r\n    pass\r\n    x = 1\r\n",
+          },
+        ],
+      })
+    ).resolves.toBeUndefined();
   });
 });

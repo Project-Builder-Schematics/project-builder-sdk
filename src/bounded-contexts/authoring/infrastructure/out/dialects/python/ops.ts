@@ -1,0 +1,328 @@
+import type { Node } from "web-tree-sitter";
+import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
+import { isValidPython, withTree, type PythonDocument } from "./ast.ts";
+import { assertBase, assertIdentifier, assertMember, assertModule, assertOptions, compact } from "./names.ts";
+import { definitionsIn } from "./queries.ts";
+
+export interface ImportOptions {
+  /** Writes `from module import name` instead of `import module`. */
+  name?: string;
+  /** Adds `as alias` to the import. */
+  alias?: string;
+}
+
+export interface BaseClassOptions {
+  /** The module that defines the base: the op also imports the first name of the base from it. */
+  from?: string;
+}
+
+const IMPORTS: ReadonlySet<string> = new Set(["import_statement", "import_from_statement", "future_import_statement"]);
+const CLASSES: ReadonlySet<string> = new Set(["class_definition"]);
+
+const lineEnding = (text: string): string => (text.includes("\r\n") ? "\r\n" : "\n");
+
+const splice = (text: string, at: number, end: number, insert: string): string => text.slice(0, at) + insert + text.slice(end);
+
+const lineStart = (text: string, index: number): number => text.lastIndexOf("\n", index - 1) + 1;
+
+/** The whitespace that starts the line holding `index`. */
+const indentAt = (text: string, index: number): string => /^[ \t]*/.exec(text.slice(lineStart(text, index)))![0];
+
+/** Whether only whitespace precedes `node` on its line. */
+const startsLine = (text: string, node: Node): boolean => /^[ \t\f]*$/.test(text.slice(lineStart(text, node.startIndex), node.startIndex));
+
+/** Where code inserted after `node` goes: past a comment that ends the node's line, so the comment stays with it. */
+function endOf(text: string, node: Node): number {
+  const newline = text.indexOf("\n", node.endIndex);
+  const rest = text.slice(node.endIndex, newline === -1 ? text.length : newline).replace(/\r$/, "");
+  return /^\s*#.*$/.test(rest) ? node.endIndex + rest.length : node.endIndex;
+}
+
+const statementsOf = (container: Node): Node[] => container.namedChildren.filter((child) => child.type !== "comment");
+
+/**
+ * The indentation unit of the file: the step from the first block header to its first statement
+ * on a line of its own, four spaces when the file has none.
+ */
+function indentUnit(text: string, root: Node): string {
+  for (const block of root.descendantsOfType("block")) {
+    const first = statementsOf(block!)[0];
+    if (first === undefined || !startsLine(text, first)) continue;
+    const outer = indentAt(text, block!.parent!.startIndex);
+    const inner = indentAt(text, first.startIndex);
+    if (inner.startsWith(outer) && inner.length > outer.length) return inner.slice(outer.length);
+  }
+  return "    ";
+}
+
+/**
+ * Writes `code` at `indent`: each line keeps its indentation relative to the first, and a line
+ * inside a multi-line string keeps its bytes, since its indentation is part of the string.
+ */
+function indentCode(code: string, indent: string, eol: string): string {
+  const inString = withTree(code, (root) => root.descendantsOfType("string").map((node) => [node!.startIndex, node!.endIndex] as const));
+  let offset = 0;
+  return code
+    .split("\n")
+    .map((line, index) => {
+      const at = offset;
+      offset += line.length + 1;
+      if (index > 0 && inString.some(([start, end]) => start < at && at < end)) return line;
+      return line.trim() === "" ? "" : indent + line;
+    })
+    .join(eol);
+}
+
+/** Replaces the document's text with `next`, refusing a result that is not valid Python. */
+function commit(ast: PythonDocument, op: string, next: string): void {
+  if (next === ast.text) return;
+  if (!isValidPython(next)) throw dialectError(`${op} — the edit would leave the file invalid Python; edit it with .modify()`);
+  ast.text = next;
+}
+
+/** The one class named `className` at the top level of the module; none or several reject. */
+function findClass(root: Node, op: string, className: string): Node {
+  const matches = definitionsIn(root, CLASSES)
+    .map(({ node }) => node)
+    .filter((node) => node.childForFieldName("name")!.text === className);
+  if (matches.length === 1) return matches[0]!;
+  const why =
+    matches.length === 0
+      ? `no class named \`${className}\` is defined at the top level of the module`
+      : `\`${className}\` names ${matches.length} classes at the top level of the module; edit them with .modify()`;
+  throw dialectError(`${op}(${JSON.stringify(className)}) — ${why}`);
+}
+
+type Binding = { local: string; target: string };
+
+/** The name a top-level import statement binds, and what it binds it to. */
+function importBindings(statement: Node): Binding[] {
+  const names = statement.childrenForFieldName("name").filter((child): child is Node => child !== null);
+  const pair = (node: Node): [string, string | undefined] =>
+    node.type === "aliased_import" ? [compact(node.childForFieldName("name")!.text), node.childForFieldName("alias")!.text] : [compact(node.text), undefined];
+  if (statement.type === "import_statement") {
+    return names.map((node) => {
+      const [module, alias] = pair(node);
+      // `import a.b` binds `a` to the package `a`, as `import a` does.
+      return alias === undefined ? { local: module.split(".")[0]!, target: `package ${module.split(".")[0]}` } : { local: alias, target: `module ${module}` };
+    });
+  }
+  const from = statement.type === "future_import_statement" ? "__future__" : compact(statement.childForFieldName("module_name")!.text);
+  return names.map((node) => {
+    const [name, alias] = pair(node);
+    return { local: alias ?? name, target: `name ${from} ${name}` };
+  });
+}
+
+/** The names bound by a top-level statement that is not an import: a definition or an assignment's targets. */
+function definedNames(statement: Node): string[] {
+  const definition = statement.type === "decorated_definition" ? statement.childForFieldName("definition") : statement;
+  if (definition !== null && (definition.type === "function_definition" || definition.type === "class_definition")) {
+    return [definition.childForFieldName("name")!.text];
+  }
+  if (statement.type !== "expression_statement") return [];
+  return statement.namedChildren
+    .filter((child) => child.type === "assignment" || child.type === "augmented_assignment")
+    .flatMap((assignment) => {
+      const left = assignment.childForFieldName("left");
+      if (left === null) return [];
+      return left.type === "identifier" ? [left.text] : left.descendantsOfType("identifier").map((node) => node!.text);
+    });
+}
+
+/** The docstring of the module: a string expression as its first statement. */
+function docstringOf(statements: Node[]): Node | undefined {
+  const first = statements[0];
+  return first?.type === "expression_statement" && first.namedChildCount === 1 && first.namedChild(0)!.type === "string" ? first : undefined;
+}
+
+/** The text after adding `statement` to the module, or the text unchanged when an import already binds the same. */
+function planImport(text: string, op: string, module: string, options: ImportOptions): string {
+  const name = options.name;
+  const local = options.alias ?? name ?? module.split(".")[0]!;
+  const target =
+    name !== undefined ? `name ${module} ${name}` : options.alias !== undefined ? `module ${module}` : `package ${module.split(".")[0]}`;
+  const imported = name === undefined ? module : name;
+  const clause = options.alias === undefined ? imported : `${imported} as ${options.alias}`;
+  const eol = lineEnding(text);
+
+  return withTree(text, (root) => {
+    const statements = statementsOf(root);
+    const imports = statements.filter((statement) => IMPORTS.has(statement.type));
+    const bound = imports.flatMap(importBindings).filter((binding) => binding.local === local);
+    if (bound.some((binding) => binding.target !== target)) {
+      throw dialectError(`${op}(${JSON.stringify(module)}) — \`${local}\` is already imported from elsewhere; add an alias`);
+    }
+    // `import a.b` binds `a` as `import a` does, but only an import of `a.b` itself loads `a.b`.
+    const dotted = name === undefined && options.alias === undefined && module.includes(".");
+    if (bound.length > 0 && (!dotted || imports.some((statement) => loadsModule(statement, module)))) return text;
+    for (const statement of statements) {
+      if (!IMPORTS.has(statement.type) && definedNames(statement).includes(local)) {
+        throw dialectError(`${op}(${JSON.stringify(module)}) — \`${local}\` is already defined at the top level of the module; add an alias`);
+      }
+    }
+
+    if (name !== undefined) {
+      const merged = mergeInto(text, imports, module, clause, eol);
+      if (merged !== undefined) return merged;
+    }
+
+    const line = name === undefined ? `import ${clause}` : `from ${module} import ${clause}`;
+    if (module === "__future__") return placeFuture(text, statements, line, eol);
+    const last = imports.at(-1);
+    if (last !== undefined) {
+      const at = endOf(text, last);
+      return splice(text, at, at, eol + line);
+    }
+    const docstring = docstringOf(statements);
+    const first = statements.find((statement) => statement !== docstring);
+    if (first !== undefined) {
+      const at = lineStart(text, first.startIndex);
+      return splice(text, at, at, line + eol + eol);
+    }
+    return appendLine(text, line, eol);
+  });
+}
+
+/** Whether an `import` statement loads exactly `module` (with no alias). */
+function loadsModule(statement: Node, module: string): boolean {
+  if (statement.type !== "import_statement") return false;
+  return statement
+    .childrenForFieldName("name")
+    .some((node) => node !== null && node.type === "dotted_name" && compact(node.text) === module);
+}
+
+/** Appends `clause` to the top-level `from module import ...` statement, if there is one without `*`. */
+function mergeInto(text: string, imports: Node[], module: string, clause: string, eol: string): string | undefined {
+  const statement = imports.find(
+    (node) =>
+      node.type === "import_from_statement" &&
+      compact(node.childForFieldName("module_name")!.text) === module &&
+      !node.namedChildren.some((child) => child.type === "wildcard_import")
+  );
+  if (statement === undefined) return undefined;
+  const names = statement.childrenForFieldName("name").filter((child): child is Node => child !== null);
+  const last = names.at(-1)!;
+  const multiline = names[0]!.startPosition.row !== statement.startPosition.row && startsLine(text, last);
+  if (!multiline) return splice(text, last.endIndex, last.endIndex, `, ${clause}`);
+  const indent = indentAt(text, last.startIndex);
+  const comma = /^[ \t]*,/.exec(text.slice(last.endIndex));
+  if (comma !== null) {
+    const at = last.endIndex + comma[0].length;
+    return splice(text, at, at, `${eol}${indent}${clause},`);
+  }
+  return splice(text, last.endIndex, last.endIndex, `,${eol}${indent}${clause}`);
+}
+
+/** A `__future__` import goes after the docstring and the `__future__` imports, as Python requires. */
+function placeFuture(text: string, statements: Node[], line: string, eol: string): string {
+  const futures = statements.filter((statement) => statement.type === "future_import_statement");
+  if (futures.length > 0) {
+    const at = endOf(text, futures.at(-1)!);
+    return splice(text, at, at, eol + line);
+  }
+  const docstring = docstringOf(statements);
+  const first = statements.find((statement) => statement !== docstring);
+  if (first === undefined) return appendLine(text, line, eol);
+  const at = lineStart(text, first.startIndex);
+  return splice(text, at, at, line + eol + (IMPORTS.has(first.type) ? "" : eol));
+}
+
+/** Appends `line` as the file's last line, keeping a final newline when the file has one. */
+function appendLine(text: string, line: string, eol: string): string {
+  if (text === "") return line + eol;
+  return text.endsWith("\n") ? text + line + eol : text + eol + line;
+}
+
+/**
+ * Adds `import module`, or `from module import name` with `name`, and `as alias` with `alias`
+ * (A-179). An import that binds the same name to the same thing changes nothing; a name the
+ * module binds to something else rejects.
+ */
+export function addImport(ast: PythonDocument, module: string, options?: ImportOptions): void {
+  const op = "addImport";
+  const opts = assertOptions(op, options, ["name", "alias"]);
+  assertModule(op, "module", module, opts.name !== undefined);
+  if (opts.name !== undefined) assertIdentifier(op, "name", opts.name);
+  if (opts.alias !== undefined) assertIdentifier(op, "alias", opts.alias);
+  commit(ast, op, planImport(ast.text, op, module, opts as ImportOptions));
+}
+
+/**
+ * Adds `base` to the bases of the class named `className`, before any keyword argument, once
+ * (A-180). With `from`, also imports the first name of `base` from that module.
+ */
+export function addBaseClass(ast: PythonDocument, className: string, base: string, options?: BaseClassOptions): void {
+  const op = "addBaseClass";
+  assertIdentifier(op, "className", className);
+  assertBase(op, "base", base);
+  const opts = assertOptions(op, options, ["from"]);
+  if (opts.from !== undefined) assertModule(op, "from", opts.from, true);
+  const written = base.trim();
+  let next = withTree(ast.text, (root) => {
+    const node = findClass(root, op, className);
+    const list = node.childForFieldName("superclasses");
+    if (list === null) {
+      const after = node.childForFieldName("type_parameters") ?? node.childForFieldName("name")!;
+      return splice(ast.text, after.endIndex, after.endIndex, `(${written})`);
+    }
+    const entries = statementsOf(list);
+    const positional = entries.filter((entry) => entry.type !== "keyword_argument" && entry.type !== "dictionary_splat");
+    if (positional.some((entry) => compact(entry.text) === compact(written))) return ast.text;
+    const eol = lineEnding(ast.text);
+    const keyword = entries.find((entry) => entry.type === "keyword_argument" || entry.type === "dictionary_splat");
+    const multiline = entries.length > 0 && entries.every((entry) => startsLine(ast.text, entry));
+    if (keyword !== undefined) {
+      const insert = multiline ? `${written},${eol}${indentAt(ast.text, keyword.startIndex)}` : `${written}, `;
+      return splice(ast.text, keyword.startIndex, keyword.startIndex, insert);
+    }
+    const last = positional.at(-1);
+    if (last === undefined) return splice(ast.text, list.startIndex + 1, list.startIndex + 1, written);
+    if (!multiline) return splice(ast.text, last.endIndex, last.endIndex, `, ${written}`);
+    const indent = indentAt(ast.text, last.startIndex);
+    const comma = /^[ \t]*,/.exec(ast.text.slice(last.endIndex));
+    if (comma !== null) {
+      const at = last.endIndex + comma[0].length;
+      return splice(ast.text, at, at, `${eol}${indent}${written},`);
+    }
+    return splice(ast.text, last.endIndex, last.endIndex, `,${eol}${indent}${written}`);
+  });
+  if (opts.from !== undefined) next = planImport(next, op, opts.from as string, { name: /^[A-Za-z_][A-Za-z0-9_]*/.exec(written)![0] });
+  commit(ast, op, next);
+}
+
+/**
+ * Appends one member to the body of the class named `className` (A-181), at the indentation of
+ * the statements already there; a body written on the header line is opened first (A-177). A
+ * member with the same text, ignoring whitespace, changes nothing.
+ */
+export function addMember(ast: PythonDocument, className: string, source: string): void {
+  const op = "addMember";
+  assertIdentifier(op, "className", className);
+  const code = assertMember(op, "source", source);
+  const eol = lineEnding(ast.text);
+  const opened = withTree(ast.text, (root) => {
+    const body = findClass(root, op, className).childForFieldName("body")!;
+    const first = statementsOf(body)[0]!;
+    if (startsLine(ast.text, first)) return ast.text;
+    const header = indentAt(ast.text, body.parent!.startIndex);
+    const colon = body.parent!.children.find((child) => child.type === ":")!;
+    return splice(ast.text, colon.endIndex, first.startIndex, eol + header + indentUnit(ast.text, root));
+  });
+  const next = withTree(opened, (root) => {
+    const statements = statementsOf(findClass(root, op, className).childForFieldName("body")!);
+    if (statements.some((statement) => compact(statement.text) === compact(code))) return opened;
+    const last = statements.at(-1)!;
+    const indent = indentAt(opened, statements[0]!.startIndex);
+    const previous = statements.at(-2);
+    let blank: number;
+    if (previous === undefined) blank = code.includes("\n") ? 1 : 0;
+    else {
+      const gap = opened.slice(endOf(opened, previous), lineStart(opened, last.startIndex)).split("\n").slice(1, -1);
+      blank = gap.filter((line) => line.trim() === "").length;
+    }
+    const at = endOf(opened, last);
+    return splice(opened, at, at, eol.repeat(blank + 1) + indentCode(code, indent, eol));
+  });
+  commit(ast, op, next);
+}
