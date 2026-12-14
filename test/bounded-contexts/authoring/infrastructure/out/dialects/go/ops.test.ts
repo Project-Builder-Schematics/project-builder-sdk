@@ -471,6 +471,15 @@ describe("addStatement (A-250)", () => {
     );
   });
 
+  it("indents once for brackets opened on the same line, as gofmt does", async () => {
+    await expectFile(
+      "package a\n\nfunc A() {}\n",
+      (h) => h.addStatement("A", 'mux.HandleFunc("/x", func(w http.ResponseWriter, r *http.Request) {\nw.WriteHeader(200)\n})\nenc.Encode(map[string]string{\n"a": "b",\n})'),
+      'package a\n\nfunc A() {\n\tmux.HandleFunc("/x", func(w http.ResponseWriter, r *http.Request) {\n\t\tw.WriteHeader(200)\n\t})\n\tenc.Encode(map[string]string{\n\t\t"a": "b",\n\t})\n}\n'
+    );
+    await expectFile("package a\n\nfunc A() {}\n", (h) => h.addStatement("A", "call(a, func() {\nrun()\n}, b)"), "package a\n\nfunc A() {\n\tcall(a, func() {\n\t\trun()\n\t}, b)\n}\n");
+  });
+
   it("keeps the lines inside a raw string as written", async () => {
     await expectFile("package a\n\nfunc A() {}\n", (h) => h.addStatement("A", "x := `a\n  b`"), "package a\n\nfunc A() {\n\tx := `a\n  b`\n}\n");
   });

@@ -48,8 +48,14 @@ const itemsOf = (body: Node) => body.namedChildren.flatMap((child) => (child.typ
 /** The depth gofmt indents each source line to, or undefined for a blank line and a line inside a token that spans lines. */
 function depthsOf(root: Node, count: number): (number | undefined)[] {
   const depths: (number | undefined)[] = new Array<number | undefined>(count).fill(undefined);
-  const stack: string[] = [];
+  // Each open bracket with the row it opened on: gofmt indents once per row, however many brackets it opens.
+  const stack: { kind: string; row: number }[] = [];
   let previous: Node | undefined;
+  // True while every token so far on the current line closes a bracket, as in `})`. A bracket
+  // closed there takes the level of its whole row with it, so `}, b)` sits level with `call(a, func() {`.
+  let leadingClosers = false;
+  let closedRows = new Set<number>();
+  const open = () => new Set(stack.filter((entry) => entry.kind !== "switch" && !closedRows.has(entry.row)).map((entry) => entry.row)).size;
   const visit = (node: Node): void => {
     if (!WHOLE.has(node.type) && node.childCount > 0) {
       node.children.forEach(visit);
@@ -57,20 +63,28 @@ function depthsOf(root: Node, count: number): (number | undefined)[] {
     }
     const row = node.startPosition.row - FIRST_ROW;
     if (row < 0 || row >= count) return;
-    if (node.type === "}") while (stack.at(-1) === "case") stack.pop();
-    if (node.type === "}" || node.type === ")" || node.type === "]") stack.pop();
+    if (node.type === "}") while (stack.at(-1)?.kind === "case") stack.pop();
+    const closes = node.type === "}" || node.type === ")" || node.type === "]";
+    const startsLine = previous === undefined || previous.endPosition.row < node.startPosition.row;
+    if (startsLine) closedRows = new Set();
+    if (closes) {
+      const closed = stack.pop();
+      if (closed !== undefined && (startsLine || leadingClosers)) closedRows.add(closed.row);
+    }
     const isCase = (node.type === "case" || node.type === "default") && CASES.has(node.parent?.type ?? "");
-    if (isCase && stack.at(-1) === "case") stack.pop();
-    if (previous === undefined || previous.endPosition.row < node.startPosition.row) {
+    if (isCase && stack.at(-1)?.kind === "case") stack.pop();
+    if (startsLine) {
       // The brace of a switch does not indent its `case` lines, which gofmt keeps level with the switch.
-      let depth = stack.filter((entry) => entry !== "switch").length;
+      let depth = open();
       if (node.type === "label_name") depth = Math.max(depth - 1, 0);
       else if (previous !== undefined && previous.type !== "++" && previous.type !== "--" && CONTINUES.test(previous.type)) depth++;
       depths[row] = depth;
-    }
-    if (node.type === "{") stack.push(SWITCHES.has(node.parent?.type ?? "") ? "switch" : "{");
-    else if (node.type === "(" || node.type === "[") stack.push(node.type);
-    if (isCase) stack.push("case");
+      leadingClosers = closes;
+    } else if (closes && leadingClosers) depths[row] = open();
+    else leadingClosers = false;
+    if (node.type === "{") stack.push({ kind: SWITCHES.has(node.parent?.type ?? "") ? "switch" : "{", row });
+    else if (node.type === "(" || node.type === "[") stack.push({ kind: node.type, row });
+    if (isCase) stack.push({ kind: "case", row });
     previous = node;
   };
   visit(root);
