@@ -6,7 +6,7 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## Next release
+## 0.46.0
 
 ### The Python dialect gains addParameter, argument kinds and richer definitions and imports
 
@@ -25,6 +25,7 @@ for them, not a summary claiming no migration is needed.
 - **Added**: a relative import in `getImports()` gains `absoluteModule`, resolved from the path of
   the file with the workspace root taken as the package root. It is left out when the path cannot
   give one (A-227).
+- **Changed**: the architecture pin moves to v0.26.147.
 
 ## 0.45.0
 
