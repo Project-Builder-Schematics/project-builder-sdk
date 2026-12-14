@@ -813,7 +813,27 @@
   .const?: boolean | undefined
   .alias?: string | undefined
 ./php withTree function: <T>(text: string, fn: (root: Node) => T) => T
+./go AssignmentEntry type: { kind: "variable" | "constant" | "field" | "key"; target: string; name: string; value: AssignmentValue; line: number; column: number; }
+  .kind: "constant" | "variable" | "field" | "key"
+  .target: string
+  .name: string
+  .value: AssignmentValue
+  .line: number
+  .column: number
+./go AssignmentValue type: { kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"; text: string; string?: string; }
+  .kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"
+  .text: string
+  .string?: string | undefined
 ./go astLibrary namespace: typeof import("web-tree-sitter")
+./go CallEntry type: { callee: string; kind: "function" | "method" | "conversion"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: ReadValue[]; }
+  .callee: string
+  .kind: "function" | "method" | "conversion"
+  .name: string
+  .receiver?: string | undefined
+  .qualified?: string | undefined
+  .line: number
+  .column: number
+  .args: ReadValue[]
 ./go find function: (path: string) => Handle<"found", GoDocument, GoOps>
 ./go glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", GoDocument, GoOps>[]>
 ./go GoDocument interface: GoDocument
@@ -865,6 +885,10 @@ reachable AssignmentEntry@queries type: { target: string; operator: string; line
   .line: number
   .column: number
   .value: ReadValue
+reachable AssignmentValue@queries type: { kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"; text: string; string?: string; }
+  .kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"
+  .text: string
+  .string?: string | undefined
 reachable AstCacheLimit@context type: number | "unbounded"
 reachable AuthoringError@authoring-error class: AuthoringError
   .verb: AuthoringVerb | undefined
@@ -1088,12 +1112,14 @@ reachable GlobbedHandle@define-dialect type: [LongestKey<MatchingKey<M, P>>] ext
   .extension: (keyof M & string) | LongestKey<MatchingKey<M, P>> | (keyof M & P)
 reachable GoDocument@ast interface: GoDocument
   .text: string
-reachable GoOps@pack type: { addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void; addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void; addFunction: (ast: GoDocument, source: string) => void; addMethod: (ast: GoDocument, typeName: string, source: string) => void; calls: Query<GoDocument, [callee?: string], ReturnType<typeof calls>>; getImports: Query<GoDocument, [], ReturnType<typeof getImports>>; getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>; }
+reachable GoOps@pack type: { addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void; addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void; addFunction: (ast: GoDocument, source: string) => void; addMethod: (ast: GoDocument, typeName: string, source: string) => void; addType: (ast: GoDocument, source: string) => void; calls: Query<GoDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<GoDocument, [], ReturnType<typeof getAssignments>>; getImports: Query<GoDocument, [], ReturnType<typeof getImports>>; getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>; }
   .addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void
   .addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void
   .addFunction: (ast: GoDocument, source: string) => void
   .addMethod: (ast: GoDocument, typeName: string, source: string) => void
+  .addType: (ast: GoDocument, source: string) => void
   .calls: Query<GoDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .getAssignments: Query<GoDocument, [], import("…/queries").AssignmentEntry[]>
   .getImports: Query<GoDocument, [], import("…/queries").ImportEntry[]>
   .getDeclarations: Query<GoDocument, [], import("…/queries").DeclarationEntry[]>
 reachable GuardKind@queries type: "canActivate" | "canActivateChild" | "canDeactivate" | "canMatch" | "canLoad"

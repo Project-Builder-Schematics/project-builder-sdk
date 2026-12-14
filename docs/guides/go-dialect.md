@@ -1,9 +1,10 @@
 # The Go dialect
 
 `@pbuilder/sdk/go` reads and edits `.go` files. Its queries serve evaluation schematics that check
-a Go codebase: which calls a file makes and with what arguments, which packages it imports, which
-structs, interfaces, functions and methods it declares. Its ops serve generators: they add an
-import, a struct field, a function or a method, and write them the way gofmt does.
+a Go codebase: which calls a file makes and with what arguments, which values it assigns to which
+names, fields and keys, which packages it imports, which structs, interfaces, functions and methods
+it declares. Its ops serve generators: they add an import, a struct field, a function, a method or a
+type, and write them the way gofmt does.
 
 ```ts
 import * as go from "@pbuilder/sdk/go";
@@ -84,14 +85,15 @@ uses either fails the factory, even though `go build` accepts it.
 
 ## Queries
 
-Three queries read a file and leave it as it is: `calls(callee?)` the calls and the conversions
-written like calls, `getImports()` the imports, and `getDeclarations()` the structs, interfaces,
-functions and methods declared at the top level. See [reading Go with queries](./go-queries.md)
+Four queries read a file and leave it as it is: `calls(callee?)` the calls and the conversions
+written like calls, `getAssignments()` the values bound to names, fields and keys, `getImports()`
+the imports, and `getDeclarations()` the structs, interfaces, functions and methods declared at the
+top level. See [reading Go with queries](./go-queries.md)
 for the shapes and their limits.
 
 ## Ops
 
-Four ops edit a file. Each leaves the file as it is when the code is already there, and each
+Five ops edit a file. Each leaves the file as it is when the code is already there, and each
 rejects before it touches the file when an argument is invalid, the target does not exist, or the
 file is empty, since an empty file has no package clause to write after.
 
@@ -109,6 +111,8 @@ file as it is. The error names the op and the argument.
 - A tag holds no backquote and no line break, and is written between backquotes.
 - The code of a function or a method is written as given and trusted as factory code, but it must
   parse as exactly one declaration of that kind. A comment above it is allowed.
+- The code of a type must parse as exactly one type declaration of one type. A comment above it is
+  allowed.
 
 ### `addImport(path, { name? })`
 
@@ -221,6 +225,24 @@ invalid argument.
 await go.find("store.go").addMethod("Store", "func (s *Store) Close() error { return s.db.Close() }");
 // before: type Store struct{ ... } then func New() ...
 // after:  type Store struct{ ... } then the Close method, then func New() ...
+```
+
+### `addType(source)`
+
+Appends `source` at the end of the file after one blank line. `source` parses as exactly one type
+declaration of one type: a struct, an interface, a defined type such as `type ID int`, or an alias
+such as `type A = B`, generic or not. A grouped `type ( ... )` declaration rejects, even with one
+type, and so does any other declaration or code that is not valid Go syntax.
+
+- A type of the same name with the same text, ignoring whitespace, changes nothing. The type may be
+  declared alone or inside a group in the file.
+- A type of the same name with another text rejects, because Go forbids two types of one name.
+- Only type names are compared. A function, a variable or a constant of that name is not checked,
+  since the dialect has no compiler.
+
+```ts
+await go.find("role.go").addType("type Role struct {\n\tName string\n}");
+// role.go now ends with: a blank line, then type Role struct { Name string }
 ```
 
 ## Format

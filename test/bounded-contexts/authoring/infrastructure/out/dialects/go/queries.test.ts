@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { parse } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/ast.ts";
-import { calls, getDeclarations, getImports } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/queries.ts";
+import { calls, getAssignments, getDeclarations, getImports } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/queries.ts";
 
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const go = (...lines: string[]): ReturnType<typeof parse> => parse(["package p", "", ...lines, ""].join("\n"));
@@ -37,11 +37,11 @@ describe("calls (A-212, A-213)", () => {
       ].join("\n")
     );
     expect(json(calls(source, "Route"))).toEqual([
-      { callee: "Route", line: 7, column: 2, args: [{ text: 'prefix + "/users"', constant: true }] },
-      { callee: "Route", line: 8, column: 2, args: [{ text: "admin", constant: true }] },
-      { callee: "Route", line: 9, column: 2, args: [{ text: "`/raw`", constant: true, value: "/raw" }] },
-      { callee: "Route", line: 10, column: 2, args: [{ text: "0x1F", constant: true, value: 31 }] },
-      { callee: "Route", line: 11, column: 2, args: [{ text: "r.URL.Path", constant: false }] },
+      { callee: "Route", kind: "function", name: "Route", line: 7, column: 2, args: [{ text: 'prefix + "/users"', constant: true }] },
+      { callee: "Route", kind: "function", name: "Route", line: 8, column: 2, args: [{ text: "admin", constant: true }] },
+      { callee: "Route", kind: "function", name: "Route", line: 9, column: 2, args: [{ text: "`/raw`", constant: true, value: "/raw" }] },
+      { callee: "Route", kind: "function", name: "Route", line: 10, column: 2, args: [{ text: "0x1F", constant: true, value: 31 }] },
+      { callee: "Route", kind: "function", name: "Route", line: 11, column: 2, args: [{ text: "r.URL.Path", constant: false }] },
     ]);
   });
 
@@ -63,11 +63,11 @@ describe("calls (A-212, A-213)", () => {
       ].join("\n")
     );
     expect(json(calls(source))).toEqual([
-      { callee: "md5.New", line: 6, column: 7, args: [] },
-      { callee: "hash.Create", line: 7, column: 2, args: [{ text: "alg", constant: true, value: "sha1" }] },
-      { callee: "db.Query", line: 8, column: 2, args: [{ text: '"SELECT * FROM users WHERE id = " + id', constant: false }] },
-      { callee: "[]byte", line: 9, column: 7, args: [{ text: "s", constant: false }] },
-      { callee: "run", line: 10, column: 2, args: [{ text: "args...", constant: false }] },
+      { callee: "md5.New", kind: "method", name: "New", receiver: "md5", line: 6, column: 7, args: [] },
+      { callee: "hash.Create", kind: "method", name: "Create", receiver: "hash", line: 7, column: 2, args: [{ text: "alg", constant: true, value: "sha1" }] },
+      { callee: "db.Query", kind: "method", name: "Query", receiver: "db", line: 8, column: 2, args: [{ text: '"SELECT * FROM users WHERE id = " + id', constant: false }] },
+      { callee: "[]byte", kind: "conversion", name: "[]byte", line: 9, column: 7, args: [{ text: "s", constant: false }] },
+      { callee: "run", kind: "function", name: "run", line: 10, column: 2, args: [{ text: "args...", constant: false }] },
     ]);
   });
 
@@ -285,5 +285,225 @@ describe("getDeclarations (A-215)", () => {
 
   it("returns [] when the file declares none", () => {
     expect(getDeclarations(go("var x = 1"))).toEqual([]);
+  });
+});
+
+describe("calls: qualified, kind, name and receiver (A-247, A-248)", () => {
+  const entries = (...lines: string[]) => json(calls(parse(lines.join("\n"))));
+
+  it("resolves an import through its alias, its last element, its major-version suffix and a dot import", () => {
+    const found = entries(
+      "package p",
+      "",
+      "import (",
+      '\t. "example.com/util"',
+      '\t"gopkg.in/x/yaml/v3"',
+      '\t"github.com/a/b/v2"',
+      '\t_ "embed"',
+      '\tosexec "os/exec"',
+      ")",
+      "",
+      "func local() {}",
+      "",
+      "func main() {",
+      '\tosexec.Command("ls")',
+      "\tyaml.Marshal(x)",
+      "\tb.Do()",
+      "\tembed.Do()",
+      "\tHelper()",
+      "\tlocal()",
+      "\tlen(x)",
+      "\tpanic(x)",
+      "\thttp.DefaultClient.Do(r)",
+      "}"
+    );
+    expect(found.map((call) => call.qualified)).toEqual([
+      "os/exec.Command",
+      "gopkg.in/x/yaml/v3.Marshal",
+      "github.com/a/b/v2.Do",
+      undefined,
+      "example.com/util.Helper",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(found.map((call) => call.kind)).toEqual(["function", "function", "function", "method", "function", "function", "function", "function", "method"]);
+    expect(found.every((call) => !("qualified" in call) || call.qualified !== null)).toBe(true);
+  });
+
+  it("sets nothing for a bare callee when several dot imports could declare it, or the file declares it", () => {
+    const found = entries("package p", "", 'import (\n\t. "a/b"\n\t. "c/d"\n)', "", "func main() {", "\tHelper()", "}");
+    expect(found[0]).not.toHaveProperty("qualified");
+    const declared = entries("package p", "", 'import . "a/b"', "", "type T int", "var V = 1", "func main() {", "\tT(1)", "\tV()", "}");
+    expect(declared.every((call) => !("qualified" in call))).toBe(true);
+  });
+
+  it("reads a call of the generic of a package and its type arguments", () => {
+    const found = entries("package p", "", 'import "slices"', "", "func main() {", "\tslices.Max[int](x)", "\tNew[int]()", "\ts.db.Query[T](q)", "}");
+    expect(found).toEqual([
+      { callee: "slices.Max[int]", kind: "function", name: "Max", qualified: "slices.Max", line: 6, column: 2, args: [{ text: "x", constant: false }] },
+      { callee: "New[int]", kind: "function", name: "New", line: 7, column: 2, args: [] },
+      { callee: "s.db.Query[T]", kind: "method", name: "Query", receiver: "s.db", line: 8, column: 2, args: [{ text: "q", constant: false }] },
+    ]);
+  });
+
+  it("reports a conversion to a type literal as a conversion without receiver or qualified", () => {
+    const found = entries("package p", "", "func main() {", "\t_ = (*T)(x)", "\t_ = struct{}(x)", "\t_ = interface{}(x)", "\t_ = (<-chan int)(c)", "\t_ = (func())(f)", "\t_ = [2]int(s)", "\t_ = (chan int)(c)", "}");
+    expect(found.map((call) => [call.kind, call.name])).toEqual([
+      ["conversion", "(*T)"],
+      ["conversion", "struct{}"],
+      ["conversion", "interface{}"],
+      ["conversion", "(<-chan int)"],
+      ["conversion", "(func())"],
+      ["conversion", "[2]int"],
+      ["conversion", "(chan int)"],
+    ]);
+    expect(found.some((call) => "receiver" in call || "qualified" in call)).toBe(false);
+  });
+
+  it("reads a conversion to a qualified or generic named type like a call", () => {
+    const found = entries("package p", "", 'import "time"', "", "func main() {", "\t_ = time.Duration(n)", "\t_ = ID[int](n)", "}");
+    expect(found.map((call) => [call.kind, call.name, call.qualified])).toEqual([
+      ["function", "Duration", "time.Duration"],
+      ["function", "ID", undefined],
+    ]);
+  });
+});
+
+describe("getAssignments (A-244, A-245)", () => {
+  const entries = (...lines: string[]) => json(getAssignments(parse(lines.join("\n"))));
+
+  it("returns variables, constants, fields and keys with the start of their target", () => {
+    expect(
+      entries(
+        "package main",
+        "",
+        "var (",
+        '\thost = "db"',
+        "\tport = 5432",
+        ")",
+        "",
+        "const retries = 3",
+        "",
+        "func main() {",
+        '\tuser := "admin"',
+        '\tuser = "root"',
+        '\tcfg.Password = "x"',
+        '\tm["token"] = "t"',
+        '\tc := Config{Password: "secret", Debug: true}',
+        '\th := map[string]string{"password": "x"}',
+        "}"
+      )
+    ).toEqual([
+      { kind: "variable", target: "host", name: "host", line: 4, column: 2, value: { kind: "string", text: '"db"', string: "db" } },
+      { kind: "variable", target: "port", name: "port", line: 5, column: 2, value: { kind: "number", text: "5432" } },
+      { kind: "constant", target: "retries", name: "retries", line: 8, column: 7, value: { kind: "number", text: "3" } },
+      { kind: "variable", target: "user", name: "user", line: 11, column: 2, value: { kind: "string", text: '"admin"', string: "admin" } },
+      { kind: "variable", target: "user", name: "user", line: 12, column: 2, value: { kind: "string", text: '"root"', string: "root" } },
+      { kind: "field", target: "cfg.Password", name: "Password", line: 13, column: 2, value: { kind: "string", text: '"x"', string: "x" } },
+      { kind: "key", target: 'm["token"]', name: "token", line: 14, column: 2, value: { kind: "string", text: '"t"', string: "t" } },
+      { kind: "variable", target: "c", name: "c", line: 15, column: 2, value: { kind: "other", text: 'Config{Password: "secret", Debug: true}' } },
+      { kind: "field", target: "Password", name: "Password", line: 15, column: 14, value: { kind: "string", text: '"secret"', string: "secret" } },
+      { kind: "field", target: "Debug", name: "Debug", line: 15, column: 34, value: { kind: "boolean", text: "true" } },
+      { kind: "variable", target: "h", name: "h", line: 16, column: 2, value: { kind: "other", text: 'map[string]string{"password": "x"}' } },
+      { kind: "key", target: '"password"', name: "password", line: 16, column: 25, value: { kind: "string", text: '"x"', string: "x" } },
+    ]);
+  });
+
+  it("gives one entry for each name, pairs values, and skips the forms that bind no value", () => {
+    const found = entries(
+      "package main",
+      "",
+      "const (",
+      "\tA = iota",
+      "\tB",
+      ")",
+      "",
+      "func main() {",
+      '\ta, b := 1, "x"',
+      "\tc, d := f()",
+      "\tvar e int",
+      '\tvar g, h = "p", q',
+      '\ts += "a"',
+      "\ti++",
+      "\t_ = 1",
+      "\tfor i, v := range xs {",
+      "\t}",
+      "}"
+    );
+    expect(found.map((entry) => [entry.target, entry.value.kind])).toEqual([
+      ["A", "identifier"],
+      ["a", "number"],
+      ["b", "string"],
+      ["c", "call"],
+      ["d", "call"],
+      ["g", "string"],
+      ["h", "identifier"],
+    ]);
+    expect(found.map((entry) => entry.column)).toEqual([2, 2, 5, 2, 5, 6, 9]);
+  });
+
+  it("reads the kind of each value from its syntax", () => {
+    const found = entries(
+      "package main",
+      "",
+      'const prefix = "/api"',
+      "",
+      "func main() {",
+      "\ta := `raw`",
+      "\tb := 1.5",
+      "\tc := nil",
+      '\td := fmt.Sprintf("%s", x)',
+      '\te := "a" + x',
+      '\tf := prefix + "/v1"',
+      "\tg := y",
+      '\th := []string{"a"}',
+      "\ti := false",
+      "\tj := cfg.Password",
+      "\tk := 1 + 2",
+      "\tl := 'r'",
+      '\tm := ("a")',
+      "\tn := []byte(s)",
+      "\to := f().x",
+      "\tp := func() {}",
+      "\tq := a == b",
+      "}"
+    );
+    expect(found.map((entry) => entry.value.kind)).toEqual([
+      "string", "string", "number", "null", "call", "concatenation", "string", "identifier", "other", "boolean", "identifier", "other", "number", "string", "call", "other", "other", "other",
+    ]);
+    expect(found[6]!.value).toEqual({ kind: "string", text: 'prefix + "/v1"', string: "/api/v1" });
+    expect(found[1]!.value).toEqual({ kind: "string", text: "`raw`", string: "raw" });
+    expect(found[13]!.value).toEqual({ kind: "string", text: '("a")', string: "a" });
+  });
+
+  it("names a key by its string and a target by its last identifier, nested entries after their holder", () => {
+    const found = entries(
+      "package main",
+      "",
+      "func main() {",
+      "\t*p = 1",
+      "\ta[0] = 2",
+      '\tm := map[string]T{"a": {X: 1}, 2: 3}',
+      "}"
+    );
+    expect(found.map((entry) => [entry.kind, entry.name])).toEqual([
+      ["variable", "p"],
+      ["variable", "a"],
+      ["variable", "m"],
+      ["key", "a"],
+      ["field", "X"],
+      ["key", "2"],
+    ]);
+  });
+
+  it("returns [] for a file that binds nothing", () => {
+    expect(getAssignments(go("var x int"))).toEqual([]);
+  });
+
+  it("reads a keyed element that carries a comment", () => {
+    const found = json(getAssignments(go("var c = Config{A: 1 /* one */, B: /* two */ 2, // three", "}")));
+    expect(found.filter((e) => e.kind === "field").map((e) => [e.name, e.value.text])).toEqual([["A", "1"], ["B", "2"]]);
   });
 });

@@ -1,7 +1,7 @@
 # Reading Go with queries
 
 A query is an op that resolves to plain data about a file and leaves the file as it is. The Go
-dialect (`@pbuilder/sdk/go`) ships three: `calls`, `getImports` and `getDeclarations`.
+dialect (`@pbuilder/sdk/go`) ships four: `calls`, `getAssignments`, `getImports` and `getDeclarations`.
 
 Use a query when an evaluator has to look at how code is used: which calls a file makes and with
 what arguments, which packages it imports, which structs carry which tags, which functions and
@@ -67,10 +67,10 @@ func Register() {
 
 ```ts
 await go.find("routes.go").calls("Route");
-// -> [{ callee: "Route", line: 4, column: 2, args: [{ text: 'prefix + "/users"', constant: true }] },
-//     { callee: "Route", line: 5, column: 2, args: [{ text: "`/raw`", constant: true, value: "/raw" }] },
-//     { callee: "Route", line: 6, column: 2, args: [{ text: "0x1F", constant: true, value: 31 }] },
-//     { callee: "Route", line: 7, column: 2, args: [{ text: "r.URL.Path", constant: false }] }]
+// -> [{ callee: "Route", kind: "function", name: "Route", line: 4, column: 2, args: [{ text: 'prefix + "/users"', constant: true }] },
+//     { callee: "Route", kind: "function", name: "Route", line: 5, column: 2, args: [{ text: "`/raw`", constant: true, value: "/raw" }] },
+//     { callee: "Route", kind: "function", name: "Route", line: 6, column: 2, args: [{ text: "0x1F", constant: true, value: 31 }] },
+//     { callee: "Route", kind: "function", name: "Route", line: 7, column: 2, args: [{ text: "r.URL.Path", constant: false }] }]
 ```
 
 ## `calls(callee?)`
@@ -79,31 +79,69 @@ Every call whose function, as written, is `callee`, such as `md5.New`, `db.Query
 With no argument it returns every call. The dialect also returns every conversion written like a
 call, such as `[]byte(s)`.
 
-Returns `[{ callee, line, column, args }]`. `args` holds a read value for each argument, in
-order, and a spread argument keeps its `...` in its text. `line` and `column` place the start of
-the call. A call written inside another call is an entry of its own.
+Returns `[{ callee, kind, name, receiver?, qualified?, line, column, args }]`. `args` holds a read
+value for each argument, in order, and a spread argument keeps its `...` in its text. `line` and
+`column` place the start of the call. A call written inside another call is an entry of its own.
+`callee` is the text as written.
+
+- `name` is the last identifier of the callee, without type arguments: `New` for `New[int]`, and
+  `Query` for `s.db.Query`. The dialect has no types, so it cannot tell `fns[0](x)` from a generic
+  call and reads its name as `fns`. A conversion's `name` is the whole callee, such as `[]byte` or
+  `(*T)`, and so is the name of a callee that is not an identifier, such as `f()` in `f()(x)`.
+- `kind` follows the syntax of the callee. It is `function` for a bare callee and for `pkg.Member`
+  when an import of the file binds `pkg`; `method` for any other callee written with a `.`; and
+  `conversion` when the callee is a type literal such as `[]byte`, `map[string]int`, `struct{}` or
+  `(*T)`. A conversion to a named type, such as `UserID(x)`, reads like a call of a function, and
+  the dialect has no types to say otherwise.
+- `receiver` is the text before the last `.`, such as `db` or `s.db`. Only a method has one. A
+  package the file does not import reads as a value, so `fmt.Println` without an `fmt` import is a
+  method of `fmt`.
+- `qualified` resolves the callee through the imports of the file to `importpath.Member`, so
+  `osexec.Command` with `osexec "os/exec"` is `os/exec.Command`. An import binds its alias, or the
+  last element of its path without a final `/vN`, and a `gopkg.in` path binds its last element
+  without the `.vN` suffix, so `gopkg.in/yaml.v3` binds `yaml`; a `_` import binds nothing. A bare callee
+  resolves only when the file has exactly one `.` import, does not declare the name at the top level
+  and the name is not predeclared in Go, as functions such as `len` and types such as `string` are.
+  The field is absent for a method on a value, for a call of a function the file declares, for
+  `len`, `new`, `panic` and the other predeclared functions, for a conversion such as `string(b)`,
+  and for a package the file does not import.
+
+An absent field is left out of the entry, never `null`. To get one name for every call, read
+`call.qualified ?? call.callee`.
 
 ```go
+import osexec "os/exec"
+
 func main() {
-	h := md5.New()
+	osexec.Command("ls")
+	db.Query(q)
 	run(args...)
 }
 ```
 
 ```ts
 await go.find("main.go").calls();
-// -> [{ callee: "md5.New", line: 2, column: 7, args: [] },
-//     { callee: "run", line: 3, column: 2, args: [{ text: "args...", constant: false }] }]
+// -> [{ callee: "osexec.Command", kind: "function", name: "Command", qualified: "os/exec.Command",
+//       line: 4, column: 2, args: [{ text: '"ls"', constant: true, value: "ls" }] },
+//     { callee: "db.Query", kind: "method", name: "Query", receiver: "db",
+//       line: 5, column: 2, args: [{ text: "q", constant: false }] },
+//     { callee: "run", kind: "function", name: "run",
+//       line: 6, column: 2, args: [{ text: "args...", constant: false }] }]
 ```
+
+Limits: the dialect reads names, not scopes, so a local variable named like an import still counts
+as that import. With several `.` imports it cannot tell which one declares a bare name, so it sets
+no `qualified`.
 
 ### Conversions come back too
 
-The dialect has no types, so it cannot tell a conversion from a call. A validator that lists the
-calls of a file also gets conversions such as `[]byte(s)` or `string(b)`, with the type as the
-callee. `Map[int, string](x)` is reported the same way, with `Map[int, string]` as its callee.
+The dialect has no types, so it cannot always tell a conversion from a call. A validator that lists
+the calls of a file also gets conversions such as `[]byte(s)` or `string(b)`, with the type as the
+callee. `kind` is `conversion` when the callee is a type literal, but `string(b)` and `UserID(x)`
+name a type like a function, so they are `function`. `Map[int, string](x)` is reported the same way, with `Map[int, string]` as its callee.
 
-A validator that looks for forbidden functions can drop the entries that name a type. A callee
-that is a type literal starts with `[`, `map[`, `*`, `chan`, `func(`, `struct` or `interface`,
+A validator that looks for forbidden functions drops the entries with `kind: "conversion"`, and
+can also drop the entries that name a type. A callee that is a type literal starts with `[`, `map[`, `*`, `chan`, `func(`, `struct` or `interface`,
 and a callee can be one of Go's predeclared type names:
 
 ```ts
@@ -125,10 +163,80 @@ Limits:
 - A conversion to a named type of the codebase, such as `UserID(x)`, looks exactly like a call and
   cannot be filtered without types.
 - A type written in parentheses, such as `(*T)(x)`, keeps its parentheses in the callee, so the
-  filter above does not drop it.
-- The callee is matched by its text, so `md5.New` does not match a call through an import alias.
+  filter above does not drop it. Its `kind` is `conversion`.
+- The `callee` argument is matched by the text as written, so `md5.New` does not match a call
+  through an import alias. Read `qualified` to compare calls by the package they resolve to.
 - The query does not report type arguments, since the grammar cannot tell `F[T](x)` from an index
   expression.
+
+## `getAssignments()`
+
+Every value the file binds to a name, a field or a key.
+
+Returns `[{ kind, target, name, value, line, column }]`, in the order a walk of the file meets
+them. A function literal or a composite literal inside another value gives its own entries after
+the entry that holds it. `line` and `column` place the start of the target.
+
+- `kind` is `variable` or `constant` for a `var` or `const` spec, alone or in a group. For a `:=` or
+  `=` statement it is `field` when the target is a selector such as `cfg.Password`, `key` when it is
+  an index written with a string literal such as `m["token"]`, and `variable` for any other target.
+  For a keyed element of a composite literal it is `field` when the key is an identifier, as in
+  `Config{Password: "x"}`, and `key` for any other key, as in `map[string]string{"password": "x"}`.
+  The dialect has no types, so the form of the key decides, not whether the literal is a struct or
+  a map.
+- `target` is the source text of what receives the value. `name` is its last identifier: the field
+  of a selector, the decoded string of a string key, the base of an index or a dereference.
+- `value` is `{ kind, text, string? }`. `text` is the source text of the value, and `string` holds
+  the decoded constant when `kind` is `string`.
+
+`value.kind` follows the syntax of the value, never what a library does:
+
+| `value.kind` | Value |
+| --- | --- |
+| `string` | An interpreted or raw string literal, or a `+` of constant strings, which the dialect folds |
+| `number` | An integer, floating-point, imaginary or rune literal |
+| `boolean`, `null` | `true` and `false`; `nil` |
+| `call` | A call or a conversion, so `fmt.Sprintf("%s", x)` is `call` |
+| `concatenation` | A `+` with at least one operand that is not constant |
+| `identifier` | A name, qualified or not, such as `q` or `cfg.Password` |
+| `other` | Anything else: a composite literal, a function literal, a `+` of constants that are not all strings |
+
+Go has no interpolation syntax, so a value is never `interpolated`. A value between parentheses has
+the kind of what it holds and keeps the parentheses in its `text`.
+
+A statement with several targets gives one entry for each. With one value for each name, the
+entries take the values in pairs, as in `a, b := 1, "x"`. With a single value for several names, as
+in `a, b := f()`, each entry takes that value. These forms give no entry: a spec without a value,
+such as `var x int` or a `const` that repeats the previous value after `iota`; a compound assignment
+such as `x += "a"` and an increment; the clause of a `for` with `range`; and a target `_`.
+
+```go
+const retries = 3
+
+func main() {
+	cfg.Password = "x"
+	c := Config{Debug: true}
+	a, b := 1, "y"
+}
+```
+
+```ts
+await go.find("main.go").getAssignments();
+// -> [{ kind: "constant", target: "retries", name: "retries", line: 1, column: 7,
+//       value: { kind: "number", text: "3" } },
+//     { kind: "field", target: "cfg.Password", name: "Password", line: 4, column: 2,
+//       value: { kind: "string", text: '"x"', string: "x" } },
+//     { kind: "variable", target: "c", name: "c", line: 5, column: 2,
+//       value: { kind: "other", text: "Config{Debug: true}" } },
+//     { kind: "field", target: "Debug", name: "Debug", line: 5, column: 14,
+//       value: { kind: "boolean", text: "true" } },
+//     { kind: "variable", target: "a", name: "a", line: 6, column: 2, value: { kind: "number", text: "1" } },
+//     { kind: "variable", target: "b", name: "b", line: 6, column: 5,
+//       value: { kind: "string", text: '"y"', string: "y" } }]
+```
+
+Limits: the query reads one file and never follows a value to where it came from, so an identifier
+value stays `identifier`.
 
 ## `getImports()`
 
