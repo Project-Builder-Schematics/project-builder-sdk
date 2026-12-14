@@ -6,6 +6,30 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.51.0
+
+### The PHP dialect traces variable arguments, resolves more constants and refuses five compile errors
+
+- **Added**: an element of `args` in an entry of `calls()` whose argument is a plain variable gains
+  `resolved`, `{ text, constant, value?, kind, line, column }`: the read value, the kind and the
+  place of the variable's last plain `=` before the call in the same function, method, closure or
+  file. It is left out when a branch, a loop, a compound write, a reference or a closure capture
+  could have changed the variable, goes one step and never crosses a function or a file (A-236).
+- **Changed**: read values resolve a top-level `define()` and a class constant read through
+  `self::`, `parent::` or a class name when the file declares it, along the `extends` chain and the
+  interfaces of the file. `C::B` and `parent::B`, which were never constant, now are when the file
+  settles them. An anonymous class is its own type for `self::` (A-237).
+- **Changed**: a heredoc without interpolation and a nowdoc are constant read values, read without
+  the indentation of the closing marker, and `getAssignments()` and argument kinds classify them as
+  `string` with a `string` field instead of `other`. A document PHP refuses stays `other` (A-238).
+- **Added**: a `getTypes()` entry for a backed enum gains `backing`, `"string"` or `"int"`, right
+  after `kind` (A-239). A test that compares such an entry with `toEqual` now needs it.
+- **Changed**: `isValidPhp`, the parse check and `addMember` refuse a class with two parents, a
+  repeated modifier or two visibilities, `abstract` with `final`, a promoted parameter outside a
+  concrete constructor and a parameter after a variadic one, which used to parse. Such a refusal
+  carries no `line` or `column`. Every other PHP compile error still parses (A-240).
+- **Changed**: the architecture pin moves to v0.26.152.
+
 ## 0.50.0
 
 ### Python `calls()` gives a variable argument the value it holds

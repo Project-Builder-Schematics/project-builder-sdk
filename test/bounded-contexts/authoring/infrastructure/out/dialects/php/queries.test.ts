@@ -12,14 +12,14 @@ describe("read values (A-200)", () => {
     expect(argsOf(source)[0]!.map((arg) => arg.value)).toEqual(["it's \\ \\n", "tab\tA😀$x", 15, 15, 31, 3, 1000, 1500]);
   });
 
-  it("resolves a bare name and self::NAME to a const of the file, the first declaration winning", () => {
+  it("resolves a bare name, self::NAME and C::NAME to a const of the file, the first declaration winning, and parent::NAME only through an extends", () => {
     const source = "<?php\nconst A = 'one';\nconst A = 'two';\nclass C { const B = 2; function m() { f(A, self::B, static::B, parent::B, C::B); } }\n";
     expect(argsOf(source)[0]).toEqual([
       { text: "A", constant: true, value: "one", kind: "identifier" },
       { text: "self::B", constant: true, value: 2, kind: "other" },
       { text: "static::B", constant: true, value: 2, kind: "other" },
       { text: "parent::B", constant: false, kind: "other" },
-      { text: "C::B", constant: false, kind: "other" },
+      { text: "C::B", constant: true, value: 2, kind: "other" },
     ]);
   });
 
@@ -36,9 +36,9 @@ describe("read values (A-200)", () => {
     expect(argsOf(source)[0]!.map((arg) => arg.value)).toEqual(["\\u{110000}", "\\x", "\\xZ"]);
   });
 
-  it("a concatenation of constants is constant; an interpolation, a heredoc, a cycle or a call is not", () => {
+  it("a concatenation of constants is constant; an interpolation, a cycle or a call is not, and a plain heredoc is", () => {
     const source = "<?php\nconst X = Y;\nconst Y = X;\nf(('a' . 'b') . 'c', \"a{$b}\", <<<EOT\nhi\nEOT, X, g());\n";
-    expect(argsOf(source)[0]!.map((arg) => arg.constant)).toEqual([true, false, false, false, false]);
+    expect(argsOf(source)[0]!.map((arg) => arg.constant)).toEqual([true, false, true, false, false]);
   });
 });
 

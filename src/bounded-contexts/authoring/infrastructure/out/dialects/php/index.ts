@@ -3,19 +3,21 @@ import { parse, print, type PhpDocument } from "./ast.ts";
 import type { ConstructorParameterOptions, FromOptions, UseOptions } from "./ops.ts";
 import { phpOps, type PhpOps } from "./pack.ts";
 import type { PhpAssignedValue, PhpAssignmentEntry } from "./assignments.ts";
+import type { PhpResolvedValue } from "./tracing.ts";
 import type { PhpCallArgument, PhpCallEntry, PhpMemberEntry, PhpReadValue, PhpTypeEntry, PhpUseEntry } from "./queries.ts";
 
 export * as astLibrary from "web-tree-sitter";
 export { isValidPhp, language, withTree } from "./ast.ts";
-export type { ConstructorParameterOptions, FromOptions, PhpAssignedValue, PhpAssignmentEntry, PhpCallArgument, PhpCallEntry, PhpMemberEntry, PhpDocument, PhpReadValue, PhpTypeEntry, PhpUseEntry, UseOptions };
+export type { ConstructorParameterOptions, FromOptions, PhpAssignedValue, PhpAssignmentEntry, PhpCallArgument, PhpCallEntry, PhpMemberEntry, PhpDocument, PhpReadValue, PhpResolvedValue, PhpTypeEntry, PhpUseEntry, UseOptions };
 
 const phpDialect = withOps(defineDialect({ extensions: [".php"], ast: { parse, print }, ops: {} }), phpOps);
 
 /**
  * Opens a `.php` file (`.phtml` excluded). The file is read as PHP runs it: text outside
  * `<?php ... ?>` tags is output, so a file may end with HTML. A file the tree-sitter-php
- * grammar cannot parse fails the factory. That grammar is looser than PHP's parser: it accepts
- * some code PHP refuses, such as a class with two parents, and the dialect never runs PHP.
+ * grammar cannot parse fails the factory, and so does one with five compile errors the grammar
+ * accepts, such as a class with two parents (A-240). Other compile errors still parse, and the
+ * dialect never runs PHP.
  *
  * Every op edits only the bytes it must, and inserted code follows the file's line ending, BOM
  * and member indentation (four spaces when it has none); `.editorconfig` is never read.

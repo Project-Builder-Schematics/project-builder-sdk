@@ -35,9 +35,44 @@ A query reports each PHP value it finds as `{ text, constant }`:
 - `name` is present on a named argument, such as `sql: 'NOW()'`.
 
 A bare name resolves to the initializer of a `const` of the same file with that name, declared at
-the top level or in a namespace. `self::NAME` and `static::NAME` resolve to the constant of that
-name of the class, interface, trait or enum that holds them. When a name is declared twice in the
-same place, the first declaration wins. Any other value resolves to itself.
+the top level or in a namespace, or to the value of a `define('NAME', value)`. A `define` counts
+only as a statement at the top level of the file or of a namespace, with exactly two positional
+arguments and a quoted string for the name; one inside a function, a branch or a loop may never
+run, so it is not read. Constant names are case sensitive, and `\NAME` reads like `NAME`. When a
+name is declared twice, the first declaration in the file wins, whether it is a `const` or a
+`define`.
+
+A class constant resolves to the constant of that name that the file declares:
+
+- `self::NAME` and `static::NAME` read the class, interface, trait or enum that holds them.
+- `self::NAME` also reads what that type inherits. `parent::NAME` and `Other::NAME` search the
+  type, then its parents along the `extends` chain, then the interfaces it implements or extends,
+  and stop at the first declaration. `parent::NAME` starts at the parent.
+- `Other` is settled by the namespace and the use statements of the file, as `qualified` is, and
+  names a type only when exactly one class, interface, trait or enum of the file has that fully
+  qualified name, ignoring case.
+- `static::NAME` reads only the type that holds it, because late static binding may pick another
+  one.
+
+Any other value resolves to itself.
+
+```ts
+// <?php
+// define('API_ROOT', '/api');
+// class Base { const PREFIX = 'v1'; }
+// class Loader extends Base { function load() { open(API_ROOT, parent::PREFIX, Base::PREFIX); } }
+await php.find("Loader.php").calls("open");
+// -> args: [{ text: "API_ROOT", constant: true, value: "/api", kind: "identifier" },
+//           { text: "parent::PREFIX", constant: true, value: "v1", kind: "other" },
+//           { text: "Base::PREFIX", constant: true, value: "v1", kind: "other" }]
+```
+
+A heredoc without a variable or expression, and every nowdoc, resolve to a string: `value` is the
+body without the newline before the closing marker, and the indentation of the closing marker is
+removed from every line, as PHP 7.3 and later does. A heredoc decodes its escapes like a
+double-quoted string, except that `\"` stays as written; a nowdoc decodes nothing. A document that
+PHP refuses, because a body line is indented less than the closing marker or with the other
+whitespace character, is not constant. A heredoc with a variable or an expression is not constant.
 
 A value is constant when it resolves to a quoted string or a numeric literal, or to a `.`
 concatenation whose two sides are constant. A double-quoted string that interpolates a variable is
@@ -59,11 +94,12 @@ await php.find("routes.php").calls("route");
 //       args: [{ text: "\"/{$section}\"", constant: false, kind: "interpolated" }] }]
 ```
 
-Limits: a heredoc or a nowdoc is never read as a literal, because its value depends on the
-indentation of its closing marker, so it is not constant. `parent::NAME` and `OtherClass::NAME` do
-not resolve, and neither does a constant a class inherits from an interface or a trait. A
-constant defined with `define()` is not read. A negative number such as `-1` is an expression,
-not a literal, so it is not constant.
+Limits: nothing outside the file is read, so a parent or an interface declared in another file
+leaves the value unresolved. A constant a trait provides, an enum case such as `Status::Active`,
+and a name that two types of the file share are not read either. A cycle through parents,
+interfaces or values ends without a value. A `define` outside the top level or a namespace, or
+with a third argument, is not read. A negative number such as `-1` is an expression, not a
+literal, so it is not constant.
 
 ## `calls(callee?)`
 
@@ -82,6 +118,37 @@ The `kind` of an argument is the kind `getAssignments()` gives the same text as 
 and a spread such as `...$rest` is `other`. `kind` does not depend on `constant`: after
 `const PREFIX = 'p';` the argument `PREFIX` is an `identifier` and is constant. An evaluator can
 use it to tell `$db->query("... $id")`, an `interpolated` argument, from a quoted query.
+
+An argument that is a plain variable, such as `$q`, also has `resolved` when its own scope settles
+what the variable holds at the call. The scope is the innermost function, method, closure or arrow
+function around the call, or the file outside them. `resolved` is
+`{ text, constant, value, kind, line, column }`: the read value and the kind of the right side of
+the last plain `=` to the variable before the call, with `value` left out as for any read value,
+and the place of the variable that `=` writes. A destructuring such as `[$sql, $args] = build()`
+gives each of its variables the whole right side.
+
+```php
+function find($db, $id) {
+    $q = "SELECT * FROM users WHERE id = $id";
+    $db->query($q);
+}
+```
+
+```ts
+(await php.find("repo.php").calls("$db->query"))[0].args[0];
+// -> { text: "$q", constant: false, kind: "identifier",
+//      resolved: { text: "\"SELECT * FROM users WHERE id = $id\"", constant: false,
+//                  kind: "interpolated", line: 3, column: 5 } }
+```
+
+`resolved` is left out whenever something else could have changed the variable: when that `=` is
+inside a branch, a loop, a `try` or a nested block; when another write comes between it and the
+call (`.=`, `++`, an assignment by reference on either side, a foreach, `unset`, `global`,
+`static`, a `catch`, a `&` or a closure's `use (&$q)`); and when a loop around the call writes the
+variable. The trace goes one step, so `$b = $a; q($b);` resolves to `$a` and stops there. `$this`,
+a parameter nothing assigns and a captured variable have none, and nothing crosses a function or a
+file. A function that takes the variable by reference, such as `preg_match($p, $s, $m)` for `$m`,
+writes it without the dialect seeing it.
 
 - `kind` is `function` for a function call, `method` for a call through `->` or `?->`, `static`
   for a call through `::` and `new` for an object creation.
@@ -180,10 +247,12 @@ Limits: a trait `use` inside a class is not a use statement; `getTypes` lists it
 Every class, interface, trait and enum declared at the top level of the file or inside a
 namespace: the types the ops edit. A class declared inside a function or an `if` is not listed.
 
-Returns `[{ name, namespace, kind, modifiers, attributes, extends, implements, traits, members, line, column }]`:
+Returns `[{ name, namespace, kind, backing?, modifiers, attributes, extends, implements, traits, members, line, column }]`:
 
 - `namespace` is the namespace that declares the type, `""` outside any namespace.
 - `kind` is `class`, `interface`, `trait` or `enum`.
+- `backing` is `"string"` or `"int"` for a backed enum, the type written after the colon in
+  `enum Status: string`. A pure enum and every other kind of type leave it out.
 - `modifiers` lists the modifiers as written, such as `final`, `abstract` or `readonly`.
 - `attributes` lists the text of each attribute inside its `#[...]`, such as
   `IsGranted('ROLE_ADMIN')`, one entry for each attribute even when several share a pair of
@@ -214,8 +283,7 @@ const unprotected = controller.members.filter(
 );
 ```
 
-Limits: an enum's backing type, such as `string` in `enum Status: string`, is not reported. The
-statements inside a method body are not listed; use `calls` or `withTree` for them.
+Limits: the statements inside a method body are not listed; use `calls` or `withTree` for them.
 
 ## `getAssignments()`
 
@@ -242,17 +310,17 @@ value, in the order a walk of the file meets the targets. `line` and `column` pl
 
 | kind | the value is |
 | --- | --- |
-| `string` | a single-quoted string, a double-quoted string with no variable or expression, or a `.` concatenation of only quoted strings and numeric literals; `string` holds the decoded or joined value |
+| `string` | a single-quoted string, a double-quoted string with no variable or expression, a heredoc with no variable or expression, a nowdoc, or a `.` concatenation of only those and numeric literals; `string` holds the decoded or joined value |
 | `number` | an integer or float literal, with an optional leading `-` or `+` |
 | `boolean`, `null` | `true` or `false`, and `null`, in any case |
 | `interpolated` | a double-quoted string or a heredoc that holds a variable or an expression |
 | `concatenation` | any other `.` concatenation |
 | `call` | a function call, a method call, a static call or a `new`, `sprintf` included |
 | `identifier` | a variable or a constant name, such as `$pw`, `PREFIX` or `\App\VERSION` |
-| `other` | anything else: an array, a heredoc without a variable, a nowdoc, a class constant such as `self::KEY`, an arithmetic expression, a closure |
+| `other` | anything else: an array, a heredoc or nowdoc that PHP refuses, a class constant such as `self::KEY`, an arithmetic expression, a closure |
 
 A named constant is not resolved, so `PREFIX . 'x'` is a concatenation even when `PREFIX` is a
-quoted string. A heredoc or a nowdoc is never read as a string, for the reason given under read
+quoted string. A heredoc or a nowdoc is read as a string under the conditions given under read
 values.
 
 A destructuring such as `[$a, $b] = f()`, `['id' => $id] = $row` or `list($a, $b) = ...` gives an

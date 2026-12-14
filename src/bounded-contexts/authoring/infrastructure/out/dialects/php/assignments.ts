@@ -1,6 +1,6 @@
 import type { Node } from "web-tree-sitter";
 import { withTree, type PhpDocument } from "./ast.ts";
-import { CALLS, compact, literalValue, placeOf } from "./queries.ts";
+import { CALLS, compact, interpolates, literalValue, placeOf } from "./queries.ts";
 import { variableName } from "./syntax.ts";
 
 export type PhpAssignedValue = {
@@ -57,9 +57,11 @@ export function classify(node: Node): PhpAssignedValue {
     case "null":
       return { kind: "null", text };
     case "heredoc":
-      return significant(node.childForFieldName("value") ?? node).some((child) => child.type !== "string_content" && child.type !== "escape_sequence")
-        ? { kind: "interpolated", text }
-        : { kind: "other", text };
+    case "nowdoc": {
+      const value = literalValue(node);
+      if (value !== undefined) return { kind: "string", text, string: String(value) };
+      return { kind: node.type === "heredoc" && interpolates(node) ? "interpolated" : "other", text };
+    }
     case "binary_expression": {
       const value = isConcatenation(node) ? joined(node) : undefined;
       if (value !== undefined) return { kind: "string", text, string: value };
@@ -112,6 +114,18 @@ function targetsOf(node: Node): Target[] {
   }
 }
 
+/** What `define('NAME', value)` defines; `plain` is false unless it has exactly the two positional arguments PHP 8 reads. */
+export function defineOf(call: Node): { constant: Node; name: string; value: Node; plain: boolean } | undefined {
+  if (call.type !== "function_call_expression") return undefined;
+  const target = call.childForFieldName("function")!;
+  if (compact(target.text).toLowerCase().replace(/^\\/, "") !== "define" || !["name", "qualified_name"].includes(target.type)) return undefined;
+  const given = significant(call.childForFieldName("arguments")!);
+  const [constant, value] = given.map((argument) => argument.namedChildren.at(-1)!);
+  const name = constant === undefined ? undefined : literalValue(constant);
+  if (typeof name !== "string" || value === undefined) return undefined;
+  return { constant: constant!, name, value, plain: given.length === 2 && given.every((argument) => argument.childForFieldName("name") === null) };
+}
+
 function entriesOf(node: Node): PhpAssignmentEntry[] {
   const entry = ({ kind, node: at, name }: Target, value: Node): PhpAssignmentEntry => ({ kind, target: at.text, name, value: classify(value), ...placeOf(at) });
   switch (node.type) {
@@ -136,11 +150,8 @@ function entriesOf(node: Node): PhpAssignmentEntry[] {
       return [entry({ kind: "key", node: key!, name: keyName(key!) }, value)];
     }
     default: {
-      const target = node.childForFieldName("function")!;
-      if (compact(target.text).toLowerCase().replace(/^\\/, "") !== "define" || !["name", "qualified_name"].includes(target.type)) return [];
-      const [constant, value] = significant(node.childForFieldName("arguments")!).map((argument) => argument.namedChildren.at(-1)!);
-      const name = constant === undefined ? undefined : literalValue(constant);
-      return typeof name === "string" && value !== undefined ? [entry({ kind: "constant", node: constant!, name }, value)] : [];
+      const define = defineOf(node);
+      return define === undefined ? [] : [entry({ kind: "constant", node: define.constant, name: define.name }, define.value)];
     }
   }
 }
