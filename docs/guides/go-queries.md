@@ -138,6 +138,51 @@ Limits: the dialect reads names, not scopes, so a local variable named like an i
 as that import. With several `.` imports it cannot tell which one declares a bare name, so it sets
 no `qualified`.
 
+### A name argument carries its value
+
+An argument written as a single name has `resolved` when the function that holds the call settles
+what the name holds there (A-253 to A-255). `resolved` is `{ text, constant, value?, kind, line, column }`:
+the read value and the kind of the right side of the last plain assignment to the name before the
+call, and the `line` and `column` of the name that assignment writes. The field is left out when the
+function does not settle the name, never `null`.
+
+```go
+func find(db *sql.DB, id string, admin bool) {
+	q := "SELECT * FROM users WHERE id = " + id
+	db.Query(q)
+	t := "users"
+	if admin {
+		t = "admins"
+	}
+	db.Query(t)
+}
+```
+
+```ts
+await go.find("main.go").calls("db.Query");
+// -> [{ callee: "db.Query", kind: "method", name: "Query", receiver: "db", line: 5, column: 2,
+//       args: [{ kind: "identifier", text: "q", constant: false,
+//                resolved: { kind: "concatenation", text: '"SELECT * FROM users WHERE id = " + id',
+//                            constant: false, line: 4, column: 2 } }] },
+//     { callee: "db.Query", kind: "method", name: "Query", receiver: "db", line: 10, column: 2,
+//       args: [{ kind: "identifier", text: "t", constant: false }] }]
+```
+
+- The assignment is a statement of the function's own body: a `:=`, an `=`, a `var` with a value or
+  a local `const`. A statement with several names pairs them as `getAssignments` does, so
+  `stmt, args := build(id)` gives each name the whole call `build(id)`.
+- The scope is the innermost function, method or function literal. A name declared outside a
+  function literal has no `resolved` inside it, and a package-level variable never has one. A
+  parameter has one only after the body assigns it with a plain `=`.
+- An assignment inside an `if`, `for`, `switch`, `select` or a bare block never settles a name, and
+  a `:=` there declares another variable, so a call after the block reads the outer one.
+- Nothing resolves when another write can reach the call: an assignment in a branch, a compound
+  assignment, `++` or `--`, a `range` target, a function literal that assigns the name, a `&` that
+  takes it, a label between the assignment and the call, or a loop that holds the call and writes
+  the name.
+- The trace takes one step. `y := x` gives `resolved` the name `x` with kind `identifier` and does
+  not follow it.
+
 ### Conversions come back too
 
 The dialect has no types, so it cannot always tell a conversion from a call. A validator that lists

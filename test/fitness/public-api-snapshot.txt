@@ -889,7 +889,13 @@
   .text: string
   .string?: string | undefined
 ./go astLibrary namespace: typeof import("web-tree-sitter")
-./go CallEntry type: { callee: string; kind: "function" | "method" | "conversion"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: ReadValue[]; }
+./go CallArgument type: ReadValue & { resolved?: ResolvedValue; }
+  .kind: ValueKind
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .resolved?: ResolvedValue | undefined
+./go CallEntry type: { callee: string; kind: "function" | "method" | "conversion"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: CallArgument[]; }
   .callee: string
   .kind: "function" | "method" | "conversion"
   .name: string
@@ -897,7 +903,7 @@
   .qualified?: string | undefined
   .line: number
   .column: number
-  .args: ReadValue[]
+  .args: CallArgument[]
 ./go CompositeFieldEntry type: { kind: "field" | "key"; name: string; value: ReadValue; line: number; column: number; }
   .kind: "key" | "field"
   .name: string
@@ -930,6 +936,13 @@
   .text: string
   .constant: boolean
   .value?: string | number | undefined
+./go ResolvedValue type: ReadValue & { line: number; column: number; }
+  .kind: ValueKind
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .line: number
+  .column: number
 ./go StatementOptions interface: StatementOptions
   .position?: StatementPosition | undefined
 ./go StatementPosition type: "start" | "end" | "beforeReturn"
@@ -1852,6 +1865,13 @@ reachable RequirementNotDeclaredError@requirement-error class: RequirementNotDec
   .message: string
   .stack?: string | undefined
   .cause?: unknown
+reachable ResolvedValue@queries type: ReadValue & { line: number; column: number; }
+  .kind: ValueKind
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .line: number
+  .column: number
 reachable Role@findings type: "generator" | "setup" | "teardown" | "evaluation"
 reachable RouteEntry@queries type: { path?: string; component?: string; loadComponent?: Loader; loadChildren?: Loader; guards: (PlacedValue & { kind: GuardKind; })[]; line: number; column: number; }
   .path?: string | undefined

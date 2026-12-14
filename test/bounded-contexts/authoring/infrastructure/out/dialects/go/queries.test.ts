@@ -38,7 +38,14 @@ describe("calls (A-212, A-213)", () => {
     );
     expect(json(calls(source, "Route"))).toEqual([
       { callee: "Route", kind: "function", name: "Route", line: 7, column: 2, args: [{ kind: "string", text: 'prefix + "/users"', constant: true }] },
-      { callee: "Route", kind: "function", name: "Route", line: 8, column: 2, args: [{ kind: "identifier", text: "admin", constant: true }] },
+      {
+        callee: "Route",
+        kind: "function",
+        name: "Route",
+        line: 8,
+        column: 2,
+        args: [{ kind: "identifier", text: "admin", constant: true, resolved: { text: 'prefix + "/admin"', constant: true, kind: "string", line: 6, column: 8 } }],
+      },
       { callee: "Route", kind: "function", name: "Route", line: 9, column: 2, args: [{ kind: "string", text: "`/raw`", constant: true, value: "/raw" }] },
       { callee: "Route", kind: "function", name: "Route", line: 10, column: 2, args: [{ kind: "number", text: "0x1F", constant: true, value: 31 }] },
       { callee: "Route", kind: "function", name: "Route", line: 11, column: 2, args: [{ kind: "identifier", text: "r.URL.Path", constant: false }] },
@@ -660,5 +667,257 @@ describe("getCompositeLiterals (A-251)", () => {
   it("resolves a bare type through a single dot import, as a callee", () => {
     const source = go('import . "net/http"', "var c = Client{}", "type Client2 struct{}", "var d = Client2{}");
     expect(getCompositeLiterals(source).map((l) => l.qualified ?? "-")).toEqual(["net/http.Client", "-"]);
+  });
+});
+
+describe("calls resolved (A-253, A-254, A-255)", () => {
+  // The `resolved` of the first argument of each call of `q`, in order; `-` when the argument has none.
+  const traced = (...lines: string[]) =>
+    calls(go(...lines), "q").map((call) => {
+      const { resolved } = call.args[0]! as { resolved?: unknown };
+      return resolved === undefined ? "-" : json(resolved);
+    });
+  const str = (text: string, line: number, column: number) => ({ text: `"${text}"`, constant: true, value: text, kind: "string", line, column });
+  const num = (value: number, line: number, column: number) => ({ text: `${value}`, constant: true, value, kind: "number", line, column });
+  const call = (text: string, line: number, column: number) => ({ text, constant: false, kind: "call", line, column });
+
+  it("gives a name the value of its last plain assignment in the function (A-253)", () => {
+    const source = go(
+      'const limit = "max"',
+      "",
+      "func find(db *sql.DB, id string, opts string) {",
+      '\tq0 := "SELECT * FROM users WHERE id = " + id',
+      "\tq(q0)",
+      '\tt := "users"',
+      '\tt = "admins"',
+      "\tq(t)",
+      '\tvar u = "x"',
+      "\tq(u)",
+      '\tconst c = "k"',
+      "\tq(c)",
+      "\tstmt, args := build(id)",
+      "\tq(stmt, args)",
+      "\ta, b := 1, 2",
+      "\tq(a, b)",
+      "\ty := t",
+      "\tq(y)",
+      '\tif id != "" {',
+      "\t\tq(t)",
+      "\t}",
+      '\topts = "z"',
+      "\tq(opts)",
+      "\tq(id, limit)",
+      "}"
+    );
+    const found = calls(source, "q").map((entry) => entry.args.map((arg) => (arg as { resolved?: unknown }).resolved ?? "-"));
+    expect(json(found)).toEqual([
+      [{ text: '"SELECT * FROM users WHERE id = " + id', constant: false, kind: "concatenation", line: 6, column: 2 }],
+      [str("admins", 9, 2)],
+      [str("x", 11, 6)],
+      [str("k", 13, 8)],
+      [call("build(id)", 15, 2), call("build(id)", 15, 8)],
+      [num(1, 17, 2), num(2, 17, 5)],
+      [{ text: "t", constant: false, kind: "identifier", line: 19, column: 2 }],
+      [str("admins", 9, 2)],
+      [str("z", 24, 2)],
+      ["-", "-"],
+    ]);
+  });
+
+  it("leaves `resolved` out of a selector, a parenthesized name, a spread and a literal, and keeps the other fields", () => {
+    const [entry] = calls(go("func f(r *R, xs []string) {", '\tx := "a"', "\tq((x), r.Path, xs..., x, 1)", "}"), "q");
+    expect(json(entry!.args.map((arg) => "resolved" in arg))).toEqual([false, false, false, true, false]);
+    expect(json(entry!.args[3])).toMatchObject({ kind: "identifier", text: "x", constant: false });
+  });
+
+  it("omits the field rather than setting it to null", () => {
+    const [entry] = calls(go("func f(x string) {", "\tq(x)", "}"), "q");
+    expect(Object.hasOwn(entry!.args[0]!, "resolved")).toBe(false);
+  });
+
+  it("resolves a conversion operand like a call argument", () => {
+    const [entry] = calls(go("func f() {", '\tx := "a"', "\t_ = []byte(x)", "}"), "[]byte");
+    expect(json((entry!.args[0] as { resolved?: unknown }).resolved)).toEqual(str("a", 4, 2));
+  });
+
+  it("pairs a statement with several names as getAssignments does, and counts a `:=` that redeclares as an assignment", () => {
+    expect(traced("func f() {", "\tx := 1", "\tx, err := g()", "\tq(x)", "\tq(err)", "\ta, b := 1, 2", "\tq(b)", "}")).toEqual([call("g()", 5, 2), call("g()", 5, 5), num(2, 8, 5)]);
+  });
+
+  it("gives a parameter a value only when the body assigns it with a plain assignment (A-253)", () => {
+    expect(traced("func f(id string, other string) (out string) {", "\tq(id)", '\tid = "z"', "\tq(id)", "\tq(other)", '\tout = "o"', "\tq(out)", "}")).toEqual([
+      "-",
+      str("z", 5, 2),
+      "-",
+      str("o", 8, 2),
+    ]);
+  });
+
+  it("gives no value to a package-level variable or to a call in a package-level initializer, and keeps a top-level const as it is (A-253)", () => {
+    expect(traced('var global = "g"', "var v = q(global)", "func f() {", "\tq(global)", "}")).toEqual(["-", "-"]);
+    const [entry] = calls(go('const k = "c"', "func f() {", "\tq(k)", "}"), "q");
+    expect(json(entry!.args[0])).toEqual({ kind: "identifier", text: "k", constant: true, value: "c" });
+  });
+
+  it("treats a function literal as its own scope (A-253)", () => {
+    expect(traced("func run() {", '\tx := "a"', "\tf := func() {", '\t\ty := "b"', "\t\tq(x)", "\t\tq(y)", "\t}", "\tf()", "}")).toEqual(["-", str("b", 6, 3)]);
+  });
+
+  it("reads one hop and stops at the next name", () => {
+    expect(traced("func f() {", '\tx := "a"', "\ty := x", "\tz := y", "\tq(z)", "}")).toEqual([{ text: "y", constant: false, kind: "identifier", line: 6, column: 2 }]);
+  });
+
+  it("reads the body's variable for a call inside a block when nothing comes between (A-254)", () => {
+    expect(traced("func f(c bool) {", '\tx := "a"', "\tif c {", "\t\tq(x)", "\t}", "\tfor c {", "\t\tq(x)", "\t}", "}")).toEqual([str("a", 4, 2), str("a", 4, 2)]);
+  });
+
+  it("reads an inner declaration as another variable (A-254)", () => {
+    expect(
+      traced(
+        "func run(c bool, xs []string) {",
+        '\tx := "a"',
+        "\t{",
+        '\t\tx := "b"',
+        "\t\tq(x)",
+        "\t}",
+        "\tq(x)",
+        "\tif c {",
+        "\t\tq(x)",
+        '\t\tx := "c"',
+        "\t\tq(x)",
+        "\t}",
+        "\tq(x)",
+        "\tfor _, x := range xs {",
+        "\t\tq(x)",
+        "\t}",
+        "}"
+      )
+    ).toEqual(["-", str("a", 4, 2), str("a", 4, 2), "-", str("a", 4, 2), "-"]);
+  });
+
+  it("gives no value to a name declared in a for, switch, type switch, select or if header (A-254)", () => {
+    expect(
+      traced(
+        "func f(c bool, v any, ch chan int) {",
+        "\tfor i := 0; i < 3; i++ {",
+        "\t\tq(i)",
+        "\t}",
+        "\tswitch s := 1; s {",
+        "\tcase 1:",
+        "\t\tq(s)",
+        "\t}",
+        "\tswitch t := v.(type) {",
+        "\tcase int:",
+        "\t\tq(t)",
+        "\t}",
+        "\tselect {",
+        "\tcase m := <-ch:",
+        "\t\tq(m)",
+        "\t}",
+        "\tif p := 1; c {",
+        "\t\tq(p)",
+        "\t}",
+        "}"
+      )
+    ).toEqual(["-", "-", "-", "-", "-"]);
+  });
+
+  it("gives no value when an assignment in a branch, a switch, a select or a bare block comes between (A-255)", () => {
+    expect(
+      traced(
+        "func f(c bool, ch chan int) {",
+        '\tx := "a"',
+        "\tif c {",
+        '\t\tx = "b"',
+        "\t}",
+        "\tq(x)",
+        '\ts := "a"',
+        "\tswitch {",
+        "\tcase c:",
+        '\t\ts = "b"',
+        "\t}",
+        "\tq(s)",
+        '\tb := "a"',
+        "\t{",
+        '\t\tb = "b"',
+        "\t}",
+        "\tq(b)",
+        "\tr := 0",
+        "\tselect {",
+        "\tcase r = <-ch:",
+        "\t}",
+        "\tq(r)",
+        "}"
+      )
+    ).toEqual(["-", "-", "-", "-"]);
+  });
+
+  it("ignores a branch write that a later plain assignment of the body supersedes, and one after the call", () => {
+    expect(traced("func f(c bool) {", '\tx := "a"', "\tif c {", '\t\tx = "b"', "\t}", '\tx = "z"', "\tq(x)", "\tif c {", '\t\tx = "y"', "\t}", "}")).toEqual([str("z", 8, 2)]);
+  });
+
+  it("gives no value after a compound assignment, an increment, a decrement or a range target (A-255)", () => {
+    expect(
+      traced(
+        "func f(xs []string) {",
+        '\tn := "a"',
+        '\tn += "b"',
+        "\tq(n)",
+        "\ti := 0",
+        "\ti++",
+        "\tq(i)",
+        "\td := 0",
+        "\td--",
+        "\tq(d)",
+        '\tr := ""',
+        "\tfor r = range xs {",
+        "\t}",
+        "\tq(r)",
+        "}"
+      )
+    ).toEqual(["-", "-", "-", "-"]);
+  });
+
+  it("gives no value when a function literal assigns the name, whether or not it runs (A-255)", () => {
+    expect(traced("func f() {", '\tw := "a"', "\tset := func() {", '\t\tw = "b"', "\t}", "\tset()", "\tq(w)", '\tu := "a"', '\t_ = func() { u = "b" }', "\tq(u)", "}")).toEqual(["-", "-"]);
+  });
+
+  it("gives no value when the name is taken with & (A-255)", () => {
+    expect(traced("func f() {", '\tp := "a"', "\tptr := &p", '\t*ptr = "b"', "\tq(p)", "}")).toEqual(["-"]);
+  });
+
+  it("gives no value when a label comes between the assignment and the call (A-255)", () => {
+    expect(traced("func f(c bool) {", '\tv := "a"', "L:", "\tq(v)", "\tif c {", "\t\tgoto L", "\t}", "}")).toEqual(["-"]);
+  });
+
+  it("gives no value when a loop that holds the call writes the name, before or after it, and keeps it when the loop does not (A-255)", () => {
+    expect(
+      traced(
+        "func f(xs []string) {",
+        '\tk := "a"',
+        "\tfor _, e := range xs {",
+        "\t\tq(k)",
+        '\t\tk = "b"',
+        "\t\t_ = e",
+        "\t}",
+        '\tm := "a"',
+        "\tfor range xs {",
+        "\t\tq(m)",
+        "\t}",
+        '\tj := "a"',
+        '\tfor i := 0; i < 3; i, j = i+1, "b" {',
+        "\t\tq(j)",
+        "\t}",
+        "}"
+      )
+    ).toEqual(["-", str("a", 10, 2), "-"]);
+  });
+
+  it("resolves a local const, and never a const an inner block declares (A-253, A-254)", () => {
+    expect(traced("func f(c bool) {", '\tconst k = "v"', "\tq(k)", "\tif c {", '\t\tconst n = "w"', "\t\tq(n)", "\t}", "}")).toEqual([str("v", 4, 8), "-"]);
+  });
+
+  it("gives no value to a variable declared without a value, or to a name only a field write touches", () => {
+    expect(traced("func f(r *R) {", "\tvar x string", "\tq(x)", '\tr.x = "a"', "\tq(r)", "}")).toEqual(["-", "-"]);
   });
 });

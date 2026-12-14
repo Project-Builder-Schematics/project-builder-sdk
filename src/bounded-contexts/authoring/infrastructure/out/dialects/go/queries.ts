@@ -4,6 +4,9 @@ import { receiverBase } from "./syntax.ts";
 
 export type ValueKind = "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other";
 export type ReadValue = { kind: ValueKind; text: string; constant: boolean; value?: string | number };
+/** What a name argument holds at the call when its function settles it: the read value of the assignment's right side, placed at the name the assignment writes (A-253). */
+export type ResolvedValue = ReadValue & { line: number; column: number };
+export type CallArgument = ReadValue & { resolved?: ResolvedValue };
 export type CallEntry = {
   callee: string;
   kind: "function" | "method" | "conversion";
@@ -14,7 +17,7 @@ export type CallEntry = {
   qualified?: string;
   line: number;
   column: number;
-  args: ReadValue[];
+  args: CallArgument[];
 };
 export type AssignmentValue = {
   kind: ValueKind;
@@ -269,10 +272,157 @@ function describeCallee(callee: Node, scope: Scope): Pick<CallEntry, "kind" | "n
   return { kind: "method", name: member.text, receiver: operand.text };
 }
 
+const FUNCTIONS: ReadonlySet<string> = new Set(["function_declaration", "method_declaration", "func_literal"]);
+
+function enclosingFunction(node: Node): Node | undefined {
+  for (let up = node.parent; up !== null; up = up.parent) if (FUNCTIONS.has(up.type)) return up;
+  return undefined;
+}
+
+const defines = (node: Node) => node.children.some((child) => child.type === ":=");
+const nameIn = (list: Node | null, name: string) => list?.namedChildren.find((child) => child.type === "identifier" && child.text === name);
+
+/** The specs of a `var` or `const` declaration, grouped or not. */
+const specsOf = (declaration: Node) =>
+  declaration.namedChildren.flatMap((child) => (child.type.endsWith("_spec_list") ? child.namedChildren : [child])).filter((spec) => spec.type === "var_spec" || spec.type === "const_spec");
+
+/** The name a statement declares, when it is a `:=` or a `var` or `const` declaration. */
+function declaredBy(statement: Node, name: string): Node | undefined {
+  if (statement.type === "short_var_declaration") return nameIn(statement.childForFieldName("left"), name);
+  if (statement.type !== "var_declaration" && statement.type !== "const_declaration") return undefined;
+  return specsOf(statement)
+    .flatMap((spec) => spec.childrenForFieldName("name"))
+    .find((identifier) => identifier.text === name);
+}
+
+/** The parameter, receiver or named result of `fn` called `name`. */
+function parameterOf(fn: Node, name: string): Node | undefined {
+  for (const field of ["receiver", "parameters", "result"]) {
+    const list = fn.childForFieldName(field);
+    if (list?.type !== "parameter_list") continue;
+    for (const declaration of list.namedChildren) {
+      const found = declaration.childrenForFieldName("name").find((identifier) => identifier.text === name);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+/** The names a header declares for what follows it: an `if`, `switch`, `for` or `range` clause, a type switch alias or a receive. */
+function headerDeclaration(owner: Node, child: Node, name: string): Node | undefined {
+  const initializer = owner.childForFieldName("initializer");
+  if (initializer !== null && initializer.id !== child.id) {
+    const found = declaredBy(initializer, name);
+    if (found !== undefined) return found;
+  }
+  if (owner.type === "for_statement") {
+    const clause = owner.namedChildren.find((candidate) => candidate.type === "for_clause" || candidate.type === "range_clause");
+    if (clause?.type === "for_clause" && child.id === owner.childForFieldName("body")?.id) return headerDeclaration(clause, child, name);
+    if (clause?.type === "range_clause" && child.id !== clause.id && defines(clause)) return nameIn(clause.childForFieldName("left"), name);
+  }
+  if (owner.type === "type_switch_statement" && child.type.endsWith("_case")) return nameIn(owner.childForFieldName("alias"), name);
+  const communication = owner.type === "communication_case" ? owner.childForFieldName("communication") : null;
+  if (communication?.type === "receive_statement" && communication.id !== child.id && defines(communication)) return nameIn(communication.childForFieldName("left"), name);
+  return undefined;
+}
+
+/**
+ * The identifier that declares the variable `id` names, as Go scopes it: a declaration counts from the end of its
+ * statement, and a name an inner block declares is another variable. Undefined for a package-level name (A-254).
+ */
+function declarationOf(id: Node): Node | undefined {
+  const name = id.text;
+  const owner = id.parent?.type === "expression_list" ? id.parent.parent : id.parent;
+  const defining = owner !== null && owner !== undefined && (owner.type === "short_var_declaration" || owner.type === "var_spec" || owner.type === "const_spec" || ((owner.type === "range_clause" || owner.type === "receive_statement") && defines(owner)) || owner.type === "type_switch_statement");
+  if (defining && owner.type !== "short_var_declaration") return id;
+  let child: Node = id;
+  for (let up = id.parent; up !== null; child = up, up = up.parent) {
+    if (up.type === "statement_list") {
+      for (const statement of up.namedChildren) {
+        if (statement.endIndex > child.startIndex) break;
+        const found = declaredBy(statement, name);
+        if (found !== undefined) return found;
+      }
+      // A `:=` that names nothing the block declared before it declares a new variable, unless the block is a function's body and `name` is one of its parameters.
+      if (defining && owner.parent?.id === up.id) {
+        const fn = up.parent?.parent;
+        return (fn !== null && fn !== undefined && FUNCTIONS.has(fn.type) ? parameterOf(fn, name) : undefined) ?? id;
+      }
+    } else if (FUNCTIONS.has(up.type)) {
+      const found = parameterOf(up, name);
+      if (found !== undefined) return found;
+    } else if (up.type === "source_file") return undefined;
+    else {
+      const found = headerDeclaration(up, child, name);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+/** How a use of a name writes it: through `&`, which can reach it later, or by an assignment (A-255). */
+function writeOf(id: Node): "address" | "assign" | undefined {
+  let use = id;
+  while (use.parent?.type === "parenthesized_expression") use = use.parent;
+  const parent = use.parent;
+  if (parent === null) return undefined;
+  if (parent.type === "inc_statement" || parent.type === "dec_statement") return "assign";
+  if (parent.type === "unary_expression" && parent.child(0)?.type === "&") return "address";
+  const owner = parent.type === "expression_list" ? parent.parent : null;
+  const writes = ["assignment_statement", "short_var_declaration", "range_clause", "receive_statement"];
+  return owner !== null && writes.includes(owner.type) && owner.childForFieldName("left")?.id === parent.id ? "assign" : undefined;
+}
+
+const within = (node: Node, outer: Node) => outer.startIndex <= node.startIndex && node.endIndex <= outer.endIndex;
+
+/**
+ * The value a name argument holds at the call when the function alone settles it (A-253): the right side of the last plain assignment
+ * among the statements of the function's own body, unless any other write can reach the call (A-254, A-255).
+ */
+function resolveArgument(arg: Node, call: Node, readers: Reader): ResolvedValue | undefined {
+  const fn = enclosingFunction(call);
+  if (arg.type !== "identifier" || fn === undefined) return undefined;
+  const variable = declarationOf(arg);
+  if (variable === undefined || !within(variable, fn)) return undefined;
+
+  const statements = fn.childForFieldName("body")?.namedChildren.find((child) => child.type === "statement_list")?.namedChildren ?? [];
+  const holder = statements.find((statement) => within(call, statement));
+  if (holder === undefined) return undefined;
+  let settled: (Pair & { end: number }) | undefined;
+  for (const statement of statements) {
+    if (statement.endIndex > holder.startIndex) break;
+    const found = statement.type === "var_declaration" || statement.type === "const_declaration" ? specsOf(statement).flatMap(pairsOf) : pairsOf(statement);
+    for (const pair of found) {
+      if (pair.target.type === "identifier" && pair.target.text === arg.text && declarationOf(pair.target)?.startIndex === variable.startIndex) settled = { ...pair, end: statement.endIndex };
+    }
+  }
+  if (settled === undefined) return undefined;
+  const { end } = settled;
+
+  const own = new Set(statements.map((statement) => statement.id));
+  const writes = fn.descendantsOfType("identifier").flatMap((id) => {
+    if (id!.text !== arg.text || id!.startIndex === variable.startIndex) return [];
+    const kind = writeOf(id!);
+    if (kind === undefined || declarationOf(id!)?.startIndex !== variable.startIndex) return [];
+    const statement = id!.parent?.type === "expression_list" ? id!.parent.parent! : undefined;
+    const plain = statement !== undefined && own.has(statement.id) && pairsOf(statement).length > 0;
+    // A write through `&` or inside a function literal can happen whenever the literal or the pointer is used, so it counts wherever it is before the call.
+    const closure = enclosingFunction(id!);
+    return plain ? [] : [{ at: id!.startIndex, anywhere: kind === "address" || closure?.id !== fn.id }];
+  });
+  if (writes.some((write) => write.at < call.startIndex && (write.anywhere || write.at >= end))) return undefined;
+  for (let up = call.parent; up !== null && up.id !== fn.id; up = up.parent) {
+    if (up.type === "for_statement" && writes.some((write) => up!.startIndex <= write.at && write.at < up!.endIndex)) return undefined;
+  }
+  const labelled = fn.descendantsOfType("labeled_statement").some((label) => enclosingFunction(label!)?.id === fn.id && end <= label!.startIndex && label!.startIndex < call.startIndex);
+  if (labelled) return undefined;
+  return { ...readers.read(settled.value), ...placeOf(settled.target) };
+}
+
 /** Every call and every conversion written like one whose callee is written as `callee`, or every one when omitted (A-213). */
 export function calls(ast: GoDocument, callee?: string): CallEntry[] {
   return withTree(ast.text, (root) => {
-    const { read } = reader(root);
+    const readers = reader(root);
     const scope = scopeOf(root);
     return root.descendantsOfType(["call_expression", "type_conversion_expression"]).flatMap((node) => {
       const isCall = node!.type === "call_expression";
@@ -280,7 +430,11 @@ export function calls(ast: GoDocument, callee?: string): CallEntry[] {
       const found = calleeNode.text;
       if (callee !== undefined && found !== callee) return [];
       const args = isCall ? (node!.childForFieldName("arguments")?.namedChildren ?? []) : [node!.childForFieldName("operand")!];
-      return [{ callee: found, ...describeCallee(calleeNode, scope), ...placeOf(node!), args: args.filter((arg) => arg.type !== "comment").map(read) }];
+      const traced = (arg: Node): CallArgument => {
+        const resolved = resolveArgument(arg, node!, readers);
+        return { ...readers.read(arg), ...(resolved !== undefined && { resolved }) };
+      };
+      return [{ callee: found, ...describeCallee(calleeNode, scope), ...placeOf(node!), args: args.filter((arg) => arg.type !== "comment").map(traced) }];
     });
   });
 }
@@ -341,6 +495,18 @@ function assignmentTarget(target: Node): { kind: AssignmentEntry["kind"]; name: 
   return { kind: "variable", name: lastIdentifier(target) };
 }
 
+type Pair = { target: Node; value: Node };
+
+/** The targets a var or const spec, a `:=` or a plain `=` statement writes, each with the value it receives; one value goes to every target (A-244). */
+function pairsOf(node: Node): Pair[] {
+  const isSpec = node.type === "var_spec" || node.type === "const_spec";
+  if (node.type === "assignment_statement" && node.childForFieldName("operator")?.text !== "=") return [];
+  const targets = isSpec ? node.childrenForFieldName("name").filter((name) => name.isNamed) : (node.childForFieldName("left")?.namedChildren ?? []);
+  const values = (isSpec ? node.childForFieldName("value") : node.childForFieldName("right"))?.namedChildren.filter((child) => child.type !== "comment") ?? [];
+  if (values.length === 0 || (values.length !== targets.length && values.length !== 1)) return [];
+  return targets.flatMap((target, index) => (target.type === "comment" || target.text === "_" ? [] : [{ target, value: values[values.length === 1 ? 0 : index]! }]));
+}
+
 /** Every value the file binds to a name, a field or a key (A-244). */
 export function getAssignments(ast: GoDocument): AssignmentEntry[] {
   return withTree(ast.text, (root) => {
@@ -358,14 +524,9 @@ export function getAssignments(ast: GoDocument): AssignmentEntry[] {
         return [entry(keyed.kind, keyed.key, keyed.name, keyed.value)];
       }
       const isSpec = node!.type === "var_spec" || node!.type === "const_spec";
-      if (node!.type === "assignment_statement" && node!.childForFieldName("operator")?.text !== "=") return [];
-      const targets = isSpec ? node!.childrenForFieldName("name").filter((name) => name.isNamed) : (node!.childForFieldName("left")?.namedChildren ?? []);
-      const values = (isSpec ? node!.childForFieldName("value") : node!.childForFieldName("right"))?.namedChildren.filter((child) => child.type !== "comment") ?? [];
-      if (values.length === 0 || (values.length !== targets.length && values.length !== 1)) return [];
-      return targets.flatMap((target, index) => {
-        if (target.type === "comment" || target.text === "_") return [];
+      return pairsOf(node!).map(({ target, value }) => {
         const found = isSpec ? { kind: node!.type === "const_spec" ? ("constant" as const) : ("variable" as const), name: target.text } : assignmentTarget(target);
-        return [entry(found.kind, target, found.name, values[values.length === 1 ? 0 : index]!)];
+        return entry(found.kind, target, found.name, value);
       });
     });
   });
