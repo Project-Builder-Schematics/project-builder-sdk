@@ -8,9 +8,9 @@ import { makeSpyClient } from "../../../../../../support/spy-client.ts";
 import { apply } from "./harness.ts";
 
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-// The read value (A-182) of the first argument; its `kind` is pinned by A-220.
+// The read value (A-182) of the first argument; its `kind` is pinned by A-220 and its `resolved` by A-229.
 const firstArg = (source: string) => {
-  const { kind: _kind, ...read } = json(calls(parse(source), "f")[0]!.args[0]!);
+  const { kind: _kind, resolved: _resolved, ...read } = json(calls(parse(source), "f")[0]!.args[0]!);
   return read;
 };
 
@@ -123,7 +123,7 @@ describe("calls (A-183)", () => {
   it("returns every call with its arguments, keyword and unpacked ones included", () => {
     const source = 'import hashlib\nALG = "md5"\nh = hashlib.new(ALG)\nd = hashlib.md5(b"x", usedforsecurity=False)\nrequests.get(url, verify=False, **opts)\n';
     expect(json(calls(parse(source)))).toEqual([
-      { callee: "hashlib.new", line: 3, column: 5, args: [{ text: "ALG", constant: true, value: "md5", kind: "identifier" }], kind: "method", name: "new", receiver: "hashlib", qualified: "hashlib.new" },
+      { callee: "hashlib.new", line: 3, column: 5, args: [{ text: "ALG", constant: true, value: "md5", kind: "identifier", resolved: { text: '"md5"', constant: true, value: "md5", kind: "string", line: 2, column: 1 } }], kind: "method", name: "new", receiver: "hashlib", qualified: "hashlib.new" },
       {
         callee: "hashlib.md5",
         line: 4,

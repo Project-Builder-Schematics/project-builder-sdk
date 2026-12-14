@@ -182,7 +182,7 @@ file left as it is.
 ## Queries
 
 Four queries read the file and leave it as it is: `calls(callee?)` the calls with their
-arguments, their kinds, the call kind, receiver and qualified name, `getAssignments()` the
+arguments, their kinds, the value a variable argument holds, the call kind, receiver and qualified name, `getAssignments()` the
 assignments of variables, attributes and string keys with the kind of their value, `getImports()`
 the imports with their modules, bindings and, for a relative import, its absolute module, and
 `getDefinitions()` the top-level functions and classes with their parameters, class attributes and

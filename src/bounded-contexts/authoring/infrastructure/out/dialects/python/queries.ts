@@ -3,7 +3,8 @@ import { withTree, type PythonDocument } from "./ast.ts";
 import { isIdentifier } from "./names.ts";
 
 export type ReadValue = { text: string; constant: boolean; value?: string | number; name?: string };
-export type CallArgument = ReadValue & { kind: AssignmentValueKind };
+type Resolved = ReadValue & { kind: AssignmentValueKind; line: number; column: number };
+export type CallArgument = ReadValue & { kind: AssignmentValueKind; resolved?: Resolved };
 export type CallEntry = {
   callee: string;
   line: number;
@@ -234,13 +235,103 @@ function withValues<T>(doc: PythonDocument, fn: (root: Node, read: Reader) => T)
   return withTree(doc.text, (root) => fn(root, reader(root)));
 }
 
+type Write = { node: Node; owner: Node | null };
+type Scope = { walk: Node; statements: Node[] };
+
+const NESTED_SCOPES: ReadonlySet<string> = new Set(["function_definition", "class_definition", "lambda"]);
+const COMPREHENSIONS: ReadonlySet<string> = new Set(["list_comprehension", "set_comprehension", "dictionary_comprehension", "generator_expression"]);
+const LOOPS: ReadonlySet<string> = new Set(["for_statement", "while_statement"]);
+const DELETABLE: ReadonlySet<string> = new Set([...PATTERNS, "expression_list"]);
+
+const contains = (outer: Node, inner: Node): boolean => outer.startIndex <= inner.startIndex && inner.endIndex <= outer.endIndex;
+
+/** The scope that holds `call`: the body statements of its innermost `def` or class, or of the module. `undefined` where nothing can settle a name: a `lambda` or a comprehension. */
+function scopeOf(call: Node, root: Node): Scope | undefined {
+  for (let node = call; node.parent !== null; node = node.parent) {
+    const parent = node.parent;
+    if (COMPREHENSIONS.has(parent.type)) return undefined;
+    const owned = parent.childForFieldName("body")?.id === node.id;
+    if (parent.type === "lambda" && owned) return undefined;
+    if ((parent.type === "function_definition" || parent.type === "class_definition") && owned) return { walk: node, statements: node.namedChildren };
+  }
+  return { walk: root, statements: root.namedChildren };
+}
+
+/** Calls `visit` on every node of a scope, a nested `def`, class or `lambda` itself included and its contents left out. */
+function visitScope(node: Node, visit: (node: Node) => void): void {
+  visit(node);
+  if (!NESTED_SCOPES.has(node.type)) for (const child of node.namedChildren) visitScope(child, visit);
+}
+
+/** Whether `identifier` writes its name in the scope that holds it. A comprehension target belongs to the comprehension. */
+function writes(identifier: Node): boolean {
+  const { site, parent } = bindingSite(identifier);
+  if (parent === null || parent.type === "for_in_clause") return false;
+  if (binds(identifier)) return true;
+  let top = identifier;
+  while (top.parent !== null && DELETABLE.has(top.parent.type)) top = top.parent;
+  if (top.parent?.type === "delete_statement") return true;
+  return site.parent?.type === "type" && site.parent.parent?.type === "type_alias_statement" && isField(site.parent.parent, "left", site.parent);
+}
+
+/** Resolves the arguments of calls to the value their variable holds (A-229), reading the writes of each scope once for each name. */
+function resolver(root: Node, read: Reader) {
+  const found = new Map<string, { writes: Write[]; declared: boolean }>();
+
+  function writesOf(scope: Scope, name: string) {
+    const key = `${scope.walk.id}:${name}`;
+    let known = found.get(key);
+    if (known === undefined) {
+      const list: Write[] = [];
+      const declared = scope.walk.descendantsOfType(["global_statement", "nonlocal_statement"]).some((node) => node!.namedChildren.some((child) => child.text === name));
+      visitScope(scope.walk, (node) => {
+        const identifier = node.type === "identifier" ? node : node.type === "function_definition" || node.type === "class_definition" ? node.childForFieldName("name") : null;
+        if (identifier?.text !== name || !(identifier.id !== node.id || writes(identifier))) return;
+        const { site, parent } = bindingSite(identifier);
+        const owner = parent !== null && (parent.type === "assignment" || parent.type === "augmented_assignment") && isField(parent, "left", site) ? parent : null;
+        list.push({ node: identifier, owner });
+      });
+      known = { writes: list, declared };
+      found.set(key, known);
+    }
+    return known;
+  }
+
+  return (call: Node, argument: Node): Resolved | undefined => {
+    if (argument.type !== "identifier") return undefined;
+    const scope = scopeOf(call, root);
+    if (scope === undefined) return undefined;
+    const name = argument.text;
+    const { writes: known, declared } = writesOf(scope, name);
+    if (declared) return undefined;
+    const settling = scope.statements.findLast((statement) => {
+      const assignment = statement.type === "expression_statement" ? statement.namedChild(0) : null;
+      return statement.endIndex <= call.startIndex && assignment?.type === "assignment" && assignmentTargets(assignment).targets.some((target) => target.descendantsOfType("identifier").some((identifier) => identifier!.text === name && binds(identifier!)));
+    });
+    if (settling === undefined) return undefined;
+    const { targets, right } = assignmentTargets(settling.namedChild(0)!);
+    const pair = targets.flatMap((target) => targetPairs(target, right!)).findLast((candidate) => candidate.kind === "variable" && candidate.name === name);
+    if (pair === undefined) return undefined;
+    // The write of `q = f(q)` happens after the call it holds.
+    const between = known.some(({ node, owner }) => node.startIndex >= settling.endIndex && node.startIndex < call.endIndex && !(owner !== null && contains(owner.childForFieldName("right")!, call)));
+    if (between) return undefined;
+    for (let node = call.parent; node !== null && node.id !== scope.walk.id && !NESTED_SCOPES.has(node.type); node = node.parent) {
+      if (LOOPS.has(node.type) && known.some(({ node: write }) => contains(node!, write))) return undefined;
+    }
+    return { ...read(pair.value), kind: valueOf(pair.value).kind, ...placeOf(pair.node) };
+  };
+}
+
 const UNPACKED: ReadonlySet<string> = new Set(["list_splat", "dictionary_splat"]);
 
-/** The read value and the kind (A-220) of each argument of a call, plus `name` for a keyword argument (A-183). */
-function argumentsOf(call: Node, read: Reader): CallArgument[] {
+/** The read value, the kind (A-220) and the value its variable holds (A-229) of each argument of a call, plus `name` for a keyword argument (A-183). */
+function argumentsOf(call: Node, read: Reader, resolve: ReturnType<typeof resolver>): CallArgument[] {
   const list = call.childForFieldName("arguments");
   if (list === null) return [];
-  const kinded = (node: Node): CallArgument => ({ ...read(node), kind: valueOf(node).kind });
+  const kinded = (node: Node): CallArgument => {
+    const resolved = resolve(call, node);
+    return { ...read(node), kind: valueOf(node).kind, ...(resolved !== undefined && { resolved }) };
+  };
   // `f(x for x in xs)` passes the generator itself, with no argument list around it.
   if (list.type === "generator_expression") return [kinded(list)];
   return list.namedChildren
@@ -308,10 +399,11 @@ function describeCall(callee: Node, imported: Map<string, string | null>): Pick<
 export function calls(ast: PythonDocument, callee?: string): CallEntry[] {
   return withValues(ast, (root, read) => {
     const imported = importedNames(root);
+    const resolve = resolver(root, read);
     return root.descendantsOfType("call").flatMap((node) => {
       const function_ = node!.childForFieldName("function")!;
       if (callee !== undefined && function_.text !== callee) return [];
-      return [{ callee: function_.text, ...placeOf(node!), args: argumentsOf(node!, read), ...describeCall(function_, imported) }];
+      return [{ callee: function_.text, ...placeOf(node!), args: argumentsOf(node!, read, resolve), ...describeCall(function_, imported) }];
     });
   });
 }
@@ -376,30 +468,41 @@ function valueOf(right: Node): AssignmentEntry["value"] {
 const SEQUENCES: ReadonlySet<string> = new Set(["expression_list", "tuple", "list"]);
 const NAME_LISTS: ReadonlySet<string> = new Set(["pattern_list", "tuple_pattern", "list_pattern"]);
 
-/** The entries of one target of an assignment whose right side is `right`; most targets give one, a destructuring one for each name. */
-function targetEntries(target: Node, right: Node): AssignmentEntry[] {
-  const entry = (node: Node, kind: AssignmentEntry["kind"], name: string, value: Node): AssignmentEntry[] => [
-    { kind, target: node.text, name, value: valueOf(value), ...placeOf(node) },
-  ];
+type Pair = { node: Node; kind: AssignmentEntry["kind"]; name: string; value: Node };
+
+/** The name each target of an assignment whose right side is `right` gives a value to, with the node that value is: one for most targets, one for each name of a destructuring. */
+function targetPairs(target: Node, right: Node): Pair[] {
+  const pair = (node: Node, kind: Pair["kind"], name: string, value: Node): Pair[] => [{ node, kind, name, value }];
   switch (target.type) {
     case "identifier":
-      return target.text === "_" ? [] : entry(target, "variable", target.text, right);
+      return target.text === "_" ? [] : pair(target, "variable", target.text, right);
     case "attribute":
-      return entry(target, "attribute", target.childForFieldName("attribute")!.text, right);
+      return pair(target, "attribute", target.childForFieldName("attribute")!.text, right);
     case "subscript": {
       const keys = target.childrenForFieldName("subscript");
       const key = keys.length === 1 ? keys[0]! : undefined;
       const name = key?.type === "string" && !/[bft]/.test(prefixOf(key)) ? stringValue(key) : undefined;
-      return name === undefined ? [] : entry(target, "key", name, right);
+      return name === undefined ? [] : pair(target, "key", name, right);
     }
     default: {
       if (!NAME_LISTS.has(target.type)) return [];
       const elements = target.namedChildren;
       const values = SEQUENCES.has(right.type) ? right.namedChildren : [];
       const paired = values.length === elements.length && elements.every((element) => element.type === "identifier") && values.every((value) => value.type !== "list_splat");
-      return elements.flatMap((element, index) => (element.type === "identifier" && element.text !== "_" ? entry(element, "variable", element.text, paired ? values[index]! : right) : []));
+      return elements.flatMap((element, index) => (element.type === "identifier" && element.text !== "_" ? pair(element, "variable", element.text, paired ? values[index]! : right) : []));
     }
   }
+}
+
+/** The targets of an assignment, `a = b = 1` included, and the one right side they all take. */
+function assignmentTargets(assignment: Node): { targets: Node[]; right: Node | null } {
+  const targets: Node[] = [];
+  let current: Node | null = assignment;
+  while (current?.type === "assignment") {
+    targets.push(current.childForFieldName("left")!);
+    current = current.childForFieldName("right");
+  }
+  return { targets, right: current };
 }
 
 /** Every assignment of a variable, an attribute or a string key, with the kind of the value it assigns (A-216). */
@@ -408,14 +511,8 @@ export function getAssignments(ast: PythonDocument): AssignmentEntry[] {
     root.descendantsOfType("assignment").flatMap((node): AssignmentEntry[] => {
       // `a = b = 1` nests the second assignment in the right side of the first; it is read through the first.
       if (node!.parent!.type === "assignment") return [];
-      const targets: Node[] = [];
-      let current: Node | null = node;
-      while (current?.type === "assignment") {
-        targets.push(current.childForFieldName("left")!);
-        current = current.childForFieldName("right");
-      }
-      const right: Node | null = current;
-      return right === null ? [] : targets.flatMap((target) => targetEntries(target, right));
+      const { targets, right } = assignmentTargets(node!);
+      return right === null ? [] : targets.flatMap((target) => targetPairs(target, right).map(({ node: at, kind, name, value }) => ({ kind, target: at.text, name, value: valueOf(value), ...placeOf(at) })));
     })
   );
 }
