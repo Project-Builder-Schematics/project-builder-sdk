@@ -179,6 +179,20 @@ export const HANDLE_STEPS: readonly StepDefinition[] = [
     },
   },
   {
+    phrase: 'the recorded outcome is a parse error naming the path "{path}" at line "{line}" and column "{column}"',
+    run: async (world, [path, line, column]) => {
+      await ranRun(world);
+      const outcome = world.outcome as Outcome | undefined;
+      if (outcome === undefined || !("rejection" in outcome)) throw new Error("no rejection was recorded");
+      const error = outcome.rejection as DialectParseError;
+      expect(error).toBeInstanceOf(DialectParseError);
+      expect(error.path).toBe(path as string);
+      expect(error.message).toContain(`"${path as string}"`);
+      expect(error.line).toBe(Number(line));
+      expect(error.column).toBe(Number(column));
+    },
+  },
+  {
     phrase: 'the recorded outcome is a read-ceiling error naming the path "{path}", the size "{n}" bytes and the limit "{limit}" bytes',
     run: async (world, [path, n, limit]) => {
       await ranRun(world);

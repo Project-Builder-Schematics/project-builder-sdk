@@ -14,6 +14,7 @@ import * as react from "../../dialects/react/index.ts";
 import * as typescript from "../../dialects/typescript/index.ts";
 import * as yaml from "../../dialects/yaml/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
+import { recordOutcome } from "./handle-steps.ts";
 import { AUTHOR_DIALECTS, endedRun, expectSuccess, factoryRun } from "../shared/factory-run.ts";
 
 type DialectModule = { find(path: string): unknown; glob(pattern: string, options?: { ignore?: readonly string[] }): Promise<unknown[]> };
@@ -144,6 +145,11 @@ export const DIALECT_OP_STEPS: readonly StepDefinition[] = [
         dialectState(world).queried = { value };
       });
     },
+  },
+  {
+    phrase: 'the author applies the query "{op}" through the Dialect handle "{handle}" and records the outcome',
+    run: (world, [op, handle]) =>
+      recordOutcome(world, handle as string, (h) => (h as unknown as OpTarget)[op as string]!()),
   },
   {
     phrase: 'the author runs an .inspect() callback that appends the statement "{statement}" on the Dialect handle "{handle}"',

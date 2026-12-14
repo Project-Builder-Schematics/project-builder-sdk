@@ -51,7 +51,7 @@ Rules that save you real debugging time — each one is a mistake we've watched 
   `find().read()` or a dialect handle's `read`, `inspect` or `modify`, rejects with
   `ReadTooLargeError` (`path`, `size`, `limit`). Catch it to skip the file: the run goes on
   and its other writes commit. Uncaught, the factory fails and nothing is written.
-- **A file the dialect cannot parse rejects with `DialectParseError`** (`path`). Catch it to
+- **A file the dialect cannot parse rejects with `DialectParseError`** (`path`, and `line` and `column` for the tree-sitter dialects `csharp`, `aspnet`, `python`, `php` and `go`). Catch it to
   skip the file: the run goes on, its other handles keep working and its writes commit.
   Uncaught, the factory fails and nothing is written.
 - **Make mutations idempotent.** Factories re-run against already-generated projects; check

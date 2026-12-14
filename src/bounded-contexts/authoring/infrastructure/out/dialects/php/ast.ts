@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { Language, Parser, type Node, type Tree } from "web-tree-sitter";
+import { firstSyntaxError, syntaxError } from "../../../../../../platform/tree-sitter-error.ts";
 
 const BOM = "﻿";
 
@@ -68,7 +69,7 @@ export function isValidPhp(text: string): boolean {
  */
 export function parse(source: string): PhpDocument {
   const doc: PhpDocument = { text: source.startsWith(BOM) ? source.slice(BOM.length) : source };
-  if (!isValidPhp(doc.text)) throw new Error("invalid PHP");
+  if (!isValidPhp(doc.text)) throw syntaxError("PHP", withTree(doc.text, firstSyntaxError));
   if (source.startsWith(BOM)) hadBom.add(doc);
   return doc;
 }

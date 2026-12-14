@@ -15,10 +15,20 @@
 export class DialectParseError extends Error {
   /** The file, workspace-relative. */
   readonly path: string;
+  /** Where the first syntax error starts, counted from 1. Set only by the tree-sitter Dialects, and only when the tree shows an error. */
+  declare readonly line?: number;
+  declare readonly column?: number;
 
-  constructor(path: string, message: string) {
+  constructor(path: string, message: string, position?: { line: number; column: number }) {
     super(message);
     this.name = "DialectParseError";
     this.path = path;
+    // Bun gives every Error its own `line` and `column` (where it was thrown); they must not pass for a position.
+    delete (this as { line?: number }).line;
+    delete (this as { column?: number }).column;
+    if (position !== undefined) {
+      this.line = position.line;
+      this.column = position.column;
+    }
   }
 }

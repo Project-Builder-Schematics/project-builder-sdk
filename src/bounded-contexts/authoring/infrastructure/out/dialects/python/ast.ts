@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { Language, Parser, type Node, type Tree } from "web-tree-sitter";
+import { firstSyntaxError, syntaxError } from "../../../../../../platform/tree-sitter-error.ts";
 
 const BOM = "﻿";
 
@@ -113,7 +114,7 @@ export function isValidPython(text: string): boolean {
  */
 export function parse(source: string): PythonDocument {
   const doc: PythonDocument = { text: source.startsWith(BOM) ? source.slice(BOM.length) : source };
-  if (!isValidPython(doc.text)) throw new Error("invalid Python");
+  if (!isValidPython(doc.text)) throw syntaxError("Python", withTree(doc.text, firstSyntaxError));
   if (source.startsWith(BOM)) hadBom.add(doc);
   return doc;
 }
