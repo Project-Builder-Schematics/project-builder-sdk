@@ -9,7 +9,7 @@ export type PhpReadValue = { text: string; constant: boolean; value?: string | n
 export type PhpCallArgument = PhpReadValue & { kind: PhpAssignedValue["kind"]; resolved?: PhpResolvedValue };
 export type PhpCallEntry = {
   callee: string;
-  kind: "function" | "method" | "new" | "static";
+  kind: "function" | "method" | "new" | "static" | "shell";
   name: string;
   receiver?: string;
   qualified?: string;
@@ -52,6 +52,7 @@ export const CALLS = [
   "nullsafe_member_call_expression",
   "scoped_call_expression",
   "object_creation_expression",
+  "shell_command_expression",
 ];
 
 export function placeOf(node: Node): { line: number; column: number } {
@@ -263,8 +264,17 @@ function createdClass(node: Node): Node | undefined {
   return node.namedChildren.find((child) => child.type !== "arguments" && child.type !== "attribute_list");
 }
 
+/** The command of a backtick operator, read like a double-quoted string. */
+function commandOf(node: Node): PhpCallArgument {
+  const constant = node.namedChildren.every((child) => child.type === "string_content" || child.type === "escape_sequence");
+  return constant
+    ? { text: node.text, constant, value: decode(node.text.slice(1, -1)), kind: "string" }
+    : { text: node.text, constant, kind: "interpolated" };
+}
+
 /** The callee as written before the argument list: the class of a `new`, `class` for an anonymous class (A-201). */
 export function calleeOf(node: Node): string {
+  if (node.type === "shell_command_expression") return "shell_exec";
   if (node.type === "object_creation_expression") {
     const target = createdClass(node);
     return target === undefined || target.type === "anonymous_class" ? "class" : target.text;
@@ -287,6 +297,9 @@ function describe(node: Node): Described {
   const resolvable = (name: Node): Node | undefined =>
     (name.type === "name" || name.type === "qualified_name") && !RELATIVE.has(name.text.toLowerCase()) ? name : undefined;
   switch (node.type) {
+    // PHP runs a backtick command as it runs shell_exec() (A-265).
+    case "shell_command_expression":
+      return { kind: "shell", name: "shell_exec" };
     case "member_call_expression":
     case "nullsafe_member_call_expression":
       return { kind: "method", name: field("name").text, receiver: field("object").text };
@@ -333,6 +346,7 @@ function qualifier(root: Node): (call: Node, subject: Node, role: "function" | "
 
 /** The read value of each argument, plus `name` for a named one; a spread argument is not constant. */
 export function argumentsOf(node: Node, read: Reader): PhpCallArgument[] {
+  if (node.type === "shell_command_expression") return [commandOf(node)];
   return (argumentList(node)?.namedChildren ?? [])
     .filter((argument) => argument.type === "argument")
     .map((argument) => {
