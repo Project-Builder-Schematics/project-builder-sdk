@@ -122,6 +122,11 @@ describe("calls kind, name and receiver (A-233)", () => {
 describe("calls qualified (A-234)", () => {
   const qualified = (source: string) => calls(parse(source)).map((call) => call.qualified);
 
+  it("never qualifies a language construct written like a call, even when a use function names it", () => {
+    const source = "<?php\nnamespace App;\nuse function Lib\\isset;\nuse function Lib\\eval;\nuse function Lib\\strlen;\nisset($a);\nempty($b);\neval($c);\nstrlen($d);\n";
+    expect(qualified(source)).toEqual([undefined, undefined, undefined, "Lib\\strlen"]);
+  });
+
   it("resolves a leading backslash as it is, in or out of a namespace", () => {
     expect(qualified("<?php\n\\md5($a);\n\\App\\run();\nnew \\App\\Mailer;\n")).toEqual(["md5", "App\\run", "App\\Mailer"]);
     expect(qualified("<?php\nnamespace A;\n\\md5($a);\n")).toEqual(["md5"]);

@@ -183,6 +183,8 @@ export function calleeOf(node: Node): string {
 export const compact = (name: string): string => name.replace(/\s+/g, "");
 const NAMES = new Set(["name", "qualified_name", "relative_name"]);
 const RELATIVE = new Set(["self", "static", "parent"]);
+// Language constructs written like calls: PHP never resolves them through an import or a namespace.
+const CONSTRUCTS = new Set(["isset", "empty", "eval", "exit", "die", "unset", "list", "array", "print"]);
 
 type Described = Pick<PhpCallEntry, "kind" | "name" | "receiver"> & { subject?: Node };
 
@@ -206,7 +208,8 @@ function describe(node: Node): Described {
     }
     default: {
       const target = field("function");
-      return { kind: "function", name: NAMES.has(target.type) ? compact(target.text).split("\\").pop()! : target.text, subject: resolvable(target) };
+      const construct = target.type === "name" && CONSTRUCTS.has(target.text.toLowerCase());
+      return { kind: "function", name: NAMES.has(target.type) ? compact(target.text).split("\\").pop()! : target.text, ...(!construct && { subject: resolvable(target) }) };
     }
   }
 }

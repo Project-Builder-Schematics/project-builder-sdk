@@ -101,7 +101,8 @@ An unqualified function that no `use function` imports has no `qualified`, insid
 well as outside. PHP looks for it in the current namespace when the code runs and falls back to the
 global function, so the file does not settle which one is called. Outside any namespace, a name that
 no import binds, such as `md5` or `new PDO`, has none either. Neither do `self`, `static` and
-`parent`, a dynamic name and a method call. An evaluator reads `qualified` when it is present and
+`parent`, a dynamic name, a method call and a language construct written like a call, such as
+`isset`, `empty` or `eval`, which no import rebinds. An evaluator reads `qualified` when it is present and
 `callee` otherwise. A use statement applies to the calls after it, in the namespace that holds it.
 
 ```php
