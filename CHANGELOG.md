@@ -6,6 +6,16 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.45.0
+
+### Each PHP call argument says what kind of expression it is
+
+- **Added**: every element of `args` in a PHP `calls()` entry gains `kind` (A-235). It takes the
+  value kinds of `getAssignments()` (`string`, `number`, `boolean`, `null`, `interpolated`,
+  `concatenation`, `call`, `identifier` or `other`) and reads them from the argument's syntax
+  alone. A named argument has the kind of its value, and a spread such as `...$rest` is `other`.
+  `kind` is independent of `constant`, and `text`, `constant`, `value` and `name` are unchanged.
+
 ## 0.44.0
 
 ### PHP reads assignments and says what each call is; a parse error gives its position
