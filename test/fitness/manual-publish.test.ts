@@ -202,7 +202,7 @@ describe("manual publisher command isolation", () => {
   it("relocates only development configuration and preserves package and lock bytes", () => {
     const files = [
       ["tools/verdaccio/npmrc", "21e9b6de05d118b986f3d9f149dcfbdce5d430f4"],
-      ["package.json", "849bffcf3de864fad639f5c720f7ca8c9078af33"],
+      ["package.json", "c4f9d3e2e0958593a5bd22dbff353e4b74d53f4e"],
       ["bun.lock", "8f5ca8a7d9e09c6d173b2cc4b87431b104b8c251"],
     ];
     for (const [path, hash] of files) {

@@ -792,7 +792,13 @@
   .value: PhpAssignedValue
   .line: number
   .column: number
-./php PhpCallEntry type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpReadValue[]; }
+./php PhpCallArgument type: PhpReadValue & { kind: PhpAssignedValue["kind"]; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .name?: string | undefined
+  .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
+./php PhpCallEntry type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
   .callee: string
   .kind: "function" | "method" | "new" | "static"
   .name: string
@@ -800,7 +806,7 @@
   .qualified?: string | undefined
   .line: number
   .column: number
-  .args: PhpReadValue[]
+  .args: PhpCallArgument[]
 ./php PhpDocument interface: PhpDocument
   .text: string
 ./php PhpMemberEntry type: { name: string; kind: "constant" | "property" | "method" | "case"; type?: string; modifiers: string[]; attributes: string[]; line: number; column: number; }
@@ -1576,7 +1582,13 @@ reachable PhpAssignmentEntry@assignments type: { kind: "variable" | "property" |
   .value: PhpAssignedValue
   .line: number
   .column: number
-reachable PhpCallEntry@queries type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpReadValue[]; }
+reachable PhpCallArgument@queries type: PhpReadValue & { kind: PhpAssignedValue["kind"]; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .name?: string | undefined
+  .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
+reachable PhpCallEntry@queries type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
   .callee: string
   .kind: "function" | "method" | "new" | "static"
   .name: string
@@ -1584,7 +1596,7 @@ reachable PhpCallEntry@queries type: { callee: string; kind: "function" | "metho
   .qualified?: string | undefined
   .line: number
   .column: number
-  .args: PhpReadValue[]
+  .args: PhpCallArgument[]
 reachable PhpDocument@ast interface: PhpDocument
   .text: string
 reachable PhpMemberEntry@queries type: { name: string; kind: "constant" | "property" | "method" | "case"; type?: string; modifiers: string[]; attributes: string[]; line: number; column: number; }

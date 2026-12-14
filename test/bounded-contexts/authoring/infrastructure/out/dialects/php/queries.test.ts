@@ -15,19 +15,19 @@ describe("read values (A-200)", () => {
   it("resolves a bare name and self::NAME to a const of the file, the first declaration winning", () => {
     const source = "<?php\nconst A = 'one';\nconst A = 'two';\nclass C { const B = 2; function m() { f(A, self::B, static::B, parent::B, C::B); } }\n";
     expect(argsOf(source)[0]).toEqual([
-      { text: "A", constant: true, value: "one" },
-      { text: "self::B", constant: true, value: 2 },
-      { text: "static::B", constant: true, value: 2 },
-      { text: "parent::B", constant: false },
-      { text: "C::B", constant: false },
+      { text: "A", constant: true, value: "one", kind: "identifier" },
+      { text: "self::B", constant: true, value: 2, kind: "other" },
+      { text: "static::B", constant: true, value: 2, kind: "other" },
+      { text: "parent::B", constant: false, kind: "other" },
+      { text: "C::B", constant: false, kind: "other" },
     ]);
   });
 
   it("self::NAME resolves in the type that holds it, and a bare name never reads a class constant", () => {
     const source = "<?php\nclass A { const X = 'a'; }\nclass B { const X = 'b'; function f() { g(self::X, X); } }\n";
     expect(argsOf(source)[0]).toEqual([
-      { text: "self::X", constant: true, value: "b" },
-      { text: "X", constant: false },
+      { text: "self::X", constant: true, value: "b", kind: "other" },
+      { text: "X", constant: false, kind: "identifier" },
     ]);
   });
 
@@ -46,11 +46,11 @@ describe("calls (A-201)", () => {
   it("returns nullsafe, static and anonymous-class calls, with named and spread arguments", () => {
     const source = "<?php\n$a?->find(id: 1);\nparent::__construct(...$rest);\nnew class(1) {};\nnew Foo;\n\\md5('x');\n";
     expect(json(calls(parse(source)))).toEqual([
-      { callee: "$a?->find", kind: "method", name: "find", receiver: "$a", line: 2, column: 1, args: [{ name: "id", text: "1", constant: true, value: 1 }] },
-      { callee: "parent::__construct", kind: "static", name: "__construct", receiver: "parent", line: 3, column: 1, args: [{ text: "...$rest", constant: false }] },
-      { callee: "class", kind: "new", name: "class", line: 4, column: 1, args: [{ text: "1", constant: true, value: 1 }] },
+      { callee: "$a?->find", kind: "method", name: "find", receiver: "$a", line: 2, column: 1, args: [{ name: "id", text: "1", constant: true, value: 1, kind: "number" }] },
+      { callee: "parent::__construct", kind: "static", name: "__construct", receiver: "parent", line: 3, column: 1, args: [{ text: "...$rest", constant: false, kind: "other" }] },
+      { callee: "class", kind: "new", name: "class", line: 4, column: 1, args: [{ text: "1", constant: true, value: 1, kind: "number" }] },
       { callee: "Foo", kind: "new", name: "Foo", line: 5, column: 1, args: [] },
-      { callee: "\\md5", kind: "function", name: "md5", qualified: "md5", line: 6, column: 1, args: [{ text: "'x'", constant: true, value: "x" }] },
+      { callee: "\\md5", kind: "function", name: "md5", qualified: "md5", line: 6, column: 1, args: [{ text: "'x'", constant: true, value: "x", kind: "string" }] },
     ]);
   });
 
@@ -60,6 +60,27 @@ describe("calls (A-201)", () => {
     expect(calls(parse(source), "$this->users->find")).toHaveLength(1);
     expect(calls(parse(source), "find")).toEqual([]);
     expect(calls(parse("<?php\nclass A {}\n"))).toEqual([]);
+  });
+});
+
+describe("calls argument kinds (A-235)", () => {
+  const kinds = (args: string) => calls(parse(`<?php\nconst P = 'p';\nf(${args});\n`), "f")[0]!.args.map((arg) => arg.kind);
+
+  it("classifies each argument by its syntax, with the value kinds of A-231", () => {
+    expect(kinds(`'a', "b", "x{$y}", 1, -2.5, true, NULL, $v, P, \\App\\V, g(), new Foo, 'a' . $b, 'a' . 'b', [1], self::K, 1 + 2`)).toEqual([
+      "string", "string", "interpolated", "number", "number", "boolean", "null", "identifier", "identifier", "identifier", "call", "call", "concatenation", "string", "other", "other", "other",
+    ]);
+  });
+
+  it("gives a named argument the kind of its value and a spread the kind other", () => {
+    expect(kinds(`mode: 'x', flag: false, ...$rest, ...['a']`)).toEqual(["string", "boolean", "other", "other"]);
+  });
+
+  it("keeps kind independent of constant and value", () => {
+    const [named, folded, name] = calls(parse("<?php\nconst P = 'p';\nf(P, 'a' . 'b', $x);\n"))[0]!.args;
+    expect(named).toEqual({ text: "P", constant: true, value: "p", kind: "identifier" });
+    expect(folded).toEqual({ text: "'a' . 'b'", constant: true, kind: "string" });
+    expect(name).toEqual({ text: "$x", constant: false, kind: "identifier" });
   });
 });
 

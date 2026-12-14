@@ -54,9 +54,9 @@ route("/{$section}");
 ```ts
 await php.find("routes.php").calls("route");
 // -> [{ callee: "route", kind: "function", name: "route", line: 3, column: 1,
-//       args: [{ text: "PREFIX . '/users'", constant: true }] },
+//       args: [{ text: "PREFIX . '/users'", constant: true, kind: "concatenation" }] },
 //     { callee: "route", kind: "function", name: "route", line: 4, column: 1,
-//       args: [{ text: "\"/{$section}\"", constant: false }] }]
+//       args: [{ text: "\"/{$section}\"", constant: false, kind: "interpolated" }] }]
 ```
 
 Limits: a heredoc or a nowdoc is never read as a literal, because its value depends on the
@@ -73,8 +73,15 @@ callee, as written before its argument list, is `callee`: `md5`, `$db->query`, `
 argument it returns every one.
 
 Returns `[{ callee, kind, name, line, column, args }]`, plus `receiver` and `qualified` where they
-apply. `args` holds a read value for each argument, in order. `line` and `column` place the start
-of the expression. A call written inside another call is an entry of its own.
+apply. `args` holds a read value for each argument, in order, plus `kind`. `line` and `column`
+place the start of the expression. A call written inside another call is an entry of its own.
+
+The `kind` of an argument is the kind `getAssignments()` gives the same text as an assigned value:
+`string`, `number`, `boolean`, `null`, `interpolated`, `concatenation`, `call`, `identifier` or
+`other`, read from the syntax alone. A named argument such as `mode: 'x'` has the kind of its value,
+and a spread such as `...$rest` is `other`. `kind` does not depend on `constant`: after
+`const PREFIX = 'p';` the argument `PREFIX` is an `identifier` and is constant. An evaluator can
+use it to tell `$db->query("... $id")`, an `interpolated` argument, from a quoted query.
 
 - `kind` is `function` for a function call, `method` for a call through `->` or `?->`, `static`
   for a call through `::` and `new` for an object creation.
@@ -122,14 +129,14 @@ $r = new Request();
 ```ts
 await php.find("a.php").calls();
 // -> [{ callee: "route", kind: "function", name: "route", qualified: "App\\Support\\route",
-//       line: 7, column: 1, args: [{ text: "'/x'", constant: true, value: "/x" }] },
+//       line: 7, column: 1, args: [{ text: "'/x'", constant: true, value: "/x", kind: "string" }] },
 //     { callee: "md5", kind: "function", name: "md5", line: 8, column: 1,
-//       args: [{ text: "$a", constant: false }] },
+//       args: [{ text: "$a", constant: false, kind: "identifier" }] },
 //     { callee: "DB::raw", kind: "static", name: "raw", receiver: "DB",
 //       qualified: "Illuminate\\Support\\Facades\\DB::raw", line: 9, column: 1,
-//       args: [{ text: "'NOW()'", constant: true, value: "NOW()" }] },
+//       args: [{ text: "'NOW()'", constant: true, value: "NOW()", kind: "string" }] },
 //     { callee: "$db -> query", kind: "method", name: "query", receiver: "$db",
-//       line: 10, column: 9, args: [{ text: "$sql", constant: false }] },
+//       line: 10, column: 9, args: [{ text: "$sql", constant: false, kind: "identifier" }] },
 //     { callee: "Request", kind: "new", name: "Request", qualified: "App\\Http\\Request",
 //       line: 11, column: 6, args: [] }]
 ```
