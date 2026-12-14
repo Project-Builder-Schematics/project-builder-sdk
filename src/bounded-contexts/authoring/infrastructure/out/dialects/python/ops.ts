@@ -1,7 +1,7 @@
 import type { Node } from "web-tree-sitter";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import { isValidPython, withTree, type PythonDocument } from "./ast.ts";
-import { assertBase, assertIdentifier, assertMember, assertModule, assertOptions, compact } from "./names.ts";
+import { assertBase, assertFunction, assertIdentifier, assertMember, assertModule, assertOptions, compact } from "./names.ts";
 import { definitionsIn } from "./queries.ts";
 
 export interface ImportOptions {
@@ -18,6 +18,7 @@ export interface BaseClassOptions {
 
 const IMPORTS: ReadonlySet<string> = new Set(["import_statement", "import_from_statement", "future_import_statement"]);
 const CLASSES: ReadonlySet<string> = new Set(["class_definition"]);
+const FUNCTIONS: ReadonlySet<string> = new Set(["function_definition"]);
 
 const lineEnding = (text: string): string => (text.includes("\r\n") ? "\r\n" : "\n");
 
@@ -323,6 +324,27 @@ export function addMember(ast: PythonDocument, className: string, source: string
     }
     const at = endOf(opened, last);
     return splice(opened, at, at, eol.repeat(blank + 1) + indentCode(code, indent, eol));
+  });
+  commit(ast, op, next);
+}
+
+/**
+ * Appends one function to the end of the module after one blank line, keeping the final newline
+ * of the file (A-217). A function of the module with the same name and the same text, ignoring
+ * whitespace, changes nothing; one with the same name and another text rejects.
+ */
+export function addFunction(ast: PythonDocument, source: string): void {
+  const op = "addFunction";
+  const { code, name, text } = assertFunction(op, "source", source);
+  const eol = lineEnding(ast.text);
+  const next = withTree(ast.text, (root) => {
+    const same = definitionsIn(root, FUNCTIONS).filter(({ node }) => node.childForFieldName("name")!.text === name);
+    if (same.some(({ node, decorated }) => compact((decorated ?? node).text) === compact(text))) return ast.text;
+    if (same.length > 0) throw dialectError(`${op}(${JSON.stringify(name)}) — the module already defines a function \`${name}\` with another text`);
+    const written = code.replace(/\r?\n/g, eol);
+    if (ast.text === "") return written + eol;
+    const tail = /(\r?\n)*$/.exec(ast.text)![0];
+    return ast.text.slice(0, ast.text.length - tail.length) + eol + eol + written + tail;
   });
   commit(ast, op, next);
 }

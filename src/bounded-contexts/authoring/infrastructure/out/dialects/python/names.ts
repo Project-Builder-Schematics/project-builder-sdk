@@ -83,6 +83,26 @@ export function assertMember(op: string, argument: string, value: unknown): stri
   return code;
 }
 
+/**
+ * `source` as written, without its trailing whitespace; it must be exactly one top-level function
+ * definition, async or decorated, whose first line is not indented. Returns its name and text.
+ */
+export function assertFunction(op: string, argument: string, value: unknown): { code: string; name: string; text: string } {
+  assertString(op, argument, value);
+  const code = value.replace(/^(\s*\r?\n)+/, "").trimEnd();
+  const found =
+    code.length > 0 && isValidPython(code)
+      ? withTree(code, (root) => {
+          const statements = root.namedChildren.filter((child) => child.type !== "comment");
+          const statement = statements[0];
+          const definition = statement?.type === "decorated_definition" ? statement.childForFieldName("definition") : statement;
+          return statements.length === 1 && definition?.type === "function_definition" ? { name: definition.childForFieldName("name")!.text, text: statement!.text } : undefined;
+        })
+      : undefined;
+  if (found === undefined) refuse(op, argument, value, "not exactly one function definition at the top level");
+  return { code, ...found };
+}
+
 export function assertOptions(op: string, value: unknown, allowed: readonly string[]): Record<string, unknown> {
   if (value === undefined) return {};
   if (typeof value !== "object" || value === null || Array.isArray(value)) {

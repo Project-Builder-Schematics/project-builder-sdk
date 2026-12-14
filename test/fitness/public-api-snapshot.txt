@@ -697,14 +697,26 @@
   .folder?: string | undefined
   .line: number
   .column: number
+./python AssignmentEntry type: { kind: "variable" | "attribute" | "key"; target: string; name: string; value: { kind: AssignmentValueKind; text: string; string?: string; }; line: number; column: number; }
+  .kind: "variable" | "attribute" | "key"
+  .target: string
+  .name: string
+  .value: { kind: AssignmentValueKind; text: string; string?: string; }
+  .line: number
+  .column: number
+./python AssignmentValueKind type: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
 ./python astLibrary namespace: typeof import("web-tree-sitter")
 ./python BaseClassOptions interface: BaseClassOptions
   .from?: string | undefined
-./python CallEntry type: { callee: string; line: number; column: number; args: ReadValue[]; }
+./python CallEntry type: { callee: string; line: number; column: number; args: ReadValue[]; kind?: "function" | "method"; name?: string; receiver?: string; qualified?: string; }
   .callee: string
   .line: number
   .column: number
   .args: ReadValue[]
+  .kind?: "function" | "method" | undefined
+  .name?: string | undefined
+  .receiver?: string | undefined
+  .qualified?: string | undefined
 ./python ClassEntry type: { name: string; kind: "class"; decorators: string[]; bases: string[]; methods: MethodEntry[]; line: number; column: number; }
   .name: string
   .kind: "class"
@@ -778,7 +790,7 @@
   .text: string
 ./php PhpMemberEntry type: { name: string; kind: "constant" | "property" | "method" | "case"; type?: string; modifiers: string[]; attributes: string[]; line: number; column: number; }
   .name: string
-  .kind: "constant" | "property" | "method" | "case"
+  .kind: "method" | "constant" | "property" | "case"
   .type?: string | undefined
   .modifiers: string[]
   .attributes: string[]
@@ -814,14 +826,14 @@
   .alias?: string | undefined
 ./php withTree function: <T>(text: string, fn: (root: Node) => T) => T
 ./go AssignmentEntry type: { kind: "variable" | "constant" | "field" | "key"; target: string; name: string; value: AssignmentValue; line: number; column: number; }
-  .kind: "constant" | "variable" | "field" | "key"
+  .kind: "variable" | "key" | "constant" | "field"
   .target: string
   .name: string
   .value: AssignmentValue
   .line: number
   .column: number
 ./go AssignmentValue type: { kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"; text: string; string?: string; }
-  .kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"
+  .kind: "string" | "number" | "boolean" | "concatenation" | "null" | "call" | "identifier" | "other"
   .text: string
   .string?: string | undefined
 ./go astLibrary namespace: typeof import("web-tree-sitter")
@@ -886,9 +898,10 @@ reachable AssignmentEntry@queries type: { target: string; operator: string; line
   .column: number
   .value: ReadValue
 reachable AssignmentValue@queries type: { kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"; text: string; string?: string; }
-  .kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"
+  .kind: "string" | "number" | "boolean" | "concatenation" | "null" | "call" | "identifier" | "other"
   .text: string
   .string?: string | undefined
+reachable AssignmentValueKind@queries type: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
 reachable AstCacheLimit@context type: number | "unbounded"
 reachable AuthoringError@authoring-error class: AuthoringError
   .verb: AuthoringVerb | undefined
@@ -1544,7 +1557,7 @@ reachable PhpDocument@ast interface: PhpDocument
   .text: string
 reachable PhpMemberEntry@queries type: { name: string; kind: "constant" | "property" | "method" | "case"; type?: string; modifiers: string[]; attributes: string[]; line: number; column: number; }
   .name: string
-  .kind: "constant" | "property" | "method" | "case"
+  .kind: "method" | "constant" | "property" | "case"
   .type?: string | undefined
   .modifiers: string[]
   .attributes: string[]
@@ -1603,11 +1616,13 @@ reachable ProjectReferenceEntry@queries type: { path: string; conditional: boole
   .column: number
 reachable PythonDocument@ast interface: PythonDocument
   .text: string
-reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
+reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; addFunction: (ast: PythonDocument, source: string) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<PythonDocument, [], ReturnType<typeof getAssignments>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
   .addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void
   .addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void
   .addMember: (ast: PythonDocument, className: string, source: string) => void
+  .addFunction: (ast: PythonDocument, source: string) => void
   .calls: Query<PythonDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .getAssignments: Query<PythonDocument, [], import("…/queries").AssignmentEntry[]>
   .getImports: Query<PythonDocument, [], import("…/queries").ImportEntry[]>
   .getDefinitions: Query<PythonDocument, [], import("…/queries").DefinitionEntry[]>
 reachable Query@define-dialect type: ((ast: Ast, ...args: A) => R) & { readonly [QUERY]: true; }

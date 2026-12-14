@@ -134,6 +134,46 @@ describe("addMember (A-177, A-181)", () => {
   });
 });
 
+describe("addFunction (A-217)", () => {
+  it.each([
+    ["def a():\n    pass", "def b():\n    return 1", "def a():\n    pass\n\ndef b():\n    return 1"],
+    ["def a():\n    pass\n", "def b():\n    return 1\n", "def a():\n    pass\n\ndef b():\n    return 1\n"],
+    ["def b():\n    return 1", "def b():\n  return 1", "def b():\n    return 1"],
+    ["x = 1", "@cache\nasync def c():\n    return 1", "x = 1\n\n@cache\nasync def c():\n    return 1"],
+    ["class A:\n    def b(self):\n        pass", "def b():\n    return 1", "class A:\n    def b(self):\n        pass\n\ndef b():\n    return 1"],
+    ["def f():\n    def b():\n        pass\n", "def b():\n    return 1", "def f():\n    def b():\n        pass\n\ndef b():\n    return 1\n"],
+    ["def a():\n    pass\r\n", "def b():\n    return 1", "def a():\n    pass\r\n\r\ndef b():\r\n    return 1\r\n"],
+    ["def a():\n    pass\n\n\n", "def b():\n    pass", "def a():\n    pass\n\ndef b():\n    pass\n\n\n"],
+    ["", "def b():\n    pass", "def b():\n    pass\n"],
+    ["@d\ndef b():\n    return 1\n", "@d\ndef b():\n  return 1", "@d\ndef b():\n    return 1\n"],
+  ])("%#: appends the function or leaves the file as it is", async (before, source, after) => {
+    await expectFile(before, (h: PythonHandle) => h.addFunction(source), after);
+  });
+
+  it.each([["def c():\n    pass\ndef d():\n    pass"], ["class C:\n    pass"], ["x = 1"], ["def c(:"], ["    def c():\n        pass"], [""], ["# only a comment"]])(
+    "rejects %j as `source`",
+    async (source) => {
+      await expectReject("def b():\n    pass\n", (h: PythonHandle) => h.addFunction(source), "`source`");
+    }
+  );
+
+  it("rejects a source that is not a string", async () => {
+    await expectReject("def b():\n    pass\n", (h: PythonHandle) => h.addFunction(1 as never), "`source`");
+  });
+
+  it("rejects a function whose name the module defines with another text", async () => {
+    await expectReject("def b():\n    pass\n", (h: PythonHandle) => h.addFunction("def b():\n    run()"), "addFunction");
+  });
+
+  it("rejects the same function with another decorator", async () => {
+    await expectReject("def b():\n    return 1\n", (h: PythonHandle) => h.addFunction("@d\ndef b():\n    return 1"), "addFunction");
+  });
+
+  it("chains with the other ops into one edit", async () => {
+    await expectFile("x = 1\n", (h: PythonHandle) => h.addImport("os").addFunction("def f():\n    return os.getcwd()"), "import os\n\nx = 1\n\ndef f():\n    return os.getcwd()\n");
+  });
+});
+
 describe("ops chain into one edit", () => {
   it("adds an import, a base and a member in one write", async () => {
     await expectFile(
