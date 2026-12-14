@@ -1,4 +1,6 @@
 import type { Node } from "web-tree-sitter";
+import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
+
 
 export function lineEnding(text: string): string {
   return text.includes("\r\n") ? "\r\n" : "\n";
@@ -47,4 +49,9 @@ export function receiverBase(method: Node): string {
     else break;
   }
   return type?.text ?? "";
+}
+
+/** An empty file has no package clause, so no op can write into it. */
+export function assertNotEmpty(op: string, doc: { text: string }): void {
+  if (doc.text === "") throw dialectError(`${op} — the file is empty and has no package clause`);
 }

@@ -366,3 +366,29 @@ describe("the queries still work next to the ops", () => {
     expect(imports).toEqual([{ path: "fmt", name: "f", line: 3, column: 8 }]);
   });
 });
+
+describe("a file without a final newline", () => {
+  it("keeps it that way when a field goes into the last declaration", async () => {
+    await expectFile(
+      "package a\n\ntype T struct {\n\tA int\n}",
+      (h) => h.addStructField("T", "B", "int"),
+      "package a\n\ntype T struct {\n\tA int\n\tB int\n}"
+    );
+  });
+});
+
+describe("an op on an empty file", () => {
+  it.each([
+    ["addImport", (h: any) => h.addImport("fmt")],
+    ["addStructField", (h: any) => h.addStructField("T", "A", "int")],
+    ["addFunction", (h: any) => h.addFunction("func f() {}")],
+    ["addMethod", (h: any) => h.addMethod("T", "func (t T) M() {}")],
+  ])("%s rejects, naming the op, and leaves the file as it is", async (op, chain) => {
+    await expectReject("", chain, op);
+    await expectReject("\ufeff", chain, op);
+  });
+
+  it("still checks the arguments first", async () => {
+    await expectReject("", (h: any) => h.addImport(""), "`path`");
+  });
+});

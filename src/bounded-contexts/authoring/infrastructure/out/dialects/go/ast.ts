@@ -127,6 +127,8 @@ function hasStructureError(root: Node): boolean {
  */
 export function isValidGo(text: string): boolean {
   if (text === "") return true;
+  // Go's lexer also ends the last line with a semicolon, which the grammar asks for with a line break.
+  if (!text.endsWith("\n")) return isValidGo(`${text}\n`);
   const sites = withTree(text, (root) => (root.hasError || hasStructureError(root) ? undefined : semicolonSites(text, root)));
   if (sites === undefined) return false;
   if (sites.length === 0) return true;

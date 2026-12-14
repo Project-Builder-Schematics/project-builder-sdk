@@ -71,8 +71,10 @@ every import declaration before the other declarations; and `go` and `defer` tak
 not parenthesized. A brace on the line after `func f()`, a multi-line list without its trailing
 comma, an import after a function and `defer 1` therefore fail the factory. The samples the test
 suite checks record what `gofmt -e` says about each one, and `isValidGo` gives the same verdict on
-all of them but one: a function type used as a value, `_ = func()`, which gofmt accepts and the
-dialect rejects.
+all of them but two. Both are forms that parse but can never compile, which the dialect rejects and
+gofmt accepts: a function type used as a value, `_ = func()`, and `.(type)` outside a type switch,
+`x := y.(type)`. A file whose last line has no final newline is read as Go reads it, with a
+semicolon at the end of the file.
 
 The parser is [tree-sitter-go](https://github.com/tree-sitter/tree-sitter-go) 0.25.0, compiled to
 WebAssembly and run by `web-tree-sitter`, so the SDK ships no native binary. That grammar predates
@@ -90,7 +92,8 @@ for the shapes and their limits.
 ## Ops
 
 Four ops edit a file. Each leaves the file as it is when the code is already there, and each
-rejects before it touches the file when an argument is invalid or the target does not exist.
+rejects before it touches the file when an argument is invalid, the target does not exist, or the
+file is empty, since an empty file has no package clause to write after.
 
 ### Arguments
 

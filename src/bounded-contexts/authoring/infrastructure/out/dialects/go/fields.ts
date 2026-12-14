@@ -2,7 +2,7 @@ import type { Node } from "web-tree-sitter";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import { withTree, type GoDocument } from "./ast.ts";
 import { assertIdentifier, assertOptions, assertString, assertType, compact } from "./names.ts";
-import { indentAt, lineEndOf, lineEnding, splice, topLevel, width } from "./syntax.ts";
+import { assertNotEmpty, indentAt, lineEndOf, lineEnding, splice, topLevel, width } from "./syntax.ts";
 
 export interface FieldOptions {
   /** The struct tag, written between backquotes. */
@@ -110,6 +110,7 @@ export function addStructField(doc: GoDocument, typeName: string, name: string, 
     assertString(op, "options", tag);
     if (/[`\r\n]/.test(tag)) throw dialectError(`${op} — \`options\` must hold a \`tag\` without a backquote or a line break`);
   }
+  assertNotEmpty(op, doc);
   const edited = withTree(doc.text, (root) => insertField(doc.text, root, typeName, name, type.trim(), tag as string | undefined));
   if (edited !== undefined) doc.text = edited;
 }

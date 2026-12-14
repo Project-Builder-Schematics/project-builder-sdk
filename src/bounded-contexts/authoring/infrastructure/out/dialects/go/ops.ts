@@ -2,7 +2,7 @@ import type { Node } from "web-tree-sitter";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import { withTree, type GoDocument } from "./ast.ts";
 import { assertIdentifier, assertImportPath, assertOptions, assertString, compact, isIdentifier } from "./names.ts";
-import { compareBytes, lineEndOf, lineEnding, lineStartOf, receiverBase, splice, topLevel } from "./syntax.ts";
+import { assertNotEmpty, compareBytes, lineEndOf, lineEnding, lineStartOf, receiverBase, splice, topLevel } from "./syntax.ts";
 
 export { addStructField, type FieldOptions } from "./fields.ts";
 
@@ -142,6 +142,7 @@ export function addImport(doc: GoDocument, path: string, options?: ImportOptions
       throw dialectError(`${op} — \`options\` must hold a \`name\` that is a Go identifier, \`_\` or \`.\``);
     }
   }
+  assertNotEmpty(op, doc);
   const edited = withImport(doc.text, path, name as string | undefined);
   if (edited !== undefined) doc.text = edited;
 }
@@ -176,6 +177,7 @@ const inFileEol = (text: string, code: string) => code.replace(/\r?\n/g, lineEnd
 export function addFunction(doc: GoDocument, source: string): void {
   const op = "addFunction";
   const { name, text: declared } = parseDeclaration(op, source, "function_declaration", "function declaration without a receiver");
+  assertNotEmpty(op, doc);
   const code = inFileEol(doc.text, source.trim());
   const same = withTree(doc.text, (root) => topLevel(root, "function_declaration").filter((node) => node.childForFieldName("name")!.text === name).map((node) => compact(node.text)));
   const repeatable = name === "init" || name === "_";
@@ -189,6 +191,7 @@ export function addMethod(doc: GoDocument, typeName: string, source: string): vo
   assertIdentifier(op, "typeName", typeName);
   const parsed = parseDeclaration(op, source, "method_declaration", `method declaration whose receiver type is \`${typeName}\``);
   if (parsed.base !== typeName) throw dialectError(`${op} — \`source\` must be exactly one method declaration whose receiver type is \`${typeName}\``);
+  assertNotEmpty(op, doc);
   const code = inFileEol(doc.text, source.trim());
   const edited = withTree(doc.text, (root) => {
     const methods = topLevel(root, "method_declaration").filter((node) => receiverBase(node) === typeName);

@@ -35,6 +35,27 @@
   "else-same-line.go": {
     "gofmt": "accepted"
   },
+  "eof-dangling-operator.go": {
+    "gofmt": "rejected"
+  },
+  "eof-func.go": {
+    "gofmt": "accepted"
+  },
+  "eof-struct-trailing-comment.go": {
+    "gofmt": "accepted"
+  },
+  "eof-type-empty-struct.go": {
+    "gofmt": "accepted"
+  },
+  "eof-type-int.go": {
+    "gofmt": "accepted"
+  },
+  "eof-type-struct.go": {
+    "gofmt": "accepted"
+  },
+  "eof-var-group.go": {
+    "gofmt": "accepted"
+  },
   "explicit-semicolons.go": {
     "gofmt": "accepted"
   },
@@ -107,6 +128,10 @@
   },
   "two-package-clauses.go": {
     "gofmt": "rejected"
+  },
+  "type-assertion-outside-switch.go": {
+    "gofmt": "accepted",
+    "divergence": "a `.(type)` outside a type switch never compiles; tree-sitter-go rejects it and gofmt accepts it"
   },
   "unclosed-brace.go": {
     "gofmt": "rejected"
