@@ -23,10 +23,10 @@ export type {
   ReadValue,
 } from "./queries.ts";
 
-const pythonDialect = withOps(defineDialect({ extensions: [".py"], ast: { parse, print }, ops: {} }), pythonOps);
+const pythonDialect = withOps(defineDialect({ extensions: [".py", ".pyi"], ast: { parse, print }, ops: {} }), pythonOps);
 
 /**
- * Opens a `.py` file (`.pyi` and `.pyw` excluded). A file that is not valid Python 3 syntax is
+ * Opens a `.py` file or a `.pyi` stub file (`.pyw` excluded). A file that is not valid Python 3 syntax is
  * refused with an error the factory can catch; an undefined name or an unresolved import is not
  * checked, since the dialect sees only its file.
  *

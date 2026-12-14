@@ -31,8 +31,8 @@ Ops chained on one handle coalesce into one pending directive for the file.
 
 ## Files
 
-`find` accepts a path whose file name ends in `.py` and has a stem before it. Every other path,
-`.pyi` and `.pyw` included, throws synchronously with the `dialect operation failed: ` prefix,
+`find` accepts a path whose file name ends in `.py` or `.pyi` and has a stem before it. Every
+other path, `.pyw` included, throws synchronously with the `dialect operation failed: ` prefix,
 before any op runs. A file that is not valid Python fails the factory with
 `could not parse "<path>"` and is left as it is. Indentation counts: an empty block, an unexpected
 indent and a dedent to a level no enclosing block has are refused, as CPython refuses them. An

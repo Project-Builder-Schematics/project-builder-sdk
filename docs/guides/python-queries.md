@@ -17,7 +17,10 @@ const weak = await python.find("app/hashing.py").calls("hashlib.md5");
 
 ## Which files it reads
 
-`find` accepts a path that ends in `.py` and rejects `.pyi` and `.pyw`. A file that is not valid
+`find` accepts a path that ends in `.py` or `.pyi` and rejects `.pyw`. A `.pyi` stub file is read
+and edited as a `.py` file: each `@overload` variant is its own `getDefinitions` entry, an annotated
+attribute without a value is listed in `attributes`, and a body of `...` is not read. The dialect
+does not pair a stub with the `.py` file of the same name. A file that is not valid
 Python is refused with an error the factory can catch, so an evaluator that globs a codebase skips
 the file or reports it and goes on with the others:
 

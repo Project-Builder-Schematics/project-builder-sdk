@@ -15,10 +15,21 @@ const firstArg = (source: string) => {
 };
 
 describe("find and parsing (A-175)", () => {
-  it.each(["a.pyi", "a.pyw", "a.py.txt", ".py"])("rejects %s before any query runs", async (path) => {
+  it.each(["a.pyw", "a.py.txt", ".py", ".pyi"])("rejects %s before any query runs", async (path) => {
     const outcome = await apply("x = 1\n", (h) => h.getImports(), path);
     expect(outcome.error).toBeInstanceOf(Error);
     expect(outcome.after).toBe("x = 1\n");
+  });
+
+  it("reads a .pyi stub file as a .py file (A-228)", async () => {
+    const stub = "from typing import overload\n\n@overload\ndef parse(x: int) -> int: ...\n@overload\ndef parse(x: str) -> str: ...\n";
+    let names: string[] = [];
+    const outcome = await apply(stub, async (h) => {
+      names = (await h.getDefinitions()).map((entry) => entry.name);
+    }, "client.pyi");
+    expect(outcome.error).toBeUndefined();
+    expect(names).toEqual(["parse", "parse"]);
+    expect(outcome.after).toBe(stub);
   });
 
   it("refuses a file that is not valid Python, naming the path, and leaves it as it is", async () => {
