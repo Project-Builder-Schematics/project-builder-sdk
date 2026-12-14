@@ -706,31 +706,51 @@
   .column: number
 ./python AssignmentValueKind type: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
 ./python astLibrary namespace: typeof import("web-tree-sitter")
+./python AttributeEntry type: { name: string; annotation?: string; value?: AssignmentEntry["value"]; line: number; column: number; }
+  .name: string
+  .annotation?: string | undefined
+  .value?: { kind: AssignmentValueKind; text: string; string?: string; } | undefined
+  .line: number
+  .column: number
 ./python BaseClassOptions interface: BaseClassOptions
   .from?: string | undefined
-./python CallEntry type: { callee: string; line: number; column: number; args: ReadValue[]; kind?: "function" | "method"; name?: string; receiver?: string; qualified?: string; }
+./python CallArgument type: ReadValue & { kind: AssignmentValueKind; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .name?: string | undefined
+  .kind: AssignmentValueKind
+./python CallEntry type: { callee: string; line: number; column: number; args: CallArgument[]; kind?: "function" | "method"; name?: string; receiver?: string; qualified?: string; }
   .callee: string
   .line: number
   .column: number
-  .args: ReadValue[]
+  .args: CallArgument[]
   .kind?: "function" | "method" | undefined
   .name?: string | undefined
   .receiver?: string | undefined
   .qualified?: string | undefined
-./python ClassEntry type: { name: string; kind: "class"; decorators: string[]; bases: string[]; methods: MethodEntry[]; line: number; column: number; }
+./python ClassEntry type: { name: string; kind: "class"; decorators: string[]; bases: string[]; attributes: AttributeEntry[]; methods: MethodEntry[]; nested: ClassEntry[]; line: number; column: number; }
   .name: string
   .kind: "class"
   .decorators: string[]
   .bases: string[]
+  .attributes: AttributeEntry[]
   .methods: MethodEntry[]
+  .nested: ClassEntry[]
   .line: number
   .column: number
 ./python DefinitionEntry type: ClassEntry | FunctionEntry
   .name: string
   .kind: "function" | "class"
   .decorators: string[]
+  .nested: ClassEntry[] | DefinitionEntry[]
   .line: number
   .column: number
+./python DefinitionParameter type: { name: string; annotation?: string; default?: string; kind: ParameterKind; }
+  .name: string
+  .annotation?: string | undefined
+  .default?: string | undefined
+  .kind: ParameterKind
 ./python find function: (path: string) => Handle<"found", PythonDocument, PythonOps>
 ./python FunctionEntry type: MethodEntry & { kind: "function"; }
   .name: string
@@ -738,12 +758,14 @@
   .decorators: string[]
   .line: number
   .column: number
+  .parameters: DefinitionParameter[]
+  .nested: DefinitionEntry[]
   .kind: "function"
 ./python glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", PythonDocument, PythonOps>[]>
 ./python ImportBinding type: { name: string; local: string; }
   .name: string
   .local: string
-./python ImportEntry type: { kind: "import" | "from"; module: string; level: number; wildcard: boolean; line: number; column: number; bindings: ImportBinding[]; }
+./python ImportEntry type: { kind: "import" | "from"; module: string; level: number; wildcard: boolean; line: number; column: number; bindings: ImportBinding[]; absoluteModule?: string; }
   .kind: "import" | "from"
   .module: string
   .level: number
@@ -751,19 +773,28 @@
   .line: number
   .column: number
   .bindings: ImportBinding[]
+  .absoluteModule?: string | undefined
 ./python ImportOptions interface: ImportOptions
   .name?: string | undefined
   .alias?: string | undefined
 ./python isValidPython function: (text: string) => boolean
 ./python language const: Language
-./python MethodEntry type: { name: string; async: boolean; decorators: string[]; line: number; column: number; }
+./python MethodEntry type: { name: string; async: boolean; decorators: string[]; line: number; column: number; parameters: DefinitionParameter[]; nested: DefinitionEntry[]; }
   .name: string
   .async: boolean
   .decorators: string[]
   .line: number
   .column: number
+  .parameters: DefinitionParameter[]
+  .nested: DefinitionEntry[]
+./python ParameterKind type: "positional-only" | "positional-or-keyword" | "var-positional" | "keyword-only" | "var-keyword"
+./python ParameterOptions interface: ParameterOptions
+  .type?: string | undefined
+  .default?: string | undefined
+  .position?: string | undefined
 ./python PythonDocument interface: PythonDocument
   .text: string
+  .path?: string | undefined
 ./python ReadValue type: { text: string; constant: boolean; value?: string | number; name?: string; }
   .text: string
   .constant: boolean
@@ -924,6 +955,12 @@ reachable AssignmentValue@queries type: { kind: "string" | "number" | "boolean" 
   .string?: string | undefined
 reachable AssignmentValueKind@queries type: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
 reachable AstCacheLimit@context type: number | "unbounded"
+reachable AttributeEntry@queries type: { name: string; annotation?: string; value?: AssignmentEntry["value"]; line: number; column: number; }
+  .name: string
+  .annotation?: string | undefined
+  .value?: { kind: AssignmentValueKind; text: string; string?: string; } | undefined
+  .line: number
+  .column: number
 reachable AuthoringError@authoring-error class: AuthoringError
   .verb: AuthoringVerb | undefined
   .path: string | undefined
@@ -944,6 +981,12 @@ reachable Batch@wire type: { protocolVersion: 1; instructions: Directive[]; }
   .instructions: Directive[]
 reachable Bound@define-dialect type: F extends (ast: Ast, ...rest: infer R) => void ? (...rest: R) => void : never
   call (...rest: unknown[]): void
+reachable CallArgument@queries type: ReadValue & { kind: AssignmentValueKind; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .name?: string | undefined
+  .kind: AssignmentValueKind
 reachable CallEntry@queries type: { callee: string; line: number; column: number; args: ReadValue[]; }
   .callee: string
   .line: number
@@ -962,12 +1005,14 @@ reachable ChildSchematic@index interface: ChildSchematic
   .packageDir?: string | URL | undefined
   .role?: Role | undefined
   .requires?: Readonly<Record<string, readonly string[]>> | undefined
-reachable ClassEntry@queries type: { name: string; kind: "class"; decorators: string[]; bases: string[]; methods: MethodEntry[]; line: number; column: number; }
+reachable ClassEntry@queries type: { name: string; kind: "class"; decorators: string[]; bases: string[]; attributes: AttributeEntry[]; methods: MethodEntry[]; nested: ClassEntry[]; line: number; column: number; }
   .name: string
   .kind: "class"
   .decorators: string[]
   .bases: string[]
+  .attributes: AttributeEntry[]
   .methods: MethodEntry[]
+  .nested: ClassEntry[]
   .line: number
   .column: number
 reachable ClassPropertyOptions@class-property type: { scope?: "public" | "protected" | "private"; readonly?: boolean; }
@@ -1043,8 +1088,14 @@ reachable DefinitionEntry@queries type: ClassEntry | FunctionEntry
   .name: string
   .kind: "function" | "class"
   .decorators: string[]
+  .nested: ClassEntry[] | DefinitionEntry[]
   .line: number
   .column: number
+reachable DefinitionParameter@queries type: { name: string; annotation?: string; default?: string; kind: ParameterKind; }
+  .name: string
+  .annotation?: string | undefined
+  .default?: string | undefined
+  .kind: ParameterKind
 reachable Dialect@define-dialect interface: Dialect<Ast, Ops>
   .name?: string | undefined
   .extensions: readonly string[]
@@ -1141,6 +1192,8 @@ reachable FunctionEntry@queries type: MethodEntry & { kind: "function"; }
   .decorators: string[]
   .line: number
   .column: number
+  .parameters: DefinitionParameter[]
+  .nested: DefinitionEntry[]
   .kind: "function"
 reachable GlobOptions@define-dialect interface: GlobOptions
   .ignore?: readonly string[] | undefined
@@ -1427,12 +1480,14 @@ reachable MetadataEntry@queries type: { decorator: "Component" | "NgModule"; cla
   .declarations?: PlacedValue[] | undefined
   .exports?: PlacedValue[] | undefined
   .bootstrap?: PlacedValue[] | undefined
-reachable MethodEntry@queries type: { name: string; async: boolean; decorators: string[]; line: number; column: number; }
+reachable MethodEntry@queries type: { name: string; async: boolean; decorators: string[]; line: number; column: number; parameters: DefinitionParameter[]; nested: DefinitionEntry[]; }
   .name: string
   .async: boolean
   .decorators: string[]
   .line: number
   .column: number
+  .parameters: DefinitionParameter[]
+  .nested: DefinitionEntry[]
 reachable MethodSpecEntry@queries type: { name: string; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; }
   .name: string
   .parameters: ParameterEntry[]
@@ -1515,6 +1570,11 @@ reachable PackageReferenceEntry@queries type: { name: string; version?: string; 
 reachable ParameterEntry@queries type: { name?: string; type: string; }
   .name?: string | undefined
   .type: string
+reachable ParameterKind@queries type: "positional-only" | "positional-or-keyword" | "var-positional" | "keyword-only" | "var-keyword"
+reachable ParameterOptions@ops interface: ParameterOptions
+  .type?: string | undefined
+  .default?: string | undefined
+  .position?: string | undefined
 reachable PathSegment@array-element type: string | Readonly<Record<string, string>>
   .toString: (() => string) | (() => string)
   .charAt: string | ((pos: number) => string)
@@ -1642,9 +1702,9 @@ reachable PhpUseEntry@queries type: { name: string; alias?: string; kind: "class
   .line: number
   .column: number
 reachable PlacedValue@queries type: Omit<ReadProperty, "name"> & { properties?: ReadProperty[]; spread?: boolean; } & { line: number; column: number; }
+  .value?: string | number | undefined
   .constant: boolean
   .text: string
-  .value?: string | number | undefined
   .properties?: ReadProperty[] | undefined
   .spread?: boolean | undefined
   .line: number
@@ -1661,11 +1721,13 @@ reachable ProjectReferenceEntry@queries type: { path: string; conditional: boole
   .column: number
 reachable PythonDocument@ast interface: PythonDocument
   .text: string
-reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; addFunction: (ast: PythonDocument, source: string) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<PythonDocument, [], ReturnType<typeof getAssignments>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
+  .path?: string | undefined
+reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; addFunction: (ast: PythonDocument, source: string) => void; addParameter: (ast: PythonDocument, target: string, name: string, options?: ParameterOptions) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<PythonDocument, [], ReturnType<typeof getAssignments>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
   .addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void
   .addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void
   .addMember: (ast: PythonDocument, className: string, source: string) => void
   .addFunction: (ast: PythonDocument, source: string) => void
+  .addParameter: (ast: PythonDocument, target: string, name: string, options?: ParameterOptions) => void
   .calls: Query<PythonDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .getAssignments: Query<PythonDocument, [], import("…/queries").AssignmentEntry[]>
   .getImports: Query<PythonDocument, [], import("…/queries").ImportEntry[]>
@@ -1719,9 +1781,9 @@ reachable ReadTooLargeError@read-error class: ReadTooLargeError
   .stack?: string | undefined
   .cause?: unknown
 reachable ReadValue@queries type: Omit<ReadProperty, "name"> & { properties?: ReadProperty[]; spread?: boolean; }
+  .value?: string | number | undefined
   .constant: boolean
   .text: string
-  .value?: string | number | undefined
   .properties?: ReadProperty[] | undefined
   .spread?: boolean | undefined
 reachable ReadWorkspaceFile@dialect-settings type: (path: string) => Promise<string | undefined>

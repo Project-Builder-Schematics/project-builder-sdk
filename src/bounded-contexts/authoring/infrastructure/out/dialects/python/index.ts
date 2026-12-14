@@ -5,8 +5,23 @@ import { pythonOps, type PythonOps } from "./pack.ts";
 export * as astLibrary from "web-tree-sitter";
 export { isValidPython, language, withTree } from "./ast.ts";
 export type { PythonDocument };
-export type { BaseClassOptions, ImportOptions } from "./ops.ts";
-export type { AssignmentEntry, AssignmentValueKind, CallEntry, ClassEntry, DefinitionEntry, FunctionEntry, ImportBinding, ImportEntry, MethodEntry, ReadValue } from "./queries.ts";
+export type { BaseClassOptions, ImportOptions, ParameterOptions } from "./ops.ts";
+export type {
+  AssignmentEntry,
+  AssignmentValueKind,
+  AttributeEntry,
+  CallArgument,
+  CallEntry,
+  ClassEntry,
+  DefinitionEntry,
+  FunctionEntry,
+  ImportBinding,
+  ImportEntry,
+  MethodEntry,
+  DefinitionParameter,
+  ParameterKind,
+  ReadValue,
+} from "./queries.ts";
 
 const pythonDialect = withOps(defineDialect({ extensions: [".py"], ast: { parse, print }, ops: {} }), pythonOps);
 
@@ -16,11 +31,12 @@ const pythonDialect = withOps(defineDialect({ extensions: [".py"], ast: { parse,
  * checked, since the dialect sees only its file.
  *
  * Four queries read the file and leave it as it is: `calls(callee?)` every call with its
- * arguments as read values, its kind, name and receiver, and the qualified name an import gives
- * it, `getAssignments()` every assignment of a variable, an attribute or a string key with the
- * kind of its value, `getImports()` every import with its module, relative level and bindings,
- * and `getDefinitions()` every top-level function and class with its decorators, and each class
- * with its bases and methods.
+ * arguments as read values with their kinds, its kind, name and receiver, and the qualified name an
+ * import gives it, `getAssignments()` every assignment of a variable, an attribute or a string key with the
+ * kind of its value, `getImports()` every import with its module, relative level and bindings, and
+ * the absolute module of a relative one, and `getDefinitions()` every top-level function and class
+ * with its decorators and parameters, and each class with its bases, attributes, methods and
+ * nested definitions.
  *
  * `.modify(fn)` hands `fn` the live `PythonDocument`; query its `text` with `withTree`, or parse
  * it with `astLibrary` (`web-tree-sitter`) and `language`, for anything the queries do not cover.

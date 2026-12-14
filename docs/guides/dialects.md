@@ -221,16 +221,17 @@ See [the MSBuild dialect guide](./msbuild-dialect.md).
 
 ### `@pbuilder/sdk/python`
 
-Named ops: `addImport`, `addBaseClass`, `addMember`, `addFunction`. Each new line takes the indentation of its
+Named ops: `addImport`, `addBaseClass`, `addMember`, `addFunction`, `addParameter`. Each new line takes the indentation of its
 block, and an edit that would leave the file invalid Python rejects. See
 [the Python dialect guide](./python-dialect.md).
 
 Four queries read `.py` files for evaluators that check Python code: `calls(callee?)`
-returns every call with its arguments as read values, its kind, name and receiver, and the
+returns every call with its arguments as read values, each with its kind, the call's own kind, name and receiver, and the
 qualified name an import gives it; `getAssignments()` every assignment of a variable, an attribute
 or a string key with the kind of its value; `getImports()` every import with its module, relative
-level and bindings; and `getDefinitions()` every top-level function and class with its decorators,
-and each class with its bases and methods. A file that is not valid Python, indentation
+level, bindings and, for a relative import, its absolute module; and `getDefinitions()` every top-level
+function and class with its decorators and parameters, each class with its bases, attributes and
+methods, and the definitions nested in each. A file that is not valid Python, indentation
 included, is refused with an error the factory can catch.
 
 ```ts

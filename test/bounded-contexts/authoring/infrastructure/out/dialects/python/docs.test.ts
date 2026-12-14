@@ -8,7 +8,7 @@ import { expectFile } from "./harness.ts";
 const doc = readFileSync(join(PROJECT_ROOT, "docs/guides/python-dialect.md"), "utf-8");
 
 describe("docs/guides/python-dialect.md — author guide", () => {
-  it.each(["### `addImport(module, { name?, alias? })`", "### `addBaseClass(className, base, { from? })`", "### `addMember(className, source)`"])(
+  it.each(["### `addImport(module, { name?, alias? })`", "### `addBaseClass(className, base, { from? })`", "### `addMember(className, source)`", "### `addParameter(target, name, { type?, default?, position? })`"])(
     "documents %s under its own heading",
     (heading) => {
       expect(() => extractSection(doc, heading)).not.toThrow();
