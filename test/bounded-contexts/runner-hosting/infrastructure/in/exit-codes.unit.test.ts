@@ -6,7 +6,8 @@ import { describe, it, expect } from "bun:test";
 import { classifyExitCode } from "../../../../../src/bounded-contexts/runner-hosting/infrastructure/in/exit-codes.ts";
 import { AuthoringError } from "../../../../../src/bounded-contexts/authoring/domain/valueobjects/authoring-error.ts";
 import { TransportFault, IntentRejectedError } from "../../../../../src/acl/irwire/stdio-engine-client.ts";
-import { ReadTooLargeError } from "../../../../../src/commons/index.ts";
+import { DialectParseError, NotUtf8Error, ReadTooLargeError } from "../../../../../src/commons/index.ts";
+import { refusalFault } from "../../../../../src/bounded-contexts/authoring/application/usecases/run-factory/driving.ts";
 import { BridgeVersionMismatchError } from "../../../../../src/bounded-contexts/runner-hosting/infrastructure/in/bootstrap-bridge.ts";
 
 describe("REQ-EXC-01 — exit code taxonomy", () => {
@@ -72,5 +73,23 @@ describe("REQ-EXC-02 — double-fault never overrides the original error's class
 describe("engine#382 — a read over the read limit", () => {
   it("a ReadTooLargeError classifies as 2, the host refusing a read", () => {
     expect(classifyExitCode(new ReadTooLargeError("big.txt", 8388609, 8388608))).toEqual(2);
+  });
+});
+
+describe("E-46, R-16 — a file refusal nothing caught", () => {
+  it("a NotUtf8Error classifies as 2, as a read over the limit does", () => {
+    expect(classifyExitCode(new NotUtf8Error("logo.png"))).toEqual(2);
+  });
+
+  it("the fault line carries the kind with underscores, the path and, for the ceiling, the size and the limit", () => {
+    expect(refusalFault(new NotUtf8Error("logo.png"))).toEqual({ kind: "not_utf8", path: "logo.png" });
+    expect(refusalFault(new DialectParseError("broken.ts", "could not parse"))).toEqual({ kind: "unparsable", path: "broken.ts" });
+    expect(refusalFault(new ReadTooLargeError("big.txt", 8388609, 8388608))).toEqual({
+      kind: "read_ceiling_exceeded",
+      path: "big.txt",
+      size: 8388609,
+      limit: 8388608,
+    });
+    expect(refusalFault(new Error("boom"))).toBeUndefined();
   });
 });

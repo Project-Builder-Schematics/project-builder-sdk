@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync, statSync } from "node:fs";
 import { defineFactory, describeFactory, type AstCacheLimit, type Requirements, type RunDialectSettings, type SettingsLayer } from "../../../authoring/application/usecases/run-factory/context.ts";
 import { describeSettings } from "../../../authoring/application/usecases/describe-dialect/describe-settings.ts";
-import { authoringOrigin, describeJsonSyntaxError } from "../../../authoring/application/usecases/run-factory/driving.ts";
+import { authoringOrigin, describeJsonSyntaxError, refusalFault } from "../../../authoring/application/usecases/run-factory/driving.ts";
 import { FrameReader, FrameFault } from "../../../../acl/irwire/frame-reader.ts";
 import { WIRE_PROTOCOL_VERSION, isStructurallyValidGreeting, versionMatches } from "../../../../shared-kernel/wire-protocol.ts";
 import {
@@ -26,6 +26,7 @@ import {
   TransportFault,
   IntentRejectedError,
   ReadTooLargeError,
+  NotUtf8Error,
   OverlappingRunError,
   type FrameChannel,
 } from "../../../../acl/irwire/stdio-engine-client.ts";
@@ -642,17 +643,16 @@ async function runRunnerBody(argv: string[], io: RunnerIo, opened: { reader?: Fr
       (authoringOrigin(err) !== undefined ||
         err instanceof TransportFault ||
         err instanceof IntentRejectedError ||
-        err instanceof ReadTooLargeError)
+        err instanceof ReadTooLargeError ||
+        err instanceof NotUtf8Error)
         ? err.message
         : err instanceof Error
           ? scrubAbsolutePaths(err.message, parsed.projectRoot)
           : "run failed";
-    // The engine parses this line, so it is never bounded: a cut would break the JSON. The path
-    // is the engine's own -32007 data, so it goes back unscrubbed.
-    if (err instanceof ReadTooLargeError) {
-      const fault = { kind: "read_ceiling_exceeded", path: err.path, size: err.size, limit: err.limit };
-      io.writeStderr(`pbuilder-runner-fault: ${JSON.stringify(fault)}\n`);
-    }
+    // The engine parses this line, so it is never bounded: a cut would break the JSON. The path of
+    // a read refusal is the engine's own -32007 and -32009 data, so it goes back unscrubbed.
+    const fault = refusalFault(err);
+    if (fault !== undefined) io.writeStderr(`pbuilder-runner-fault: ${JSON.stringify(fault)}\n`);
     note(io, `pbuilder-runner: ${describeFactory({ files: packageFiles, dir: packageDir, name: parsed.name })} failed: ${label}`);
     return classifyExitCode(err);
   }
