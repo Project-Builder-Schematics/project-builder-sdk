@@ -18,7 +18,7 @@ Objective: widen `@pbuilder/sdk/go` with the queries and the op the guardrails s
 |---|---|---|---|---|
 | T1 | S1-S3, S5, S6 rules, S7.1 | delegated writer (context backstop: long parent session) | done: A-244..A-248 designed; the A-212/A-213 calls scenarios were rewritten and set back to designed; rules:check, narrative:check, bun test 101/0, gofmt clean; pushed with Daniel's OK | architecture 8a33d95 |
 | T2 | S1-S3, S5, S6, S7.2 | delegated writer (context backstop) | done: RED on rules:designed and unit tests, then GREEN; rules:designed has only the 8 non-Go failures from the base; rules:implemented 928/0; go tests 201/0; typecheck 0; fit-50 snapshot rewritten (additive, Go only); fit-52 `./go` baseline 34651 -> 40911 under the pinned Bun 1.3.14 | be788da7 |
-| T3 | S7.3 | parent: retag, tag, pin, version, PRs; docs writer for EN+ES | pending | |
+| T3 | S7.3 | parent; docs writer delegated | done: v0.26.142; SDK #383 merged 91854383; docs #97 open | 618240b, bd1647e1 |
 
 ## Log
 
@@ -38,3 +38,5 @@ Objective: widen `@pbuilder/sdk/go` with the queries and the op the guardrails s
   - R3-003 (a comment inside a keyed element crashes the query) did not reproduce in six comment placements. A regression test pins the behavior.
   - R2-004: the other `AssignmentEntry` is the TypeScript dialect's older getAssignments, with a different shape. It is outside Go's scope and was raised with the peer.
   - R2-005 (share the type-spec predicate) was skipped as a suggestion.
+- L11 (2026-12-14): architecture v0.26.142 (618240b) pushed with Daniel's OK. SDK PR #383 (0.42.0): CI green (Test/typecheck/build, CodeQL, Snyk), and Daniel merged it as 91854383. Docs PR project-builder-docs#97 (EN+ES) is open with no CI checks configured; it builds locally (108 pages). P1 is done. Per L9, I stop here until the peer orders P2. The npm publish waits for P3.
+- L12 (2026-12-14): Daniel merged docs #97.

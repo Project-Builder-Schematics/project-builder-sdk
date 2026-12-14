@@ -1,7 +1,7 @@
 # Reading Go with queries
 
 A query is an op that resolves to plain data about a file and leaves the file as it is. The Go
-dialect (`@pbuilder/sdk/go`) ships four: `calls`, `getAssignments`, `getImports` and `getDeclarations`.
+dialect (`@pbuilder/sdk/go`) ships five: `calls`, `getAssignments`, `getCompositeLiterals`, `getImports` and `getDeclarations`.
 
 Use a query when an evaluator has to look at how code is used: which calls a file makes and with
 what arguments, which packages it imports, which structs carry which tags, which functions and
@@ -26,8 +26,13 @@ const hashes = await go.find("internal/hash/hash.go").calls("md5.New");
 
 ### Read values
 
-A query reports each Go value it finds as `{ text, constant }`:
+A query reports each Go value it finds as `{ kind, text, constant }`:
 
+- `kind` is the one `getAssignments` gives the same text as a value (see its table), read from the
+  syntax alone. It does not change `constant` or `value`: `prefix + "/v1"`
+  has `kind` `string` and `constant` true with no `value`, and the name of a `const` has `kind`
+  `identifier` and the `value` of that `const`. A spread argument such as `xs...` has `kind` `other`
+  and keeps its `...` in `text`.
 - `text` is the source text as written.
 - `constant` says whether the value resolves, inside its file, to literals that no request can
   influence.
@@ -67,10 +72,10 @@ func Register() {
 
 ```ts
 await go.find("routes.go").calls("Route");
-// -> [{ callee: "Route", kind: "function", name: "Route", line: 4, column: 2, args: [{ text: 'prefix + "/users"', constant: true }] },
-//     { callee: "Route", kind: "function", name: "Route", line: 5, column: 2, args: [{ text: "`/raw`", constant: true, value: "/raw" }] },
-//     { callee: "Route", kind: "function", name: "Route", line: 6, column: 2, args: [{ text: "0x1F", constant: true, value: 31 }] },
-//     { callee: "Route", kind: "function", name: "Route", line: 7, column: 2, args: [{ text: "r.URL.Path", constant: false }] }]
+// -> [{ callee: "Route", kind: "function", name: "Route", line: 4, column: 2, args: [{ kind: "string", text: 'prefix + "/users"', constant: true }] },
+//     { callee: "Route", kind: "function", name: "Route", line: 5, column: 2, args: [{ kind: "string", text: "`/raw`", constant: true, value: "/raw" }] },
+//     { callee: "Route", kind: "function", name: "Route", line: 6, column: 2, args: [{ kind: "number", text: "0x1F", constant: true, value: 31 }] },
+//     { callee: "Route", kind: "function", name: "Route", line: 7, column: 2, args: [{ kind: "identifier", text: "r.URL.Path", constant: false }] }]
 ```
 
 ## `calls(callee?)`
@@ -238,6 +243,55 @@ await go.find("main.go").getAssignments();
 Limits: the query reads one file and never follows a value to where it came from, so an identifier
 value stays `identifier`.
 
+## `getCompositeLiterals()`
+
+Every composite literal of the file, such as `http.Client{}`, `Config{Debug: true}`,
+`map[string]int{"a": 1}` or `[]string{"x"}`. It takes no argument. Use it when a check needs the
+literal itself: `getAssignments` only has an entry for a field the literal sets, so it cannot tell
+an `http.Client{}` without a `Timeout` from no `http.Client` at all.
+
+Returns `[{ type, qualified, fields, positional, line, column }]`, one entry for each literal, in
+the order each literal starts, so a literal comes before the ones inside it. A literal inside a
+field value, a function literal or another literal has its own entry, and it also stays the value
+of the field that holds it. `line` and `column` place the start of the type, or the `{` of a literal
+whose type is not written.
+
+- `type` is the type as written, without the `&` of `&T{}`: `&http.Client{}` has `type`
+  `http.Client`.
+- `qualified` resolves the type through the imports as `calls` resolves a callee, so `http.Client`
+  is `net/http.Client`. A type the file declares, and a type literal such as `[]T`, have none.
+- A literal whose type is elided, as in `[]T{{A: 1}}` or `map[string]*T{"a": {A: 1}}`, has the
+  element or key type of the literal around it, `T` in both, when that literal is written as a
+  slice, array or map type. When the type around it is a name, such as `Users` declared as `[]T`,
+  the dialect has no types to look it up, so `type` and `qualified` are absent.
+- `fields` has one entry for each keyed element, `{ kind, name, value, line, column }`. `kind` and
+  `name` follow `getAssignments`: `field` for an identifier key and `key` for any other, with `name`
+  the identifier, the decoded string of a string key, or the source text of any other key. `value`
+  is a [read value](#read-values) with its `kind`, and `line` and `column` place the key.
+- `positional` is the number of elements written without a key, `0` when every element has one.
+
+```go
+import (
+	"net/http"
+	"time"
+)
+
+func main() {
+	a := &http.Client{}
+	b := &http.Client{Timeout: 5 * time.Second}
+}
+```
+
+```ts
+await go.find("main.go").getCompositeLiterals();
+// -> [{ type: "http.Client", qualified: "net/http.Client", fields: [], positional: 0, line: 7, column: 8 },
+//     { type: "http.Client", qualified: "net/http.Client", positional: 0, line: 8, column: 8, fields: [
+//       { kind: "field", name: "Timeout", line: 8, column: 20, value: { kind: "other", text: "5 * time.Second", constant: false } } ] }]
+```
+
+Limits: the query never resolves a named type, so a literal of a type declared as `[]T` gives no
+type to its elided elements.
+
 ## `getImports()`
 
 Every import of the file, from every import declaration with or without parentheses.
@@ -269,13 +323,21 @@ is used.
 
 ## `getDeclarations()`
 
-Every struct, interface, function and method declared at the top level of the file, a type of a
-grouped `type ( ... )` declaration included. Other types, such as `type ID int` or an alias, are
-not reported, and neither is a declaration inside a function body.
+Every struct, interface, function, method, defined type and alias declared at the top level of the
+file, a type of a grouped `type ( ... )` declaration included, and every type declared inside a
+function or a method.
 
 Every entry has `kind`, `name`, `line` and `column`, where `line` and `column` place the name.
-`kind` is `struct`, `interface`, `func` or `method`.
+`kind` is `struct`, `interface`, `func`, `method`, `type` or `alias`.
 
+- A defined type such as `type ID int` has `kind` `type`, and an alias such as `type A = B` has
+  `kind` `alias`. Both have `type`, the text of the type on the right of the declaration, such as
+  `int`, `func(int) error` or `[]T`. A type parameter list is not part of `name` or `type`.
+- A type declared inside a function or a method has `local: true` and `function`, the name of the
+  enclosing function or `Type.Name` for a method, as `addStatement` takes it. It comes right after the
+  entry of that function. A type declared in a function literal that no function declaration holds
+  has `local` and no `function`. A struct or an interface declared there keeps its `kind` and its
+  `fields`, `methods` and `embeds`. No other entry has `local`.
 - A struct has `fields`, each `{ name, type, embedded, line, column }` plus `tag` when the field has
   one, holding the tag's text without its quotes. A field written `a, b int` gives an entry for
   each name. An embedded field takes the name Go gives it, its type name without `*`, package or
@@ -311,5 +373,6 @@ await go.find("store.go").getDeclarations();
 //       results: [{ type: "*User" }, { type: "error" }] }]
 ```
 
-Limits: the query never resolves a type, so `type` is always the text as written. It reads the
+Limits: the query never resolves a type, so `type` is always the text as written, and an alias is
+not followed to what it names. It reads the
 struct tag as one string and does not split it into keys.

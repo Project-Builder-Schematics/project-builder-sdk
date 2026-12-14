@@ -5,6 +5,7 @@ import { assertIdentifier, assertImportPath, assertOptions, assertString, compac
 import { assertNotEmpty, compareBytes, lineEndOf, lineEnding, lineStartOf, receiverBase, splice, topLevel } from "./syntax.ts";
 
 export { addStructField, type FieldOptions } from "./fields.ts";
+export { addStatement, type StatementOptions, type StatementPosition } from "./statements.ts";
 
 export interface ImportOptions {
   /** The name the import is written under: an alias, `_` or `.`. */
