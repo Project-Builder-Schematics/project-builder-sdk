@@ -752,6 +752,13 @@
   .annotation?: string | undefined
   .default?: string | undefined
   .kind: ParameterKind
+./python DictEntry type: { key: ReadValue; value: ReadValue & { kind: AssignmentValueKind; }; line: number; column: number; container: { line: number; column: number; }; target?: string; }
+  .key: ReadValue
+  .value: ReadValue & { kind: AssignmentValueKind; }
+  .line: number
+  .column: number
+  .container: { line: number; column: number; }
+  .target?: string | undefined
 ./python find function: (path: string) => Handle<"found", PythonDocument, PythonOps>
 ./python FunctionEntry type: MethodEntry & { kind: "function"; }
   .name: string
@@ -1211,6 +1218,13 @@ reachable DialectWriteOps@define-dialect type: { replaceContent(content: string)
   .move: (toDir: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
   .copy: (to: string, opts?: { conflict?: ConflictStrategy; }) => Edited<Ast, Ops>
 reachable DialectsByExtension@define-dialect type: { readonly [extension: string]: Dialect<any, OpPack<any>>; }
+reachable DictEntry@queries type: { key: ReadValue; value: ReadValue & { kind: AssignmentValueKind; }; line: number; column: number; container: { line: number; column: number; }; target?: string; }
+  .key: ReadValue
+  .value: ReadValue & { kind: AssignmentValueKind; }
+  .line: number
+  .column: number
+  .container: { line: number; column: number; }
+  .target?: string | undefined
 reachable Directive@wire type: { op: "create"; create: { pathTemplate: string; template: string; options: JsonValue; conflict?: ConflictStrategy; }; } | { op: "modify"; modify: { path: string; content: string; }; } | { op: "delete"; delete: { path: string; }; } | { op: "rename"; rename: { path: string; newName: string; conflict?: ConflictStrategy; }; } | { op: "move"; move: { path: string; toDir: string; conflict?: ConflictStrategy; }; } | { op: "copy"; copy: { from: string; to: string; conflict?: ConflictStrategy; }; } | { op: "copyIn"; copyIn: { from: string; to: string; conflict?: ConflictStrategy; }; }
   .op: "create" | "modify" | "rename" | "move" | "copy" | "copyIn" | "delete"
 reachable DocumentOption@paths interface: DocumentOption
@@ -1805,7 +1819,7 @@ reachable ProjectReferenceEntry@queries type: { path: string; conditional: boole
 reachable PythonDocument@ast interface: PythonDocument
   .text: string
   .path?: string | undefined
-reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; addFunction: (ast: PythonDocument, source: string) => void; addParameter: (ast: PythonDocument, target: string, name: string, options?: ParameterOptions) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<PythonDocument, [], ReturnType<typeof getAssignments>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
+reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; addFunction: (ast: PythonDocument, source: string) => void; addParameter: (ast: PythonDocument, target: string, name: string, options?: ParameterOptions) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<PythonDocument, [], ReturnType<typeof getAssignments>>; getDictEntries: Query<PythonDocument, [], ReturnType<typeof getDictEntries>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
   .addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void
   .addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void
   .addMember: (ast: PythonDocument, className: string, source: string) => void
@@ -1813,6 +1827,7 @@ reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string
   .addParameter: (ast: PythonDocument, target: string, name: string, options?: ParameterOptions) => void
   .calls: Query<PythonDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .getAssignments: Query<PythonDocument, [], import("…/queries").AssignmentEntry[]>
+  .getDictEntries: Query<PythonDocument, [], import("…/queries").DictEntry[]>
   .getImports: Query<PythonDocument, [], import("…/queries").ImportEntry[]>
   .getDefinitions: Query<PythonDocument, [], import("…/queries").DefinitionEntry[]>
 reachable Query@define-dialect type: ((ast: Ast, ...args: A) => R) & { readonly [QUERY]: true; }

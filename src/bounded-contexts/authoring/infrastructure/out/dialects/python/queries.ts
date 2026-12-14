@@ -24,6 +24,14 @@ export type AssignmentEntry = {
   line: number;
   column: number;
 };
+export type DictEntry = {
+  key: ReadValue;
+  value: ReadValue & { kind: AssignmentValueKind };
+  line: number;
+  column: number;
+  container: { line: number; column: number };
+  target?: string;
+};
 export type ImportBinding = { name: string; local: string };
 export type ImportEntry = {
   kind: "import" | "from";
@@ -513,6 +521,42 @@ export function getAssignments(ast: PythonDocument): AssignmentEntry[] {
       if (node!.parent!.type === "assignment") return [];
       const { targets, right } = assignmentTargets(node!);
       return right === null ? [] : targets.flatMap((target) => targetPairs(target, right).map(({ node: at, kind, name, value }) => ({ kind, target: at.text, name, value: valueOf(value), ...placeOf(at) })));
+    })
+  );
+}
+
+const TARGET_TYPES: ReadonlySet<string> = new Set(["identifier", "attribute", "subscript"]);
+
+/** The source text of the one target that takes `dict` as the whole right side of its assignment, or `undefined` (A-262). */
+function targetOf(dict: Node): string | undefined {
+  let node = dict;
+  while (node.parent?.type === "parenthesized_expression") node = node.parent;
+  let assignment = node.parent;
+  if (assignment?.type !== "assignment" || assignment.childForFieldName("right")?.id !== node.id) return undefined;
+  while (assignment.parent?.type === "assignment") assignment = assignment.parent;
+  const { targets, right } = assignmentTargets(assignment);
+  const [target] = targets;
+  return targets.length === 1 && TARGET_TYPES.has(target!.type) && targetPairs(target!, right!).length === 1 ? target!.text : undefined;
+}
+
+/** Every key and value pair of a dict literal, with the read values of the key and the value, the kind of the value and the dict's place (A-260 to A-262). */
+export function getDictEntries(ast: PythonDocument): DictEntry[] {
+  return withValues(ast, (root, read) =>
+    root.descendantsOfType("pair").flatMap((pair): DictEntry[] => {
+      const dict = pair!.parent!;
+      // A dict comprehension holds its `key: value` as a pair too.
+      if (dict.type !== "dictionary") return [];
+      const value = pair!.childForFieldName("value")!;
+      const target = targetOf(dict);
+      return [
+        {
+          key: read(pair!.childForFieldName("key")!),
+          value: { ...read(value), kind: valueOf(value).kind },
+          ...placeOf(pair!),
+          container: placeOf(dict),
+          ...(target !== undefined && { target }),
+        },
+      ];
     })
   );
 }

@@ -1,7 +1,7 @@
 # Reading Python with queries
 
 A query is an op that resolves to plain data about a file and leaves the file as it is. The Python
-dialect (`@pbuilder/sdk/python`) ships four: `calls`, `getAssignments`, `getImports` and `getDefinitions`.
+dialect (`@pbuilder/sdk/python`) ships five: `calls`, `getAssignments`, `getDictEntries`, `getImports` and `getDefinitions`.
 
 Use a query when an evaluator has to look at how code is used: which calls a file makes and with
 what arguments, which modules it imports, which decorators sit on a route handler. A query never
@@ -303,6 +303,59 @@ statement, or a subscript whose key is not a plain string literal (`d[0]`, `d[k]
 destructuring assignment, a starred name (`a, *b = f()`), a name nested in an inner tuple, an
 attribute or subscript among the names and a name written `_` give no entry. A `value` is never
 resolved through a name, so `x = y` is an `identifier` whatever `y` holds.
+
+## `getDictEntries()`
+
+Every key and value pair of a dict literal, anywhere in the file: at the top, inside a class, a
+function or a block, and also in a decorator, a default value, an argument, a lambda, an element of
+a comprehension and an interpolation of an f-string. It is how an evaluator sees
+`{"password": "..."}` without walking the syntax tree.
+
+Returns `[{ key, value, line, column, container, target? }]`, one entry for each `key: value` pair.
+
+- `key` is the read value of the key expression: `{ text, constant }`, plus `value` when the key
+  resolves to a string, bytes or numeric literal.
+- `value` is the read value of the value expression, plus `kind` with the values of `value.kind` in
+  [`getAssignments()`](#getassignments), classified from the syntax alone. It has no `resolved`.
+- `line` and `column` place the start of the key.
+- `container` is `{ line, column }`, the opening brace of the dict that holds the pair. The pairs of
+  one dict share it.
+- `target` is the source text of the target that receives the dict, only when the dict is the whole
+  right side of an assignment or an annotated assignment with one target, and that target is a
+  name, an attribute or a string key. It is left out otherwise, never `null`.
+
+```python
+SETTINGS = {"password": "hunter2", "port": 5432}
+```
+
+```ts
+await python.find("app.py").getDictEntries();
+// -> [{ key: { text: '"password"', constant: true, value: "password" },
+//       value: { text: '"hunter2"', constant: true, value: "hunter2", kind: "string" },
+//       line: 1, column: 13, container: { line: 1, column: 12 }, target: "SETTINGS" },
+//     { key: { text: '"port"', constant: true, value: "port" },
+//       value: { text: "5432", constant: true, value: 5432, kind: "number" },
+//       line: 1, column: 36, container: { line: 1, column: 12 }, target: "SETTINGS" }]
+```
+
+A secrets evaluator filters on the key and the kind of the value:
+
+```ts
+const secrets = (await file.getDictEntries()).filter((entry) => /password|secret|api_key/i.test(String(entry.key.value)) && entry.value.kind === "string");
+```
+
+A key can be any expression, and none is skipped: `{1: "n"}`, `{None: 0}`, `{make(): 2}` and
+`{NAME: "x"}` give an entry. A name that the file assigns once reads as what it holds, so after
+`NAME = "token"` the key `NAME` is constant and its `value` is `token`. A pair that holds a dict
+gives its entry first, then the entries of the inner dict follow, then the next pair of the outer
+dict. A key written twice gives an entry for each. The pairs of an inner dict have no `target`;
+the key of the outer entry names them.
+
+Limits: a `**spread` gives no entry, and the pairs around it stay. A dict comprehension
+(`{k: v for k in xs}`), a set (`{"a", "b"}`), an empty dict and a `dict(...)` call give none either;
+`calls("dict")` reports the keyword arguments of the call by name. `target` is left out for a
+chained assignment, an assignment to several names, `_`, an augmented assignment, and a dict that is
+an element of a list, a call argument, a returned value or a default.
 
 ## `getImports()`
 
