@@ -2,7 +2,25 @@ import type { Node } from "web-tree-sitter";
 import { withTree, type PythonDocument } from "./ast.ts";
 
 export type ReadValue = { text: string; constant: boolean; value?: string | number; name?: string };
-export type CallEntry = { callee: string; line: number; column: number; args: ReadValue[] };
+export type CallEntry = {
+  callee: string;
+  line: number;
+  column: number;
+  args: ReadValue[];
+  kind?: "function" | "method";
+  name?: string;
+  receiver?: string;
+  qualified?: string;
+};
+export type AssignmentValueKind = "string" | "interpolated" | "concatenation" | "number" | "boolean" | "null" | "call" | "identifier" | "other";
+export type AssignmentEntry = {
+  kind: "variable" | "attribute" | "key";
+  target: string;
+  name: string;
+  value: { kind: AssignmentValueKind; text: string; string?: string };
+  line: number;
+  column: number;
+};
 export type ImportBinding = { name: string; local: string };
 export type ImportEntry = {
   kind: "import" | "from";
@@ -122,14 +140,16 @@ function binds(identifier: Node): boolean {
   }
 }
 
+/** Every identifier of the file that binds its name. */
+const bindingIdentifiers = (root: Node): Node[] => root.descendantsOfType("identifier").filter((identifier): identifier is Node => identifier !== null && binds(identifier));
+
 /** For each name of the file, the node every binding of it is, and the value of a plain assignment. */
 function assignments(root: Node): Map<string, Node | null> {
   const found = new Map<string, Node | null>();
-  for (const identifier of root.descendantsOfType("identifier")) {
-    if (!binds(identifier!)) continue;
-    const name = identifier!.text;
-    const parent = identifier!.parent!;
-    const single = parent.type === "assignment" && isField(parent, "left", identifier!) ? parent.childForFieldName("right") : null;
+  for (const identifier of bindingIdentifiers(root)) {
+    const name = identifier.text;
+    const parent = identifier.parent!;
+    const single = parent.type === "assignment" && isField(parent, "left", identifier) ? parent.childForFieldName("right") : null;
     found.set(name, found.has(name) ? null : single);
   }
   return found;
@@ -207,13 +227,170 @@ function argumentsOf(call: Node, read: Reader): ReadValue[] {
     });
 }
 
-/** Every call whose callee is written as `callee`, or every one when omitted (A-183). */
+const IMPORT_STATEMENTS: ReadonlySet<string> = new Set(["import_statement", "import_from_statement", "future_import_statement"]);
+
+/**
+ * What the import that binds `identifier` loads, as the prefix of a qualified name: `a.b` for
+ * `import a.b as x`, `a` for `import a.b`, `a.b` for `from a import b`. `null` for a binding
+ * that is not an import or whose module the file alone cannot name.
+ */
+function importPrefix(identifier: Node): string | null {
+  let statement = identifier.parent!;
+  while (statement.type === "dotted_name" || statement.type === "aliased_import") statement = statement.parent!;
+  if (!IMPORT_STATEMENTS.has(statement.type)) return null;
+  const alias = identifier.parent!.type === "aliased_import" && isField(identifier.parent!, "alias", identifier);
+  const imported = alias ? compact(identifier.parent!.childForFieldName("name")!.text) : identifier.text;
+  if (statement.type === "import_statement") return alias ? imported : identifier.text;
+  const from = statement.childForFieldName("module_name");
+  if (from === null) return `__future__.${imported}`;
+  return from.type === "relative_import" ? null : `${compact(from.text)}.${imported}`;
+}
+
+/** For each name of the file that one import alone binds, what that import loads (A-219). */
+function importedNames(root: Node): Map<string, string | null> {
+  const found = new Map<string, string | null>();
+  for (const identifier of bindingIdentifiers(root)) {
+    const prefix = importPrefix(identifier);
+    found.set(identifier.text, found.has(identifier.text) && found.get(identifier.text) !== prefix ? null : prefix);
+  }
+  return found;
+}
+
+/** The names of a callee written as a chain of names joined by dots, or `undefined` for any other callee. */
+function chainOf(callee: Node): string[] | undefined {
+  if (callee.type === "identifier") return [callee.text];
+  if (callee.type !== "attribute") return undefined;
+  const head = chainOf(callee.childForFieldName("object")!);
+  return head && [...head, callee.childForFieldName("attribute")!.text];
+}
+
+/** The fields of a call entry that A-218 and A-219 define, each left out when it does not apply. */
+function describeCall(callee: Node, imported: Map<string, string | null>): Pick<CallEntry, "kind" | "name" | "receiver" | "qualified"> {
+  const chain = chainOf(callee);
+  const prefix = chain && imported.get(chain[0]!);
+  return {
+    ...(callee.type === "identifier" && { kind: "function" as const, name: callee.text }),
+    ...(callee.type === "attribute" && {
+      kind: "method" as const,
+      name: callee.childForFieldName("attribute")!.text,
+      receiver: callee.childForFieldName("object")!.text,
+    }),
+    ...(chain && prefix && { qualified: [prefix, ...chain.slice(1)].join(".") }),
+  };
+}
+
+/** Every call whose callee is written as `callee`, or every one when omitted (A-183, A-218, A-219). */
 export function calls(ast: PythonDocument, callee?: string): CallEntry[] {
-  return withValues(ast, (root, read) =>
-    root.descendantsOfType("call").flatMap((node) => {
-      const found = node!.childForFieldName("function")!.text;
-      if (callee !== undefined && found !== callee) return [];
-      return [{ callee: found, ...placeOf(node!), args: argumentsOf(node!, read) }];
+  return withValues(ast, (root, read) => {
+    const imported = importedNames(root);
+    return root.descendantsOfType("call").flatMap((node) => {
+      const function_ = node!.childForFieldName("function")!;
+      if (callee !== undefined && function_.text !== callee) return [];
+      return [{ callee: function_.text, ...placeOf(node!), args: argumentsOf(node!, read), ...describeCall(function_, imported) }];
+    });
+  });
+}
+
+const unparenthesized = (node: Node): Node => (node.type === "parenthesized_expression" && node.namedChildCount === 1 ? unparenthesized(node.namedChild(0)!) : node);
+
+const isInterpolated = (node: Node): boolean => node.descendantsOfType("interpolation").length > 0;
+
+/** A literal of plain `str` (not bytes, not a template) or its parts. */
+const isText = (node: Node): boolean => (node.type === "string" ? !/[bt]/.test(prefixOf(node)) : node.type === "concatenated_string" && node.namedChildren.filter((part) => part.type === "string").every(isText));
+
+/** The decoded value of a string literal, of adjacent ones, or of a `+` whose operands are all such; `undefined` for anything else. */
+function joinedString(node: Node): string | undefined {
+  const value = unparenthesized(node);
+  if (value.type === "binary_operator" && value.childForFieldName("operator")?.text === "+") {
+    const left = joinedString(value.childForFieldName("left")!);
+    const right = joinedString(value.childForFieldName("right")!);
+    return left === undefined || right === undefined ? undefined : left + right;
+  }
+  return isText(value) && !isInterpolated(value) ? literalValue(value) as string : undefined;
+}
+
+/** Classifies the right side of an assignment from its syntax alone, with no name resolved (A-216). */
+function valueOf(right: Node): AssignmentEntry["value"] {
+  const node = unparenthesized(right);
+  const text = node.text;
+  const string = joinedString(node);
+  if (string !== undefined) return { kind: "string", text, string };
+  const operator = node.type === "binary_operator" ? node.childForFieldName("operator")?.text : undefined;
+  const left = node.type === "binary_operator" ? unparenthesized(node.childForFieldName("left")!) : undefined;
+  const kind = ((): AssignmentValueKind => {
+    switch (node.type) {
+      case "string":
+      case "concatenated_string":
+        return isText(node) && isInterpolated(node) ? "interpolated" : "other";
+      case "binary_operator":
+        if (operator === "%" && left !== undefined && isText(left)) return "interpolated";
+        return operator === "+" ? "concatenation" : "other";
+      case "integer":
+      case "float":
+        return "number";
+      case "unary_operator": {
+        const operand = node.childForFieldName("argument")!;
+        return /^[-+]$/.test(node.childForFieldName("operator")!.text) && (operand.type === "integer" || operand.type === "float") ? "number" : "other";
+      }
+      case "true":
+      case "false":
+        return "boolean";
+      case "none":
+        return "null";
+      case "call":
+        return "call";
+      case "identifier":
+        return "identifier";
+      default:
+        return "other";
+    }
+  })();
+  return { kind, text };
+}
+
+const SEQUENCES: ReadonlySet<string> = new Set(["expression_list", "tuple", "list"]);
+const NAME_LISTS: ReadonlySet<string> = new Set(["pattern_list", "tuple_pattern", "list_pattern"]);
+
+/** The entries of one target of an assignment whose right side is `right`; most targets give one, a destructuring one for each name. */
+function targetEntries(target: Node, right: Node): AssignmentEntry[] {
+  const entry = (node: Node, kind: AssignmentEntry["kind"], name: string, value: Node): AssignmentEntry[] => [
+    { kind, target: node.text, name, value: valueOf(value), ...placeOf(node) },
+  ];
+  switch (target.type) {
+    case "identifier":
+      return target.text === "_" ? [] : entry(target, "variable", target.text, right);
+    case "attribute":
+      return entry(target, "attribute", target.childForFieldName("attribute")!.text, right);
+    case "subscript": {
+      const keys = target.childrenForFieldName("subscript");
+      const key = keys.length === 1 ? keys[0]! : undefined;
+      const name = key?.type === "string" && !/[bft]/.test(prefixOf(key)) ? stringValue(key) : undefined;
+      return name === undefined ? [] : entry(target, "key", name, right);
+    }
+    default: {
+      if (!NAME_LISTS.has(target.type)) return [];
+      const elements = target.namedChildren;
+      const values = SEQUENCES.has(right.type) ? right.namedChildren : [];
+      const paired = values.length === elements.length && elements.every((element) => element.type === "identifier") && values.every((value) => value.type !== "list_splat");
+      return elements.flatMap((element, index) => (element.type === "identifier" && element.text !== "_" ? entry(element, "variable", element.text, paired ? values[index]! : right) : []));
+    }
+  }
+}
+
+/** Every assignment of a variable, an attribute or a string key, with the kind of the value it assigns (A-216). */
+export function getAssignments(ast: PythonDocument): AssignmentEntry[] {
+  return withTree(ast.text, (root) =>
+    root.descendantsOfType("assignment").flatMap((node): AssignmentEntry[] => {
+      // `a = b = 1` nests the second assignment in the right side of the first; it is read through the first.
+      if (node!.parent!.type === "assignment") return [];
+      const targets: Node[] = [];
+      let current: Node | null = node;
+      while (current?.type === "assignment") {
+        targets.push(current.childForFieldName("left")!);
+        current = current.childForFieldName("right");
+      }
+      const right: Node | null = current;
+      return right === null ? [] : targets.flatMap((target) => targetEntries(target, right));
     })
   );
 }

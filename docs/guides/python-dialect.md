@@ -1,8 +1,8 @@
 # The Python dialect
 
-`@pbuilder/sdk/python` reads and edits `.py` files. Three queries read calls, imports and
-definitions for evaluators that check Python code, and three named ops add imports, base classes
-and class members for schematics that generate it. In Python, indentation is syntax, so an op
+`@pbuilder/sdk/python` reads and edits `.py` files. Four queries read calls, assignments,
+imports and definitions for evaluators that check Python code, and three named ops add imports,
+base classes and class members for schematics that generate it. In Python, indentation is syntax, so an op
 writes each new line at the indentation its block already uses and refuses any edit that would
 leave the file invalid.
 
@@ -126,9 +126,10 @@ file left as it is.
 
 ## Queries
 
-Three queries read the file and leave it as it is: `calls(callee?)` the calls with their
-arguments, `getImports()` the imports with their modules and bindings, and `getDefinitions()` the
-top-level functions and classes. See [reading Python with queries](./python-queries.md) for the
+Four queries read the file and leave it as it is: `calls(callee?)` the calls with their
+arguments, kind, receiver and qualified name, `getAssignments()` the assignments of variables,
+attributes and string keys with the kind of their value, `getImports()` the imports with their
+modules and bindings, and `getDefinitions()` the top-level functions and classes. See [reading Python with queries](./python-queries.md) for the
 shapes.
 
 ## The escape hatch: `.modify(fn)`

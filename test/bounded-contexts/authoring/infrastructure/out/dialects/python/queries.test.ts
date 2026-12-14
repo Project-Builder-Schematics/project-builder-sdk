@@ -104,7 +104,7 @@ describe("calls (A-183)", () => {
   it("returns every call with its arguments, keyword and unpacked ones included", () => {
     const source = 'import hashlib\nALG = "md5"\nh = hashlib.new(ALG)\nd = hashlib.md5(b"x", usedforsecurity=False)\nrequests.get(url, verify=False, **opts)\n';
     expect(json(calls(parse(source)))).toEqual([
-      { callee: "hashlib.new", line: 3, column: 5, args: [{ text: "ALG", constant: true, value: "md5" }] },
+      { callee: "hashlib.new", line: 3, column: 5, args: [{ text: "ALG", constant: true, value: "md5" }], kind: "method", name: "new", receiver: "hashlib", qualified: "hashlib.new" },
       {
         callee: "hashlib.md5",
         line: 4,
@@ -113,6 +113,10 @@ describe("calls (A-183)", () => {
           { text: 'b"x"', constant: true, value: "x" },
           { name: "usedforsecurity", text: "False", constant: true },
         ],
+        kind: "method",
+        name: "md5",
+        receiver: "hashlib",
+        qualified: "hashlib.md5",
       },
       {
         callee: "requests.get",
@@ -123,6 +127,9 @@ describe("calls (A-183)", () => {
           { name: "verify", text: "False", constant: true },
           { text: "**opts", constant: false },
         ],
+        kind: "method",
+        name: "get",
+        receiver: "requests",
       },
     ]);
   });
@@ -135,7 +142,7 @@ describe("calls (A-183)", () => {
       { callee: "run", line: 3, column: 16 },
       { callee: "User", line: 5, column: 8 },
     ]);
-    expect(json(calls(parse(source), "User"))).toEqual([{ callee: "User", line: 5, column: 8, args: [{ name: "name", text: '"a"', constant: true, value: "a" }] }]);
+    expect(json(calls(parse(source), "User"))).toEqual([{ callee: "User", line: 5, column: 8, args: [{ name: "name", text: '"a"', constant: true, value: "a" }], kind: "function", name: "User" }]);
   });
 
   it("reports *args, skips comments and reads a generator argument", () => {
@@ -275,5 +282,64 @@ describe("queries leave the file as it is", () => {
     expect(outcome.error).toBeUndefined();
     expect(outcome.modifies).toBe(0);
     expect(outcome.after).toBe(source);
+  });
+});
+
+describe("calls kind, name and receiver (A-218)", () => {
+  const shape = (source: string): unknown[] => json(calls(parse(source)).map(({ callee, kind, name, receiver }) => ({ callee, kind, name, receiver })));
+
+  it("tells a function call from a method call and omits what a callee does not have", () => {
+    expect(shape("f()\nself.conn.execute(q)\nget_db().commit()\nhandlers[0]()\nUser()\n(f)()\n")).toEqual([
+      { callee: "f", kind: "function", name: "f" },
+      { callee: "self.conn.execute", kind: "method", name: "execute", receiver: "self.conn" },
+      { callee: "get_db().commit", kind: "method", name: "commit", receiver: "get_db()" },
+      { callee: "get_db", kind: "function", name: "get_db" },
+      { callee: "handlers[0]" },
+      { callee: "User", kind: "function", name: "User" },
+      { callee: "(f)" },
+    ]);
+  });
+
+  it("never writes a null for an absent field", () => {
+    expect(JSON.stringify(calls(parse("f()\nhandlers[0]()\n")))).not.toContain("null");
+  });
+});
+
+describe("calls qualified (A-219)", () => {
+  const qualified = (source: string) => calls(parse(source)).map((call) => call.qualified);
+
+  it.each([
+    ["import subprocess as sp\nsp.run(c)\n", "subprocess.run"],
+    ["from os import system\nsystem(c)\n", "os.system"],
+    ["from os import path as p\np.join()\n", "os.path.join"],
+    ["import os.path\nos.path.join()\n", "os.path.join"],
+    ["import a.b as x\nx.f()\n", "a.b.f"],
+    ["import a as x\nx.f()\n", "a.f"],
+    ["from a import b as c\nc.d()\n", "a.b.d"],
+    ["x.f()\nimport a as x\n", "a.f"],
+    ["import os\nimport os.path\nos.getcwd()\n", "os.getcwd"],
+    ["import os\nimport os\nos.getcwd()\n", "os.getcwd"],
+    ["from __future__ import annotations\n\ndef f(): ...\nf()\n", undefined],
+  ])("%j gives %j", (source, expected) => {
+    expect(qualified(source).at(-1)).toBe(expected);
+  });
+
+  it.each([
+    ["import json\njson = load()\njson.dumps(x)\n"],
+    ["import json\nimport simplejson as json\njson.dumps(x)\n"],
+    ["import json\ndef f(json):\n    json.dumps(x)\n"],
+    ["import json\nfor json in xs:\n    json.dumps(x)\n"],
+    ["import json\ndef json():\n    pass\njson.dumps(x)\n"],
+    ["from .m import g\ng()\n"],
+    ["from . import g\ng()\n"],
+    ["from m import *\ng()\n"],
+    ["import os\nget_db().commit()\n"],
+    ["eval(s)\nlen(s)\nh.update(d)\n"],
+  ])("leaves it out: %j", (source) => {
+    expect(qualified(source).filter((value) => value !== undefined)).toEqual([]);
+  });
+
+  it("never writes a null or an undefined key for it", () => {
+    expect(Object.keys(calls(parse("eval(s)\n"))[0]!)).toEqual(["callee", "line", "column", "args", "kind", "name"]);
   });
 });
