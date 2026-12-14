@@ -1,10 +1,18 @@
 import { describe, it, expect } from "bun:test";
 import { parse } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.ts";
-import { calls, getDefinitions, getImports } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/queries.ts";
+import type { AssignmentValueKind } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/queries.ts";
+import { calls, getAssignments, getDefinitions, getImports } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/queries.ts";
+import { defineFactory } from "../../../../../../../src/bounded-contexts/authoring/application/usecases/run-factory/context.ts";
+import * as python from "../../../../../../../src/dialects/python/index.ts";
+import { makeSpyClient } from "../../../../../../support/spy-client.ts";
 import { apply } from "./harness.ts";
 
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-const firstArg = (source: string) => json(calls(parse(source), "f")[0]!.args[0]!);
+// The read value (A-182) of the first argument; its `kind` is pinned by A-220.
+const firstArg = (source: string) => {
+  const { kind: _kind, ...read } = json(calls(parse(source), "f")[0]!.args[0]!);
+  return read;
+};
 
 describe("find and parsing (A-175)", () => {
   it.each(["a.pyi", "a.pyw", "a.py.txt", ".py"])("rejects %s before any query runs", async (path) => {
@@ -104,14 +112,14 @@ describe("calls (A-183)", () => {
   it("returns every call with its arguments, keyword and unpacked ones included", () => {
     const source = 'import hashlib\nALG = "md5"\nh = hashlib.new(ALG)\nd = hashlib.md5(b"x", usedforsecurity=False)\nrequests.get(url, verify=False, **opts)\n';
     expect(json(calls(parse(source)))).toEqual([
-      { callee: "hashlib.new", line: 3, column: 5, args: [{ text: "ALG", constant: true, value: "md5" }], kind: "method", name: "new", receiver: "hashlib", qualified: "hashlib.new" },
+      { callee: "hashlib.new", line: 3, column: 5, args: [{ text: "ALG", constant: true, value: "md5", kind: "identifier" }], kind: "method", name: "new", receiver: "hashlib", qualified: "hashlib.new" },
       {
         callee: "hashlib.md5",
         line: 4,
         column: 5,
         args: [
-          { text: 'b"x"', constant: true, value: "x" },
-          { name: "usedforsecurity", text: "False", constant: true },
+          { text: 'b"x"', constant: true, value: "x", kind: "other" },
+          { name: "usedforsecurity", text: "False", constant: true, kind: "boolean" },
         ],
         kind: "method",
         name: "md5",
@@ -123,9 +131,9 @@ describe("calls (A-183)", () => {
         line: 5,
         column: 1,
         args: [
-          { text: "url", constant: false },
-          { name: "verify", text: "False", constant: true },
-          { text: "**opts", constant: false },
+          { text: "url", constant: false, kind: "identifier" },
+          { name: "verify", text: "False", constant: true, kind: "boolean" },
+          { text: "**opts", constant: false, kind: "other" },
         ],
         kind: "method",
         name: "get",
@@ -142,13 +150,13 @@ describe("calls (A-183)", () => {
       { callee: "run", line: 3, column: 16 },
       { callee: "User", line: 5, column: 8 },
     ]);
-    expect(json(calls(parse(source), "User"))).toEqual([{ callee: "User", line: 5, column: 8, args: [{ name: "name", text: '"a"', constant: true, value: "a" }], kind: "function", name: "User" }]);
+    expect(json(calls(parse(source), "User"))).toEqual([{ callee: "User", line: 5, column: 8, args: [{ name: "name", text: '"a"', constant: true, value: "a", kind: "string" }], kind: "function", name: "User" }]);
   });
 
   it("reports *args, skips comments and reads a generator argument", () => {
     expect(json(calls(parse("f(*args,  # spread\n  1)\ng(x for x in xs)\n")).map((call) => call.args))).toEqual([
-      [{ text: "*args", constant: false }, { text: "1", constant: true, value: 1 }],
-      [{ text: "(x for x in xs)", constant: false }],
+      [{ text: "*args", constant: false, kind: "other" }, { text: "1", constant: true, value: 1, kind: "number" }],
+      [{ text: "(x for x in xs)", constant: false, kind: "other" }],
     ]);
   });
 
@@ -242,7 +250,16 @@ describe("getDefinitions (A-185)", () => {
       "",
     ].join("\n");
     expect(json(getDefinitions(parse(source)))).toEqual([
-      { name: "get_user", kind: "function", async: true, decorators: ['router.get("/users/{id}")'], line: 7, column: 11 },
+      {
+        name: "get_user",
+        kind: "function",
+        async: true,
+        decorators: ['router.get("/users/{id}")'],
+        line: 7,
+        column: 11,
+        parameters: [{ name: "id", annotation: "int", kind: "positional-or-keyword" }],
+        nested: [],
+      },
       {
         name: "User",
         kind: "class",
@@ -250,19 +267,21 @@ describe("getDefinitions (A-185)", () => {
         bases: ["Base", "metaclass=Meta"],
         line: 12,
         column: 7,
+        attributes: [],
+        nested: [],
         methods: [
-          { name: "name", async: false, decorators: ["property"], line: 14, column: 9 },
-          { name: "save", async: true, decorators: [], line: 17, column: 15 },
+          { name: "name", async: false, decorators: ["property"], line: 14, column: 9, parameters: [{ name: "self", kind: "positional-or-keyword" }], nested: [] },
+          { name: "save", async: true, decorators: [], line: 17, column: 15, parameters: [{ name: "self", kind: "positional-or-keyword" }], nested: [] },
         ],
       },
     ]);
   });
 
-  it("leaves out definitions nested in a function, a class or a compound statement", () => {
+  it("leaves definitions nested in a function, a class or a compound statement out of the top level", () => {
     const source = "if TYPE_CHECKING:\n    class Hidden:\n        pass\n\nclass A:\n    class Inner:\n        pass\n    x = 1\n\ndef outer():\n    def inner():\n        pass\n";
-    expect(json(getDefinitions(parse(source)))).toEqual([
-      { name: "A", kind: "class", decorators: [], bases: [], methods: [], line: 5, column: 7 },
-      { name: "outer", kind: "function", async: false, decorators: [], line: 10, column: 5 },
+    expect(json(getDefinitions(parse(source))).map(({ name, kind }) => ({ name, kind }))).toEqual([
+      { name: "A", kind: "class" },
+      { name: "outer", kind: "function" },
     ]);
   });
 
@@ -342,5 +361,233 @@ describe("calls qualified (A-219)", () => {
 
   it("never writes a null or an undefined key for it", () => {
     expect(Object.keys(calls(parse("eval(s)\n"))[0]!)).toEqual(["callee", "line", "column", "args", "kind", "name"]);
+  });
+});
+
+describe("calls argument kind (A-220)", () => {
+  it("gives each positional, keyword and unpacked argument its kind and keeps the fields it had", () => {
+    const source = 'run("ls", cmd, 3, None, f"{u}", "a" + n, make(), *rest, mode="x", flag=True, **opts)\n';
+    expect(json(calls(parse(source), "run")[0]!.args)).toEqual([
+      { text: '"ls"', constant: true, value: "ls", kind: "string" },
+      { text: "cmd", constant: false, kind: "identifier" },
+      { text: "3", constant: true, value: 3, kind: "number" },
+      { text: "None", constant: true, kind: "null" },
+      { text: 'f"{u}"', constant: false, kind: "interpolated" },
+      { text: '"a" + n', constant: false, kind: "concatenation" },
+      { text: "make()", constant: false, kind: "call" },
+      { text: "*rest", constant: false, kind: "other" },
+      { name: "mode", text: '"x"', constant: true, value: "x", kind: "string" },
+      { name: "flag", text: "True", constant: true, kind: "boolean" },
+      { text: "**opts", constant: false, kind: "other" },
+    ]);
+  });
+
+  it.each([
+    ['"x" "y"', "string"],
+    ['"a" + "b"', "string"],
+    ['"n=%s" % n', "interpolated"],
+    ["-3", "number"],
+    ["(n)", "identifier"],
+    ["ALG", "identifier"],
+    ['b"x"', "other"],
+    ["user.name", "other"],
+    ["[1]", "other"],
+    ["k=3", "number"],
+    ["k=make()", "call"],
+    ["x for x in xs", "other"],
+  ])("classifies the argument %s as %s from its syntax alone", (argument, kind) => {
+    expect(calls(parse(`ALG = "md5"\nf(${argument})\n`), "f")[0]!.args[0]!.kind).toBe(kind as AssignmentValueKind);
+  });
+
+  it("classifies an argument the way getAssignments classifies a value", () => {
+    for (const value of ['"x"', "3", "None", "f(x)", "a.b", "[1]", '"a" + n', "n"]) {
+      const [assigned] = getAssignments(parse(`v = ${value}\n`));
+      expect(calls(parse(`f(${value})\n`), "f")[0]!.args[0]!.kind).toBe(assigned!.value.kind);
+    }
+  });
+});
+
+describe("getDefinitions parameters (A-224)", () => {
+  it("lists each parameter with its annotation, default and kind, and not the / or the bare *", () => {
+    const source = 'def f(a, b: int, /, c, d: str = "x", *args: int, e, h=1, **kw):\n    pass\n\n\ndef g(a, *, k=None):\n    pass\n\n\ndef h():\n    pass\n';
+    expect(json(getDefinitions(parse(source))).map((definition) => (definition as { parameters: unknown }).parameters)).toEqual([
+      [
+        { name: "a", kind: "positional-only" },
+        { name: "b", annotation: "int", kind: "positional-only" },
+        { name: "c", kind: "positional-or-keyword" },
+        { name: "d", annotation: "str", default: '"x"', kind: "positional-or-keyword" },
+        { name: "args", annotation: "int", kind: "var-positional" },
+        { name: "e", kind: "keyword-only" },
+        { name: "h", default: "1", kind: "keyword-only" },
+        { name: "kw", kind: "var-keyword" },
+      ],
+      [
+        { name: "a", kind: "positional-or-keyword" },
+        { name: "k", default: "None", kind: "keyword-only" },
+      ],
+      [],
+    ]);
+  });
+
+  it("lists the receiver of a method like any parameter, an untyped *args and a keyword-only one after *args", () => {
+    const [entry] = json(getDefinitions(parse("class A:\n    def f(self, *args, k=1): ...\n"))) as { methods: { parameters: unknown }[] }[];
+    expect(entry!.methods[0]!.parameters).toEqual([
+      { name: "self", kind: "positional-or-keyword" },
+      { name: "args", kind: "var-positional" },
+      { name: "k", default: "1", kind: "keyword-only" },
+    ]);
+  });
+
+  it("never writes a null for an absent annotation or default", () => {
+    expect(JSON.stringify(getDefinitions(parse("def f(a, b=1, c: int): ...\n")))).not.toContain("null");
+  });
+});
+
+describe("getDefinitions attributes (A-225)", () => {
+  it("lists the plain names that a statement of the class body assigns", () => {
+    const source = "class Config(Base):\n    debug = False\n    name: str\n    port: int = 8080\n    a = b = None\n    x, y = 1, 2\n    z += 1\n    k = 'v'\n\n    def run(self):\n        self.z = 1\n";
+    const [entry] = json(getDefinitions(parse(source))) as { attributes: unknown[] }[];
+    expect(entry!.attributes).toEqual([
+      { name: "debug", line: 2, column: 5, value: { kind: "boolean", text: "False" } },
+      { name: "name", annotation: "str", line: 3, column: 5 },
+      { name: "port", annotation: "int", line: 4, column: 5, value: { kind: "number", text: "8080" } },
+      { name: "a", line: 5, column: 5, value: { kind: "null", text: "None" } },
+      { name: "b", line: 5, column: 9, value: { kind: "null", text: "None" } },
+      { name: "k", line: 8, column: 5, value: { kind: "string", text: "'v'", string: "v" } },
+    ]);
+  });
+
+  it("leaves out what a method, a nested class, an if or a try assigns, and an attribute or a subscript target", () => {
+    const source = "class A:\n    class B:\n        inner = 1\n    if x:\n        cond = 1\n    try:\n        t = 1\n    except E:\n        pass\n    obj.attr = 1\n    items[0] = 1\n";
+    const [entry] = json(getDefinitions(parse(source))) as { attributes: unknown[] }[];
+    expect(entry!.attributes).toEqual([]);
+  });
+});
+
+describe("getDefinitions nested (A-226)", () => {
+  const source = [
+    "def outer(x):",
+    "    def inner(y):",
+    "        pass",
+    "    class Local:",
+    "        pass",
+    "    if x:",
+    "        def skipped():",
+    "            pass",
+    "",
+    "",
+    "class A:",
+    "    class B:",
+    "        def m(self):",
+    "            def helper():",
+    "                pass",
+    "    def n(self):",
+    "        pass",
+    "",
+  ].join("\n");
+
+  it("lists the definitions of a body on their parent, to any depth, and none at the top level", () => {
+    expect(json(getDefinitions(parse(source)))).toEqual([
+      {
+        name: "outer",
+        kind: "function",
+        async: false,
+        decorators: [],
+        line: 1,
+        column: 5,
+        parameters: [{ name: "x", kind: "positional-or-keyword" }],
+        nested: [
+          { name: "inner", kind: "function", async: false, decorators: [], line: 2, column: 9, parameters: [{ name: "y", kind: "positional-or-keyword" }], nested: [] },
+          { name: "Local", kind: "class", decorators: [], bases: [], line: 4, column: 11, attributes: [], nested: [], methods: [] },
+        ],
+      },
+      {
+        name: "A",
+        kind: "class",
+        decorators: [],
+        bases: [],
+        line: 11,
+        column: 7,
+        attributes: [],
+        nested: [
+          {
+            name: "B",
+            kind: "class",
+            decorators: [],
+            bases: [],
+            line: 12,
+            column: 11,
+            attributes: [],
+            nested: [],
+            methods: [
+              {
+                name: "m",
+                async: false,
+                decorators: [],
+                line: 13,
+                column: 13,
+                parameters: [{ name: "self", kind: "positional-or-keyword" }],
+                nested: [{ name: "helper", kind: "function", async: false, decorators: [], line: 14, column: 17, parameters: [], nested: [] }],
+              },
+            ],
+          },
+        ],
+        methods: [{ name: "n", async: false, decorators: [], line: 16, column: 9, parameters: [{ name: "self", kind: "positional-or-keyword" }], nested: [] }],
+      },
+    ]);
+  });
+
+  it("keeps a decorated nested definition with its decorators and the methods of a class out of its nested", () => {
+    const [entry] = json(getDefinitions(parse("class A:\n    @property\n    def p(self): ...\n    @dataclass\n    class B: ...\n"))) as { methods: { name: string }[]; nested: { name: string; decorators: string[] }[] }[];
+    expect(entry!.methods.map((method) => method.name)).toEqual(["p"]);
+    expect(entry!.nested.map(({ name, decorators }) => ({ name, decorators }))).toEqual([{ name: "B", decorators: ["dataclass"] }]);
+  });
+});
+
+describe("getImports absoluteModule (A-227)", () => {
+  const read = (source: string, path: string | undefined): { module: string; level: number; absoluteModule?: string }[] =>
+    json(getImports(parse(source, path === undefined ? undefined : { path }))).map(({ module, level, absoluteModule }) => ({ module, level, ...(absoluteModule !== undefined && { absoluteModule }) }));
+
+  it("resolves each relative import against the path of the file, taking the workspace root for the package root", () => {
+    const source = "from .models import User\nfrom . import utils\nfrom ..core import db\nfrom ...x import y\nfrom .. import z\nfrom .... import w\nimport os\nfrom app.db import *\n";
+    expect(read(source, "app/api/users.py")).toEqual([
+      { module: "models", level: 1, absoluteModule: "app.api.models" },
+      { module: "", level: 1, absoluteModule: "app.api" },
+      { module: "core", level: 2, absoluteModule: "app.core" },
+      { module: "x", level: 3, absoluteModule: "x" },
+      { module: "", level: 2, absoluteModule: "app" },
+      { module: "", level: 4 },
+      { module: "os", level: 0 },
+      { module: "app.db", level: 0 },
+    ]);
+  });
+
+  it("treats __init__.py like any other file of its directory", () => {
+    expect(read("from .m import a\n", "app/api/__init__.py")).toEqual([{ module: "m", level: 1, absoluteModule: "app.api.m" }]);
+  });
+
+  it.each([
+    ["m.py", "from .a import b", "a"],
+    ["m.py", "from . import b", undefined],
+    ["m.py", "from ..a import b", undefined],
+    ["my-app/m.py", "from .a import b", undefined],
+    ["class/m.py", "from .a import b", undefined],
+    ["./app/m.py", "from .a import b", "app.a"],
+  ])("%s with `%s` gives %j", (path, statement, expected) => {
+    expect(read(`${statement}\n`, path)[0]!.absoluteModule).toBe(expected);
+  });
+
+  it("gives none when the document was opened without a path, and never writes a null", () => {
+    expect(read("from .a import b\n", undefined)[0]!.absoluteModule).toBeUndefined();
+    expect(JSON.stringify(getImports(parse("from . import b\n", { path: "m.py" })))).not.toContain("null");
+  });
+
+  it("is reached through find() with the path the handle was opened on", async () => {
+    const { client } = makeSpyClient({ "pkg/mod.py": "from .m import a\n" });
+    let found: { absoluteModule?: string }[] = [];
+    await defineFactory<void>(async () => {
+      found = await python.find("pkg/mod.py").getImports();
+    })(undefined, { client });
+    expect(found.map((entry) => entry.absoluteModule)).toEqual(["pkg.m"]);
   });
 });
