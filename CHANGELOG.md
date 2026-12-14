@@ -6,6 +6,15 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## Next release
+
+- **Added**: `@pbuilder/sdk/go` reads `.go` files (architecture rules A-205 and A-212 to A-215).
+  `calls(callee?)` returns every call and every conversion written like one, `getImports()` every
+  import, and `getDeclarations()` every struct, interface, function and method declared at the top
+  level. The values follow the other dialects' read values. The parser is tree-sitter-go 0.25.0
+  compiled to WebAssembly, listed in the runner manifest, which now carries 41 records. The guides
+  are `docs/guides/go-dialect.md` and `docs/guides/go-queries.md`.
+
 ## 0.40.0
 
 ### The PHP dialect reads and edits PHP code

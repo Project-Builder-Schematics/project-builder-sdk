@@ -51,6 +51,7 @@ export const DIST_ASSETS: readonly ClosurePath[] = [
   "bounded-contexts/authoring/infrastructure/out/dialects/csharp/tree-sitter-c_sharp.wasm",
   "bounded-contexts/authoring/infrastructure/out/dialects/python/tree-sitter-python.wasm",
   "bounded-contexts/authoring/infrastructure/out/dialects/php/tree-sitter-php.wasm",
+  "bounded-contexts/authoring/infrastructure/out/dialects/go/tree-sitter-go.wasm",
 ];
 
 /** Copied beside DIST_ASSETS but not listed in the manifest: nothing loads them. */
@@ -58,6 +59,7 @@ export const DIST_NOTICES: readonly ClosurePath[] = [
   "bounded-contexts/authoring/infrastructure/out/dialects/csharp/tree-sitter-c_sharp.LICENSE",
   "bounded-contexts/authoring/infrastructure/out/dialects/python/tree-sitter-python.LICENSE",
   "bounded-contexts/authoring/infrastructure/out/dialects/php/tree-sitter-php.LICENSE",
+  "bounded-contexts/authoring/infrastructure/out/dialects/go/tree-sitter-go.LICENSE",
 ];
 
 /** A node of the closure graph. Paths are ALWAYS distRoot-relative, POSIX, no leading "./". */

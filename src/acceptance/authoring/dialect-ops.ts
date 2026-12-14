@@ -4,6 +4,7 @@ import * as angular from "../../dialects/angular/index.ts";
 import * as aspnet from "../../dialects/aspnet/index.ts";
 import * as csharp from "../../dialects/csharp/index.ts";
 import * as css from "../../dialects/css/index.ts";
+import * as go from "../../dialects/go/index.ts";
 import * as json from "../../dialects/json/index.ts";
 import * as msbuild from "../../dialects/msbuild/index.ts";
 import * as nestjs from "../../dialects/nestjs/index.ts";
@@ -22,6 +23,7 @@ const DIALECTS: Record<string, DialectModule> = {
   aspnet,
   csharp,
   css,
+  go,
   json,
   msbuild,
   nestjs,
@@ -283,6 +285,10 @@ export const DIALECT_OP_STEPS: readonly StepDefinition[] = [
   {
     phrase: 'the factory fails because the file "{path}" is not valid PHP',
     run: (world, [path]) => parseFailure(world, path as string, "php"),
+  },
+  {
+    phrase: 'the factory fails because the file "{path}" is not valid Go',
+    run: (world, [path]) => parseFailure(world, path as string, "go"),
   },
   {
     phrase: 'the factory fails because the file "{path}" is not valid XML',

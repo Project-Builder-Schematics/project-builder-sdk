@@ -1,0 +1,38 @@
+# go-dialect
+
+Objective: ship `@pbuilder/sdk/go` (queries for evaluation schematics first, then ops for generators), normative-first, rules A-205 to A-219.
+Branches: architecture `feat/go-dialect-rules` (worktree `project-builder-architecture-worktrees/go-dialect`), SDK `feat/go-dialect` (worktree `project-builder-sdk-worktrees/go-dialect`). Delivery: ask-on-risk. Runners: `bun test`, `bun run rules:designed`; architecture `bun run rules:check`, `bun run narrative:check`.
+
+## Specs
+
+- S1 — Why (L1): "positioning (\"deterministic guardrails\" must cover Go codebases), and Daniel needs to write evaluation schematics (validators) for Go, plus cover generators. Validators matter most, so queries ship first."
+- S2 — Mold (L1): "copy the C# dialect, it has exactly this shape." Rule `csharp-dialect.feature`; SDK `dialects/csharp/` (ast.ts loads the grammar wasm through `web-tree-sitter` 0.27.2), `src/dialects/csharp/index.ts`; docs `csharp-dialect.md`, `csharp-queries.md`; `test/conformance/csharp-conformance.test.ts`; publishing steps as in `odd/tasks/css-dialect.md` (exports, surface baselines, FIT-08 forbids an unpublished dialect).
+- S3 — Parallel safety (L1): "do NOT extract a shared tree-sitter base and do NOT edit `csharp/` or other dialects. Mirror the pattern inside your own `go/` folder." Shared files (package.json exports, README, CHANGELOG, surface baselines, RULES.md, the narrative chapter): "Keep your edits there minimal and expect to rebase." Rule IDs (L3): "Go (you) A-205..A-219".
+- S4 — Architecture (L1): "`go-dialect.feature` (files, arguments, targets, queries, ops, fail-closed), plus a review of the narrative chapter in the same PR (AGENTS.md)."
+- S5 — SDK delivery A, queries (L1): "`tree-sitter-go` WASM, `find` for `.go`, parse fail-closed, `getImports()` (grouped and single imports, aliases, `_` and `.` imports), `calls(callee?)`, `getDeclarations()` (structs with fields and tags, interfaces, funcs, methods with their receiver). Also `withTree` / `isValidGo` / `.modify()`, conformance tests and a queries guide. First check the grammar's .wasm ABI against web-tree-sitter 0.27.x."
+- S6 — SDK delivery B, ops (L1): "`addImport`, `addStructField`, `addFunction` / `addMethod`, with format preservation, idempotency and fail-closed before mutating. No `addBaseType`: Go interfaces are implicit."
+- S7 — Format (L1): "the expected format is gofmt's (tabs, grouped and sorted imports, aligned struct fields). An op that breaks gofmt leaves a diff nobody accepts, so define the format contract in the rule (e.g. the output equals what gofmt would print for the edited region, or document the limits)."
+- S8 — Docs site EN+ES, complete for end users (L1).
+- S9 — Scope (L2): "ship exactly the queries and ops listed in the brief, no more. ... If you find a needed op outside the list, log it in your feature doc as a follow-up and don't build it."
+- S10 — House rules (L1): worktrees only; prose through the humanizer; artifacts in English; push, PRs and publishing stay Daniel's.
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+|----|-------|-------|--------|--------|
+| T1 | S3, S4, S7 | inline (architecture worktree) | done — rules A-205..A-215, rules:check, bun test 101/101, narrative:check green; 26/26 Go docstrings pass gofmt -l | arch 9729a53 |
+| T2 | S2, S5 | delegated writer (context backstop: parent holds the rules work) | done — RED (module missing, 0/3) then go tests + conformance 36/36; tsc clean; rules:implemented 757/757; designed: A-205 go.mod, A-212..A-215 pass; fitness fails only FIT-42N x3, fit-52 (estimated go entry 20651, re-measure on CI Bun 1.3.14), FIT-40 | (this commit) |
+| T3 | S2, S6, S7 | delegated writer after T2 (same files as T2, so sequential; context backstop) | pending | |
+| T4 | S8 | pending (docs repo worktree) | pending | |
+
+## Follow-ups (out of scope, S9)
+
+## Log
+
+- L1 (2026-12-14, peer session "AST para Python, PHP y Go" on Daniel's behalf): "New feature for you: add a Go dialect to the SDK (`@pbuilder/sdk/go`). arch-1 is doing Python and arch-2 PHP in parallel." Full brief quoted in S1-S8, S10.
+- L2 (2026-12-14, peer): "Scope confirmed by Daniel: ship exactly the queries and ops listed in the brief, no more. More validator queries and generator ops come in a later round, after all three dialects are implemented. If you find a needed op outside the list, log it in your feature doc as a follow-up and don't build it."
+- L3 (2026-12-14, peer): "Rule ID blocks ... Python takes A-175..A-189, PHP A-190..A-204, Go (you) A-205..A-219. Gaps inside a block are fine."
+- L4 (2026-12-14): research. tree-sitter-go 0.25.0 (npm, MIT, integrity sha512-APBc/Dq3…a2tw== verified) ships `tree-sitter-go.wasm` (217182 bytes, sha256 9504573f…aee7), ABI 15; web-tree-sitter 0.27.2 loads it under Bun and parses grouped, aliased, `_` and `.` imports, struct tags, interfaces, generics and methods without ERROR. Its npm install runs node-gyp-build, so the wasm is vendored like C#'s. The grammar parses `Map[int, string](x)` and `[]byte(s)` as conversions, not calls. gofmt 1.x (local) confirms: blank lines, comment lines, embedded fields and multi-line fields break an alignment section; a trailing comment is a column; imports sort by path within a blank-line group; `struct{ A int; B string }` expands.
+- L5 (2026-12-14): T1 decisions written into the rule (peer's brief left them open): format contract = gofmt-clean in, gofmt-clean out, with section realignment for struct fields (A-207); `addImport(path, { name? })` sorts into the first group of its kind, std or not, and leaves `import "C"` alone (A-208); `addStructField(typeName, name, type, { tag? })` (A-209); Go forbids redeclaration, so a different function or method of the same name rejects, `init` excepted (A-210, A-211); `addMethod(typeName, source)` places after the type's last method, else after the type, else at the end (A-211); `calls` has no `typeArguments` (the grammar cannot tell `F[T](x)` from an index) and reports conversions (A-213); `getDeclarations` reports struct, interface, func and method only (A-215). Runner manifest scenario (sdk-root.feature R-11 area) now lists `go`.
+- L6 (2026-12-14, peer relaying Daniel): "Daniel confirms all six Go decisions as you described them: the addImport grouping that never touches import "C", addStructField with its signature, where addMethod places a method, rejecting a redeclared func/method (init excepted), calls without typeArguments that reports conversions, and getDeclarations limited to struct/interface/func/method." Follow-ups: "1. The brief scoped addFunction/addMethod, but your status lists only addMethod. Confirm addFunction is still in delivery B, or tell me why you dropped it. 2. A forbidden-call validator built on calls() will see conversions such as []byte(s) as calls. State this in the queries guide, with a short example of how to filter them out." Answer: addFunction stays (A-210, T3). Item 2 was sent to the T2 writer for go-queries.md: filter type-literal callees and predeclared type names, and state that a conversion to a named type (UserID(x)) can't be told apart from a call.
+- L7 (2026-12-14): T2 writer report. The conformance kit opens an empty file with every dialect (A-11), which contradicted A-205 ("a file without a package clause"). Rule fixed in architecture 7d57e8c (an empty file parses; text without a package clause still fails); SDK pin moved to 7d57e8c. The "not valid Go syntax" scenario applies addImport, so it passes only once T3 lands. Writer follow-up ideas (out of scope, S9): a `calls` option that excludes conversions; `getConstants`.

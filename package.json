@@ -132,6 +132,11 @@
       "types": "./dist/dialects/php/index.d.ts",
       "import": "./dist/dialects/php/index.js",
       "default": "./dist/dialects/php/index.js"
+    },
+    "./go": {
+      "types": "./dist/dialects/go/index.d.ts",
+      "import": "./dist/dialects/go/index.js",
+      "default": "./dist/dialects/go/index.js"
     }
   },
   "scripts": {

@@ -5,6 +5,7 @@ import * as angular from "../../src/dialects/angular/index.ts";
 import * as json from "../../src/dialects/json/index.ts";
 import * as yaml from "../../src/dialects/yaml/index.ts";
 import * as css from "../../src/dialects/css/index.ts";
+import * as go from "../../src/dialects/go/index.ts";
 import * as csharp from "../../src/dialects/csharp/index.ts";
 import * as python from "../../src/dialects/python/index.ts";
 import * as aspnet from "../../src/dialects/aspnet/index.ts";
@@ -24,6 +25,7 @@ import * as reactAst from "../../src/bounded-contexts/authoring/infrastructure/o
 import * as jsonAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/json/ast.ts";
 import * as yamlAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/yaml/ast.ts";
 import * as cssAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/css/ast.ts";
+import * as goAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/ast.ts";
 import * as csharpAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/csharp/ast.ts";
 import * as pythonAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.ts";
 import * as msbuildAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/msbuild/ast.ts";
@@ -66,6 +68,22 @@ const staleNode = {
   seed: "export function main() {}\n",
   keep: (ast: unknown) => (ast as import("ts-morph").SourceFile).getFunctionOrThrow("main"),
   use: (node: unknown) => void (node as import("ts-morph").FunctionDeclaration).rename("primary"),
+};
+
+const goLibraryExercise = {
+  path: "library.go",
+  seed: "package a\n\nfunc old() {}\n",
+  expect: "package a\n\nfunc renamed() {}\n",
+  modify(ast: unknown, library: typeof webTreeSitter) {
+    const doc = ast as go.GoDocument;
+    const parser = new library.Parser();
+    parser.setLanguage(go.language);
+    const tree = parser.parse(doc.text);
+    if (tree === null || tree.rootNode.hasError) throw new Error("library does not recognize the adapter AST");
+    const name = tree.rootNode.descendantsOfType("identifier").find((node) => node.text === "old")!;
+    doc.text = `${doc.text.slice(0, name.startIndex)}renamed${doc.text.slice(name.endIndex)}`;
+    tree.delete();
+  },
 };
 
 const csharpLibraryExercise = {
@@ -181,6 +199,14 @@ export const DIALECT_MODULES = [
     dialect: defineDialect({ extensions: [".cs"], ast: csharpAst, ops: {} }),
     samples: ["var builder = WebApplication.CreateBuilder(args);\nvar app = builder.Build();\n"],
     libraryExercise: { ...csharpLibraryExercise, path: "library.cs" },
+  },
+  {
+    entrypoint: "src/dialects/go/index.ts", specifier: "web-tree-sitter",
+    adapter: new URL("../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/ast.ts", import.meta.url),
+    module: go, expectedAstLibrary: webTreeSitter,
+    dialect: defineDialect({ extensions: [".go"], ast: goAst, ops: {} }),
+    samples: ['package shop\n\nimport "fmt"\n\ntype A struct{}\n'],
+    libraryExercise: goLibraryExercise,
   },
   {
     entrypoint: "src/dialects/msbuild/index.ts", specifier: "saxes",

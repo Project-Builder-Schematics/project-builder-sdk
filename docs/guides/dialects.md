@@ -5,7 +5,7 @@ this JSX element" — **dialects** provide structured, AST-aware operations for 
 type: see [authoring a dialect](./authoring-a-dialect.md) for the full story. The SDK
 ships these: `@pbuilder/sdk/typescript`, `@pbuilder/sdk/react`, `@pbuilder/sdk/nestjs`,
 `@pbuilder/sdk/angular`, `@pbuilder/sdk/json`, `@pbuilder/sdk/yaml`, `@pbuilder/sdk/css`,
-`@pbuilder/sdk/csharp`, `@pbuilder/sdk/aspnet`, `@pbuilder/sdk/msbuild`, `@pbuilder/sdk/python`, and `@pbuilder/sdk/php`.
+`@pbuilder/sdk/csharp`, `@pbuilder/sdk/aspnet`, `@pbuilder/sdk/msbuild`, `@pbuilder/sdk/python`, `@pbuilder/sdk/php`, and `@pbuilder/sdk/go`.
 
 A dialect's entry point is its own `find(path)`: it opens a **coalescing, awaitable
 handle**. Every op you chain mutates the same live AST, and the handle serializes to
@@ -270,6 +270,22 @@ with its attributes, parents, traits and members. `.modify(fn)` exposes
 [web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/master/lib/binding_web) and the
 PHP `language`. See [the PHP dialect guide](./php-dialect.md) and
 [reading PHP with queries](./php-queries.md).
+
+### `@pbuilder/sdk/go`
+
+Reads `.go` files for evaluation schematics. The queries `calls(callee)`, `getImports()` and
+`getDeclarations()` return plain data and leave the file as it is. This release has no ops that
+edit a Go file.
+
+```ts
+import * as go from "@pbuilder/sdk/go";
+
+const hashes = await go.find("internal/hash/hash.go").calls("md5.New");
+```
+
+`.modify(fn)` exposes [web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/master/lib/binding_web)
+and the Go `language`. See [the Go dialect guide](./go-dialect.md) and
+[reading Go with queries](./go-queries.md).
 
 ### `@pbuilder/sdk/nestjs`
 

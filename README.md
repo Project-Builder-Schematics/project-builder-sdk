@@ -122,7 +122,7 @@ take it from there.
   plus `find().read()`, `glob` and `scaffold` for whole folders of templates.
 - A template language with `{= =}` delimiters and pipes such as `dasherize` and `classify`.
 - Dialects that edit code by its syntax tree: TypeScript, React, NestJS, Angular, JSON, YAML,
-  CSS, C#, ASP.NET, MSBuild, Python and PHP.
+  CSS, C#, ASP.NET, MSBuild, Python, PHP and Go.
 - Typed inputs and results generated from `schema.json`.
 - A test harness that runs a factory in memory.
 

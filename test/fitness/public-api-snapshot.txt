@@ -641,6 +641,14 @@
 ./css getDeclaration function: (root: Root, target: CssTarget, property: string) => { value: string; important: boolean; } | undefined
 ./css getRules function: (root: Root) => CssRule[]
 ./css glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", Root, CssOps>[]>
+./go astLibrary namespace: typeof import("web-tree-sitter")
+./go find function: (path: string) => Handle<"found", GoDocument, GoOps>
+./go glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", GoDocument, GoOps>[]>
+./go GoDocument interface: GoDocument
+  .text: string
+./go isValidGo function: (text: string) => boolean
+./go language const: Language
+./go withTree function: <T>(text: string, fn: (root: Node) => T) => T
 ./csharp astLibrary namespace: typeof import("web-tree-sitter")
 ./csharp CsharpDocument interface: CsharpDocument
   .text: string
@@ -966,6 +974,11 @@ reachable CssTarget@ops interface: CssTarget
   .selector?: string | undefined
   .atRule?: string | undefined
   .params?: string | undefined
+reachable DeclarationEntry@queries type: { kind: "struct"; name: string; fields: FieldEntry[]; line: number; column: number; } | { kind: "interface"; name: string; methods: MethodSpecEntry[]; embeds: string[]; line: number; column: number; } | { kind: "func"; name: string; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; } | { kind: "method"; name: string; receiver: { name?: string; type: string; pointer: boolean; }; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; }
+  .kind: "struct" | "interface" | "method" | "func"
+  .name: string
+  .line: number
+  .column: number
 reachable DeclarationOptions@ops type: { export?: boolean; }
   .export?: boolean | undefined
 reachable DefinitionEntry@queries type: ClassEntry | FunctionEntry
@@ -1037,6 +1050,13 @@ reachable ExtensionRouter@define-dialect interface: ExtensionRouter<M>
   .extensions: readonly (keyof M & string)[]
   .find: <P extends string>(path: P) => RoutedHandle<M, P>
   .glob: <P extends string>(pattern: P, options?: GlobOptions) => Promise<GlobbedHandle<M, P>[]>
+reachable FieldEntry@queries type: { name: string; type: string; tag?: string; embedded: boolean; line: number; column: number; }
+  .name: string
+  .type: string
+  .tag?: string | undefined
+  .embedded: boolean
+  .line: number
+  .column: number
 reachable FoundHandle@handle-state interface: FoundHandle
   .remove: () => void
   .path: string
@@ -1064,6 +1084,12 @@ reachable GlobOptions@define-dialect interface: GlobOptions
   .ignore?: readonly string[] | undefined
 reachable GlobbedHandle@define-dialect type: [LongestKey<MatchingKey<M, P>>] extends [never] ? RouteHandle<M, keyof M & string> : RoutedHandle<M, P>
   .extension: (keyof M & string) | LongestKey<MatchingKey<M, P>> | (keyof M & P)
+reachable GoDocument@ast interface: GoDocument
+  .text: string
+reachable GoOps@pack type: { calls: Query<GoDocument, [callee?: string], ReturnType<typeof calls>>; getImports: Query<GoDocument, [], ReturnType<typeof getImports>>; getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>; }
+  .calls: Query<GoDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .getImports: Query<GoDocument, [], import("…/queries").ImportEntry[]>
+  .getDeclarations: Query<GoDocument, [], import("…/queries").DeclarationEntry[]>
 reachable GuardKind@queries type: "canActivate" | "canActivateChild" | "canDeactivate" | "canMatch" | "canLoad"
 reachable Handle@define-dialect type: ReadOps & DialectWriteOps<Ast, Ops> & { modify(fn: (ast: Ast) => void): Edited<Ast, Ops>; inspect<R>(fn: (ast: Ast) => R): Promise<Awaited<R>>; } & OpMethods<Ast, Ops> & (State extends "found" ? { remove(): void; } : {}) & PromiseLike<void>
   .path: string
@@ -1339,6 +1365,12 @@ reachable MethodEntry@queries type: { name: string; async: boolean; decorators: 
   .decorators: string[]
   .line: number
   .column: number
+reachable MethodSpecEntry@queries type: { name: string; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; }
+  .name: string
+  .parameters: ParameterEntry[]
+  .results: ParameterEntry[]
+  .line: number
+  .column: number
 reachable ModuleEntry@queries type: { className: string; line: number; column: number; providers: PlacedValue[]; controllers: PlacedValue[]; imports: PlacedValue[]; exports: PlacedValue[]; }
   .className: string
   .line: number
@@ -1412,6 +1444,9 @@ reachable PackageReferenceEntry@queries type: { name: string; version?: string; 
   .conditional: boolean
   .line: number
   .column: number
+reachable ParameterEntry@queries type: { name?: string; type: string; }
+  .name?: string | undefined
+  .type: string
 reachable PathSegment@array-element type: string | Readonly<Record<string, string>>
   .toString: (() => string) | (() => string)
   .charAt: string | ((pos: number) => string)
