@@ -139,7 +139,7 @@ describe("FIT-14 — package surface guard (baseline diff)", () => {
 
   it("REQ-FPS-02.1: exports map is EXACTLY the fifteen authorized entries, no more, no less", () => {
     expect(Object.keys(pkgJson.exports).sort()).toEqual(
-      [".", "./commons", "./conformance", "./dialect", "./testing", "./typescript", "./react", "./json", "./nestjs", "./angular", "./yaml", "./css", "./csharp", "./aspnet", "./msbuild"].sort()
+      [".", "./commons", "./conformance", "./dialect", "./testing", "./typescript", "./react", "./json", "./nestjs", "./angular", "./yaml", "./css", "./csharp", "./aspnet", "./msbuild", "./python"].sort()
     );
   });
 

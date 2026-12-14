@@ -1,6 +1,6 @@
 {
   "name": "@pbuilder/sdk",
-  "version": "0.38.2",
+  "version": "0.39.0",
   "description": "The public TypeScript/Bun authoring layer for Project Builder schematics. Authors file mutations (create, replaceContent, remove, rename, move, copy, copyIn), lowers them to IR, and talks to the Project Builder engine over framed stdio (see docs/engine-sdk-wire-spec.md).",
   "license": "MIT",
   "type": "module",
@@ -122,6 +122,11 @@
       "types": "./dist/dialects/msbuild/index.d.ts",
       "import": "./dist/dialects/msbuild/index.js",
       "default": "./dist/dialects/msbuild/index.js"
+    },
+    "./python": {
+      "types": "./dist/dialects/python/index.d.ts",
+      "import": "./dist/dialects/python/index.js",
+      "default": "./dist/dialects/python/index.js"
     }
   },
   "scripts": {

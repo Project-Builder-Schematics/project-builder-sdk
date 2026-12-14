@@ -7,6 +7,7 @@ import * as css from "../../dialects/css/index.ts";
 import * as json from "../../dialects/json/index.ts";
 import * as msbuild from "../../dialects/msbuild/index.ts";
 import * as nestjs from "../../dialects/nestjs/index.ts";
+import * as python from "../../dialects/python/index.ts";
 import * as react from "../../dialects/react/index.ts";
 import * as typescript from "../../dialects/typescript/index.ts";
 import * as yaml from "../../dialects/yaml/index.ts";
@@ -23,6 +24,7 @@ const DIALECTS: Record<string, DialectModule> = {
   json,
   msbuild,
   nestjs,
+  python,
   react,
   typescript,
   yaml,
@@ -271,6 +273,10 @@ export const DIALECT_OP_STEPS: readonly StepDefinition[] = [
   {
     phrase: 'the factory fails because the file "{path}" is not valid C#',
     run: (world, [path]) => parseFailure(world, path as string, "csharp"),
+  },
+  {
+    phrase: 'the factory fails because the file "{path}" is not valid Python',
+    run: (world, [path]) => parseFailure(world, path as string, "python"),
   },
   {
     phrase: 'the factory fails because the file "{path}" is not valid XML',

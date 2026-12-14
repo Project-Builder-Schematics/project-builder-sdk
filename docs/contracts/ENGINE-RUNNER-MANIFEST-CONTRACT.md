@@ -120,6 +120,12 @@ If any of these has changed on your side, tell us — several of them are load-b
 > following it; that is defence in depth, and the engine's `copyIn` read gate (no-follow plus the
 > link fence) stays the authority at commit time.
 
+> **SDK note, 2026-12-14 (the Python grammar is listed).** The manifest carries one more record,
+> `dist/bounded-contexts/authoring/infrastructure/out/dialects/python/tree-sitter-python.wasm`, which
+> the `python` dialect reads by path as the `csharp` dialect reads its grammar. The generator appends
+> it from `DIST_ASSETS` next to the C# grammar, so R-3 treats a root without it as incomplete and R-7
+> verifies it. The record shape, ordering and algorithm are unchanged.
+
 > **SDK note, 2026-11-28 (evaluation factories).** The closure is now **31 `.js` files**, so the
 > manifest carries **33 records** with the C# grammar and `package.json`. The new files are
 > `bounded-contexts/authoring/domain/valueobjects/findings.js`,

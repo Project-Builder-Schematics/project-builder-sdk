@@ -75,6 +75,11 @@
       "types": "./dist/dialects/msbuild/index.d.ts",
       "import": "./dist/dialects/msbuild/index.js",
       "default": "./dist/dialects/msbuild/index.js"
+    },
+    "./python": {
+      "types": "./dist/dialects/python/index.d.ts",
+      "import": "./dist/dialects/python/index.js",
+      "default": "./dist/dialects/python/index.js"
     }
   },
   "dependencies": {
@@ -288,6 +293,16 @@
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/nestjs/ops.js",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/nestjs/queries.d.ts",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/nestjs/queries.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/index.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/index.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/pack.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/pack.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/queries.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/queries.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/tree-sitter-python.LICENSE",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/tree-sitter-python.wasm",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/react/ast.d.ts",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/react/ast.js",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/react/index.d.ts",
@@ -397,6 +412,8 @@
     "dist/dialects/msbuild/index.js",
     "dist/dialects/nestjs/index.d.ts",
     "dist/dialects/nestjs/index.js",
+    "dist/dialects/python/index.d.ts",
+    "dist/dialects/python/index.js",
     "dist/dialects/react/index.d.ts",
     "dist/dialects/react/index.js",
     "dist/dialects/typescript/index.d.ts",
