@@ -26,6 +26,8 @@ parser.setLanguage(language);
  */
 export interface PythonDocument {
   text: string;
+  /** The workspace path of the file, when it was opened from one; `getImports` resolves relative imports against it. */
+  path?: string;
 }
 
 const hadBom = new WeakSet<PythonDocument>();
@@ -112,8 +114,8 @@ export function isValidPython(text: string): boolean {
  * Wraps `source` in a `PythonDocument`, throwing when it is not valid Python 3 syntax. An error
  * that is not a syntax error, such as an undefined name, parses.
  */
-export function parse(source: string): PythonDocument {
-  const doc: PythonDocument = { text: source.startsWith(BOM) ? source.slice(BOM.length) : source };
+export function parse(source: string, options?: { readonly path: string }): PythonDocument {
+  const doc: PythonDocument = { text: source.startsWith(BOM) ? source.slice(BOM.length) : source, ...(options !== undefined && { path: options.path }) };
   if (!isValidPython(doc.text)) throw syntaxError("Python", withTree(doc.text, firstSyntaxError));
   if (source.startsWith(BOM)) hadBom.add(doc);
   return doc;

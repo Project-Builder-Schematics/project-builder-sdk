@@ -1,8 +1,8 @@
 # The Python dialect
 
 `@pbuilder/sdk/python` reads and edits `.py` files. Four queries read calls, assignments,
-imports and definitions for evaluators that check Python code, and four named ops add imports,
-base classes, class members and functions for schematics that generate it. In Python, indentation is syntax, so an op
+imports and definitions for evaluators that check Python code, and five named ops add imports,
+base classes, class members, functions and parameters for schematics that generate it. In Python, indentation is syntax, so an op
 writes each new line at the indentation its block already uses and refuses any edit that would
 leave the file invalid.
 
@@ -58,6 +58,8 @@ refused as invalid.
   are refused.
 - A member `source` is written as given and trusted as factory code, but it must parse as exactly
   one function, class or assignment. A decorated function or class counts as one.
+- A parameter `type` or `default` is source that parses as exactly one expression. `int, str` and
+  `1 +` are refused.
 
 These checks run before any other, so an invalid value rejects even where the op would leave the
 file as it is.
@@ -124,6 +126,43 @@ await python.find("app/util.py").addFunction("def double(n):\n    return n * 2")
 // util.py now ends with: a blank line, then def double(n): ...
 ```
 
+### `addParameter(target, name, { type?, default?, position? })`
+
+Adds the parameter `name` to one function. `target` is a function name, `"f"`, for a function
+defined by a statement of the module itself, or `"Class.method"` for a function defined by a
+statement of the body of a top-level class. Async and decorated functions count. A method is never a
+target of `"f"`, a function nested in another function, a block or a class is never a target, and a
+target that matches no function or several rejects.
+
+The parameter is written `name`, `name: type`, `name=default` or `name: type = default`, with spaces
+around `=` only when there is an annotation. Parameters on one line are separated by `, `. When the
+list has one parameter to a line, the new one gets a line of its own at the same indentation, and
+the trailing comma the list has stays. Decorators, the return annotation and the body are not
+changed.
+
+A parameter of the same name with the same annotation and default, ignoring whitespace, leaves the
+file as it is, whatever `position` says. One that differs, a `*args` or `**kwargs` of that name
+included, rejects.
+
+`position` is `"end"`, the default, or `"before:<name>"`. `"end"` writes the parameter after the last
+positional-only or positional-or-keyword parameter, and after the `/` when that follows it, so it
+lands before `*`, `*args`, keyword-only parameters and `**kwargs`. With none of those parameters it
+goes first. `"before:<name>"` writes it immediately before the parameter of that name, which can be
+any parameter written without its stars. The new parameter takes the kind of the place it lands in,
+so one written before a bare `*` or after `*args` is keyword-only.
+
+An insertion rejects when it would leave a parameter without a default after one with a default among
+the positional parameters. It also rejects when it would displace the receiver of a method, which is
+the first parameter unless the method is decorated with `staticmethod`: `"before:self"` rejects, and
+so does a method with no positional first parameter, such as `def f():`, because the new parameter
+would become its receiver. A function of the module has no receiver, so `self` is an ordinary
+parameter there.
+
+```ts
+await python.find("app/service.py").addParameter("Service.run", "timeout", { type: "float", default: "30.0" });
+// def run(self, job) -> def run(self, job, timeout: float = 30.0)
+```
+
 ## Format preservation
 
 An op changes only the bytes it must; an unedited file is byte-identical. Inserted lines take the
@@ -143,9 +182,11 @@ file left as it is.
 ## Queries
 
 Four queries read the file and leave it as it is: `calls(callee?)` the calls with their
-arguments, kind, receiver and qualified name, `getAssignments()` the assignments of variables,
-attributes and string keys with the kind of their value, `getImports()` the imports with their
-modules and bindings, and `getDefinitions()` the top-level functions and classes. See [reading Python with queries](./python-queries.md) for the
+arguments, their kinds, the call kind, receiver and qualified name, `getAssignments()` the
+assignments of variables, attributes and string keys with the kind of their value, `getImports()`
+the imports with their modules, bindings and, for a relative import, its absolute module, and
+`getDefinitions()` the top-level functions and classes with their parameters, class attributes and
+nested definitions. See [reading Python with queries](./python-queries.md) for the
 shapes.
 
 ## The escape hatch: `.modify(fn)`

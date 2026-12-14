@@ -1,14 +1,23 @@
 import type { Node } from "web-tree-sitter";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import { isValidPython, withTree, type PythonDocument } from "./ast.ts";
-import { assertBase, assertFunction, assertIdentifier, assertMember, assertModule, assertOptions, compact } from "./names.ts";
-import { definitionsIn } from "./queries.ts";
+import { assertBase, assertFunction, assertIdentifier, assertMember, assertModule, assertOptions, assertTarget, compact, isIdentifier } from "./names.ts";
+import { decoratorsOf, definitionsIn, parameterSlots } from "./queries.ts";
 
 export interface ImportOptions {
   /** Writes `from module import name` instead of `import module`. */
   name?: string;
   /** Adds `as alias` to the import. */
   alias?: string;
+}
+
+export interface ParameterOptions {
+  /** The annotation of the parameter, as source that parses as one expression. */
+  type?: string;
+  /** The default value of the parameter, as source that parses as one expression. */
+  default?: string;
+  /** `"end"` (the default) or `"before:<name>"`, a parameter of the function. */
+  position?: string;
 }
 
 export interface BaseClassOptions {
@@ -32,11 +41,11 @@ const indentAt = (text: string, index: number): string => /^[ \t]*/.exec(text.sl
 /** Whether only whitespace precedes `node` on its line. */
 const startsLine = (text: string, node: Node): boolean => /^[ \t\f]*$/.test(text.slice(lineStart(text, node.startIndex), node.startIndex));
 
-/** Where code inserted after `node` goes: past a comment that ends the node's line, so the comment stays with it. */
-function endOf(text: string, node: Node): number {
-  const newline = text.indexOf("\n", node.endIndex);
-  const rest = text.slice(node.endIndex, newline === -1 ? text.length : newline).replace(/\r$/, "");
-  return /^\s*#.*$/.test(rest) ? node.endIndex + rest.length : node.endIndex;
+/** Where code inserted after `index` goes: past a comment that ends the line, so the comment stays with it. */
+function endOf(text: string, index: number): number {
+  const newline = text.indexOf("\n", index);
+  const rest = text.slice(index, newline === -1 ? text.length : newline).replace(/\r$/, "");
+  return /^\s*#.*$/.test(rest) ? index + rest.length : index;
 }
 
 const statementsOf = (container: Node): Node[] => container.namedChildren.filter((child) => child.type !== "comment");
@@ -172,7 +181,7 @@ function planImport(text: string, op: string, module: string, options: ImportOpt
     if (module === "__future__") return placeFuture(text, statements, line, eol);
     const last = imports.at(-1);
     if (last !== undefined) {
-      const at = endOf(text, last);
+      const at = endOf(text, last.endIndex);
       return splice(text, at, at, eol + line);
     }
     const docstring = docstringOf(statements);
@@ -219,7 +228,7 @@ function mergeInto(text: string, imports: Node[], module: string, clause: string
 function placeFuture(text: string, statements: Node[], line: string, eol: string): string {
   const futures = statements.filter((statement) => statement.type === "future_import_statement");
   if (futures.length > 0) {
-    const at = endOf(text, futures.at(-1)!);
+    const at = endOf(text, futures.at(-1)!.endIndex);
     return splice(text, at, at, eol + line);
   }
   const docstring = docstringOf(statements);
@@ -319,10 +328,10 @@ export function addMember(ast: PythonDocument, className: string, source: string
     let blank: number;
     if (previous === undefined) blank = code.includes("\n") ? 1 : 0;
     else {
-      const gap = opened.slice(endOf(opened, previous), lineStart(opened, last.startIndex)).split("\n").slice(1, -1);
+      const gap = opened.slice(endOf(opened, previous.endIndex), lineStart(opened, last.startIndex)).split("\n").slice(1, -1);
       blank = gap.filter((line) => line.trim() === "").length;
     }
-    const at = endOf(opened, last);
+    const at = endOf(opened, last.endIndex);
     return splice(opened, at, at, eol.repeat(blank + 1) + indentCode(code, indent, eol));
   });
   commit(ast, op, next);
@@ -345,6 +354,127 @@ export function addFunction(ast: PythonDocument, source: string): void {
     if (ast.text === "") return written + eol;
     const tail = /(\r?\n)*$/.exec(ast.text)![0];
     return ast.text.slice(0, ast.text.length - tail.length) + eol + eol + written + tail;
+  });
+  commit(ast, op, next);
+}
+
+/** `value` as source that parses as exactly one expression in the position `probe` builds, or a rejection of `options`. */
+function assertExpression(op: string, field: "type" | "default", value: unknown): string {
+  const refusal = dialectError(`${op} — \`options\` must hold \`${field}\` as source that parses as one expression`);
+  if (typeof value !== "string") throw refusal;
+  const written = value.trim();
+  const source = field === "type" ? `def _(x: ${written}):\n    pass\n` : `def _(x=${written}):\n    pass\n`;
+  const single =
+    written.length > 0 &&
+    isValidPython(source) &&
+    withTree(source, (root) => {
+      const parameters = parameterSlots(root.namedChildren[0]!);
+      const only = parameters.length === 1 && parameters[0]!.separator === undefined ? parameters[0]!.parameter : undefined;
+      return (field === "type" ? only?.annotation : only?.default) === written;
+    });
+  if (!single) throw refusal;
+  return written;
+}
+
+function assertPosition(op: string, value: unknown): string | undefined {
+  if (value === undefined || value === "end") return undefined;
+  const named = typeof value === "string" && value.startsWith("before:") ? value.slice("before:".length) : undefined;
+  if (named === undefined || !isIdentifier(named)) {
+    throw dialectError(`${op} — \`options\` must hold a \`position\` that is "end" or "before:<name>", with the name of a parameter`);
+  }
+  return named;
+}
+
+const sameText = (a: string | undefined, b: string | undefined): boolean => (a === undefined ? b === undefined : b !== undefined && compact(a) === compact(b));
+
+/** The one function that `target` names: `f` at the top level of the module, or `Class.method` in the body of a top-level class. */
+function findFunction(root: Node, op: string, target: string): { node: Node; decorated: Node | null; method: boolean } {
+  const [first, second] = target.split(".") as [string, string | undefined];
+  const container = second === undefined ? root : findClass(root, op, first).childForFieldName("body")!;
+  const matches = definitionsIn(container, FUNCTIONS).filter(({ node }) => node.childForFieldName("name")!.text === (second ?? first));
+  if (matches.length !== 1) {
+    const why = matches.length === 0 ? "names no function" : `names ${matches.length} functions; edit them with .modify()`;
+    throw dialectError(`${op}(${JSON.stringify(target)}) — \`${target}\` ${why}`);
+  }
+  return { ...matches[0]!, method: second !== undefined };
+}
+
+/**
+ * Writes the parameter `name` into the function that `target` names, at the end of the ordinary
+ * parameters or before the one `options.position` names (A-221 to A-223). An identical parameter
+ * changes nothing; one of the same name that differs, an insertion that breaks the order Python
+ * requires and one that displaces the receiver of a method reject.
+ */
+export function addParameter(ast: PythonDocument, target: string, name: string, options?: ParameterOptions): void {
+  const op = "addParameter";
+  assertTarget(op, "target", target);
+  assertIdentifier(op, "name", name);
+  const opts = assertOptions(op, options, ["type", "default", "position"]);
+  const annotation = opts.type === undefined ? undefined : assertExpression(op, "type", opts.type);
+  const value = opts.default === undefined ? undefined : assertExpression(op, "default", opts.default);
+  const before = assertPosition(op, opts.position);
+  const written = `${name}${annotation === undefined ? "" : `: ${annotation}`}${value === undefined ? "" : annotation === undefined ? `=${value}` : ` = ${value}`}`;
+  const eol = lineEnding(ast.text);
+  const reject = (why: string): never => {
+    throw dialectError(`${op}(${JSON.stringify(target)}, ${JSON.stringify(name)}) — ${why}`);
+  };
+
+  const next = withTree(ast.text, (root) => {
+    const { node, decorated, method } = findFunction(root, op, target);
+    const slots = parameterSlots(node);
+    const present = slots.find((slot) => slot.separator === undefined && slot.parameter.name === name);
+    if (present !== undefined && present.separator === undefined) {
+      const { kind, annotation: had, default: hadDefault } = present.parameter;
+      if (kind !== "var-positional" && kind !== "var-keyword" && sameText(had, annotation) && sameText(hadDefault, value)) return ast.text;
+      return reject(`the function already has a parameter \`${name}\` that is not identical`);
+    }
+
+    const positional = (index: number): boolean => {
+      const slot = slots[index]!;
+      return slot.separator === undefined && (slot.parameter.kind === "positional-only" || slot.parameter.kind === "positional-or-keyword");
+    };
+    let at: number;
+    if (before === undefined) {
+      const last = slots.findLastIndex((_, index) => positional(index));
+      at = last === -1 ? 0 : last + 1;
+      if (slots[at]?.separator === "/") at += 1;
+    } else {
+      at = slots.findIndex((slot) => slot.separator === undefined && slot.parameter.name === before);
+      if (at === -1) return reject(`the function has no parameter \`${before}\` to put it before`);
+    }
+
+    const receiver = method && !decoratorsOf(decorated).some((decorator) => compact(decorator) === "staticmethod");
+    if (receiver && (slots.length === 0 || !positional(0))) return reject("the new parameter would become the receiver of the method");
+    if (receiver && at === 0) return reject("the new parameter would displace the receiver of the method");
+
+    const keywordOnly = slots.slice(0, at).some((slot) => slot.separator === "*" || (slot.separator === undefined && slot.parameter.kind === "var-positional"));
+    if (!keywordOnly) {
+      const defaults = (from: number, to: number) => slots.slice(from, to).flatMap((slot, index) => (positional(from + index) ? [slot.separator === undefined && slot.parameter.default !== undefined] : []));
+      const order = [...defaults(0, at), value !== undefined, ...defaults(at, slots.length)];
+      if (order.some((has, index) => !has && order.slice(0, index).includes(true))) return reject("a parameter without a default cannot follow one with a default");
+    }
+
+    const list = node.childForFieldName("parameters")!;
+    if (slots.length === 0) return splice(ast.text, list.startIndex + 1, list.startIndex + 1, written);
+    const multiline = slots.every((slot) => startsLine(ast.text, slot.node));
+    if (at < slots.length) {
+      const index = slots[at]!.node.startIndex;
+      return splice(ast.text, index, index, multiline ? `${written},${eol}${indentAt(ast.text, index)}` : `${written}, `);
+    }
+    const last = slots.at(-1)!.node;
+    if (!multiline) return splice(ast.text, last.endIndex, last.endIndex, `, ${written}`);
+    const comma = /^[ \t]*,/.exec(ast.text.slice(last.endIndex));
+    const line = endOf(ast.text, last.endIndex + (comma?.[0].length ?? 0));
+    return (
+      ast.text.slice(0, last.endIndex) +
+      (comma === null ? "," : "") +
+      ast.text.slice(last.endIndex, line) +
+      eol +
+      indentAt(ast.text, last.startIndex) +
+      written +
+      (comma === null ? "" : ",") +
+      ast.text.slice(line)
+    );
   });
   commit(ast, op, next);
 }

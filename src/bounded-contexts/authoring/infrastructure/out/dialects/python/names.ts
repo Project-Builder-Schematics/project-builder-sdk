@@ -23,10 +23,20 @@ function assertString(op: string, argument: string, value: unknown): asserts val
   if (typeof value !== "string") throw dialectError(`${op} — \`${argument}\` must be a string`);
 }
 
+/** Whether `value` is a name Python accepts for a variable, a parameter or a package. */
+export const isIdentifier = (value: string): boolean => IDENTIFIER.test(value) && !KEYWORDS.has(value);
+
 export function assertIdentifier(op: string, argument: string, value: unknown): asserts value is string {
   assertString(op, argument, value);
   if (!IDENTIFIER.test(value)) refuse(op, argument, value, "not a Python identifier (letters, digits and _, not starting with a digit)");
   if (KEYWORDS.has(value)) refuse(op, argument, value, "a keyword of Python");
+}
+
+/** A function name, or a class name and a method name joined by one dot. */
+export function assertTarget(op: string, argument: string, value: unknown): asserts value is string {
+  assertString(op, argument, value);
+  const parts = value.split(".");
+  if (parts.length > 2 || !parts.every(isIdentifier)) refuse(op, argument, value, "not a function name or a `Class.method` of identifiers that are not keywords");
 }
 
 /** A dotted name; with `relative`, it may start with dots, and dots alone name a package. */

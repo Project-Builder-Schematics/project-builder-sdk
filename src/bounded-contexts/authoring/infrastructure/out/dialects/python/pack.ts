@@ -1,6 +1,6 @@
 import { query, type Query } from "../../../../domain/services/define-dialect.ts";
 import type { PythonDocument } from "./ast.ts";
-import { addBaseClass, addFunction, addImport, addMember, type BaseClassOptions, type ImportOptions } from "./ops.ts";
+import { addBaseClass, addFunction, addImport, addMember, addParameter, type BaseClassOptions, type ImportOptions, type ParameterOptions } from "./ops.ts";
 import { calls, getAssignments, getDefinitions, getImports } from "./queries.ts";
 
 export type PythonOps = {
@@ -8,6 +8,7 @@ export type PythonOps = {
   addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void;
   addMember: (ast: PythonDocument, className: string, source: string) => void;
   addFunction: (ast: PythonDocument, source: string) => void;
+  addParameter: (ast: PythonDocument, target: string, name: string, options?: ParameterOptions) => void;
   calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>;
   getAssignments: Query<PythonDocument, [], ReturnType<typeof getAssignments>>;
   getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>;
@@ -19,6 +20,7 @@ export const pythonOps: PythonOps = {
   addBaseClass,
   addMember,
   addFunction,
+  addParameter,
   calls: query(calls),
   getAssignments: query(getAssignments),
   getImports: query(getImports),

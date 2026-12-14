@@ -78,7 +78,7 @@ h = hashlib.new(ALG)
 ```ts
 await python.find("app.py").calls("hashlib.new");
 // -> [{ callee: "hashlib.new", line: 2, column: 5,
-//       args: [{ text: "ALG", constant: true, value: "md5" }] }]
+//       args: [{ text: "ALG", constant: true, value: "md5", kind: "identifier" }] }]
 ```
 
 ## `calls(callee?)`
@@ -91,6 +91,20 @@ Returns `[{ callee, line, column, args, kind?, name?, receiver?, qualified? }]`.
 value for each argument, in order, with `name` on a keyword argument. An unpacked argument,
 `*args` or `**options`, is reported with its stars and is never constant. `line` and `column`
 place the start of the call. A call written inside another call is an entry of its own.
+
+Each element of `args` also carries `kind`, the kind of expression the argument is. It takes the
+values of `value.kind` in [`getAssignments()`](#getassignments) and is classified the same way,
+from the syntax of the argument alone, with no name resolved and parentheses ignored. A keyword
+argument has the kind of its value, so `verify=False` is `boolean`. An unpacked argument, `*rest`
+or `**opts`, is `other`. `kind` and `constant` are independent: after `ALG = "md5"`, the argument
+`ALG` is an `identifier` and constant, and `b"x"` is `other` and constant. An evaluator can
+therefore tell a literal argument from a built one without reading the text:
+
+```ts
+const built = (await file.calls("subprocess.run")).filter((call) =>
+  call.args.some((arg) => arg.kind === "interpolated" || arg.kind === "concatenation")
+);
+```
 
 The last four fields are optional and are left out, never `null`, when they do not apply.
 
@@ -113,13 +127,13 @@ requests.get(url, verify=False, **opts)
 ```ts
 await python.find("app.py").calls();
 // -> [{ callee: "hashlib.md5", line: 1, column: 5, args: [
-//        { text: 'b"x"', constant: true, value: "x" },
-//        { name: "usedforsecurity", text: "False", constant: true }],
+//        { text: 'b"x"', constant: true, value: "x", kind: "other" },
+//        { name: "usedforsecurity", text: "False", constant: true, kind: "boolean" }],
 //        kind: "method", name: "md5", receiver: "hashlib" },
 //     { callee: "requests.get", line: 2, column: 1, args: [
-//        { text: "url", constant: false },
-//        { name: "verify", text: "False", constant: true },
-//        { text: "**opts", constant: false }],
+//        { text: "url", constant: false, kind: "identifier" },
+//        { name: "verify", text: "False", constant: true, kind: "boolean" },
+//        { text: "**opts", constant: false, kind: "other" }],
 //        kind: "method", name: "get", receiver: "requests" }]
 ```
 
@@ -241,7 +255,7 @@ resolved through a name, so `x = y` is an `identifier` whatever `y` holds.
 Every module an import statement loads, anywhere in the file: at the top, inside a function or
 inside a `try`.
 
-Returns `[{ kind, module, level, wildcard, line, column, bindings }]`:
+Returns `[{ kind, module, level, wildcard, line, column, bindings, absoluteModule? }]`:
 
 - `kind` is `import` for `import a` and `from` for `from a import b`. `import a, b` gives one entry
   for each module.
@@ -252,6 +266,8 @@ Returns `[{ kind, module, level, wildcard, line, column, bindings }]`:
   for `import` and the imported name for `from`. `local` is the name the file uses: the alias when
   there is one, and the first name of the module for `import a.b`, since that statement binds `a`.
 - `wildcard` says whether the statement is `from a import *`, which has empty `bindings`.
+- `absoluteModule` is on a relative import only, and says which module the `from` clause names. See
+  below.
 
 ```python
 import os, numpy as np
@@ -268,16 +284,47 @@ await python.find("app/views.py").getImports();
 //     { kind: "from", module: "", level: 2, wildcard: false, line: 3, column: 1, bindings: [{ name: "settings", local: "settings" }] }]
 ```
 
-A layering check compares the absolute imports with the modules a layer may not import. A relative
-import needs the file's own package to resolve, which the factory knows from the file's path:
+A layering check compares the modules an import loads with the modules a layer may not import.
+Read `absoluteModule ?? module`, which is the module the statement loads whether it is relative or
+not:
 
 ```ts
-const forbidden = (await file.getImports()).filter((entry) => entry.level === 0 && entry.module.startsWith("app.infrastructure"));
+const forbidden = (await file.getImports()).filter((entry) => (entry.absoluteModule ?? entry.module).startsWith("app.infrastructure"));
 ```
 
+### `absoluteModule`
+
+An entry whose `level` is above `0` carries `absoluteModule`, the dotted module that the `from`
+clause names, resolved from the path the handle was opened on. The path is read as relative to the
+workspace root, and the workspace root is taken to be the package root: every directory of the path
+is a package, named by the directory, and no `__init__.py` or other file is read. The package of
+the file is its directory, for `app/api/users.py` and for `app/api/__init__.py`, so a level of `1`
+stays in `app.api` and each further level goes up one package.
+
+| File | Import | `absoluteModule` |
+| --- | --- | --- |
+| `app/api/users.py` | `from .models import User` | `app.api.models` |
+| `app/api/users.py` | `from . import utils` | `app.api` |
+| `app/api/users.py` | `from ..core import db` | `app.core` |
+| `app/api/users.py` | `from ...x import y` | `x` |
+| `app/api/users.py` | `from .... import w` | left out |
+| `m.py` | `from .a import b` | `a` |
+| `m.py` | `from . import b` | left out |
+| `my-app/m.py` | `from .a import b` | left out |
+
+`absoluteModule` names what the clause names and not what it binds, so `from . import utils` gives
+`app.api`, not `app.api.utils`. The field is left out, never `null`, when the levels go above the
+workspace root, when the clause names the root itself and so no module, when a directory of the
+path is not a valid Python identifier, and on an absolute import, whose `module` is already
+absolute.
+
+The assumption matters when the repository keeps its source below a directory that is not a
+package, such as `src/`. A file at `src/app/api/users.py` resolves to `src.app.api.models`, since
+the dialect does not know that `src` is not part of the package name. Strip that prefix from
+`absoluteModule` in the evaluator.
+
 Limits: `importlib.import_module("x")` and `__import__("x")` are calls, not import statements; find
-them with `calls`. The query does not resolve a relative import to an absolute module, because the
-dialect does not know the package layout.
+them with `calls`.
 
 ## `getDefinitions()`
 
@@ -285,15 +332,16 @@ Every class and every function defined by a statement of the module itself, deco
 
 Returns one entry for each:
 
-- A function is `{ name, kind: "function", async, decorators, line, column }`.
-- A class is `{ name, kind: "class", decorators, bases, methods, line, column }`.
+- A function is `{ name, kind: "function", async, decorators, line, column, parameters, nested }`.
+- A class is `{ name, kind: "class", decorators, bases, attributes, methods, nested, line, column }`.
 - `async` says whether the function is written `async def`.
 - `decorators` lists the text of each decorator without its `@`, such as
   `router.get("/users/{id}")` or `dataclass(frozen=True)`.
 - `bases` lists each entry of the class's parentheses as written, a keyword argument such as
   `metaclass=Meta` included.
 - `methods` lists each function defined directly in the class body as
-  `{ name, async, decorators, line, column }`.
+  `{ name, async, decorators, line, column, parameters, nested }`.
+- `parameters`, `attributes` and `nested` are described below.
 - `line` and `column` place the name.
 
 ```python
@@ -310,9 +358,12 @@ class User(Base, metaclass=Meta):
 
 ```ts
 await python.find("app/api.py").getDefinitions();
-// -> [{ name: "get_user", kind: "function", async: true, decorators: ['router.get("/users/{id}")'], line: 2, column: 11 },
+// -> [{ name: "get_user", kind: "function", async: true, decorators: ['router.get("/users/{id}")'], line: 2, column: 11,
+//       parameters: [{ name: "id", annotation: "int", kind: "positional-or-keyword" }], nested: [] },
 //     { name: "User", kind: "class", decorators: [], bases: ["Base", "metaclass=Meta"], line: 6, column: 7,
-//       methods: [{ name: "name", async: false, decorators: ["property"], line: 8, column: 9 }] }]
+//       attributes: [], nested: [],
+//       methods: [{ name: "name", async: false, decorators: ["property"], line: 8, column: 9,
+//                  parameters: [{ name: "self", kind: "positional-or-keyword" }], nested: [] }] }]
 ```
 
 FastAPI and Flask declare routes with decorators, so an evaluator can list the route handlers of a
@@ -324,9 +375,75 @@ const routes = (await file.getDefinitions()).filter(
 );
 ```
 
-Limits: a definition nested in a function, in a class other than as a method, or in a compound
-statement such as `if TYPE_CHECKING:` is not listed. The query does not report parameters, class
-attributes or the statements inside a body; read them with `.inspect()` and `withTree`.
+### `parameters`
+
+Each function, method and nested function entry carries `parameters`, `[{ name, annotation?, default?, kind }]`,
+one entry for each parameter in source order, `[]` when there is none.
+
+- `name` is the identifier without its stars.
+- `annotation` and `default` are the source text as written, and are left out, never `null`, when
+  the parameter has none.
+- `kind` is `positional-only` for a parameter before a `/`, `positional-or-keyword` for an ordinary
+  one, `var-positional` for `*args`, `keyword-only` for a parameter after `*` or `*args`, and
+  `var-keyword` for `**kwargs`.
+
+The `/` and a bare `*` are not parameters and have no entry. A receiver such as `self` or `cls` is
+a parameter like any other and is listed.
+
+```python
+def f(a, b: int, /, c, d: str = "x", *args, e, **kw): ...
+```
+
+```ts
+// -> parameters: [{ name: "a", kind: "positional-only" },
+//                 { name: "b", annotation: "int", kind: "positional-only" },
+//                 { name: "c", kind: "positional-or-keyword" },
+//                 { name: "d", annotation: "str", default: '"x"', kind: "positional-or-keyword" },
+//                 { name: "args", kind: "var-positional" },
+//                 { name: "e", kind: "keyword-only" },
+//                 { name: "kw", kind: "var-keyword" }]
+```
+
+### `attributes`
+
+Each class entry carries `attributes`, `[{ name, annotation?, value?, line, column }]`, one entry
+for each plain name that a statement of the class's own body assigns, with or without an
+annotation, in source order, `[]` when there is none. `x = 1`, `x: int` and `x: int = 1` each give
+one entry, and `a = b = None` gives one for each name.
+
+- `annotation` is the source text of the annotation.
+- `value` is the right side classified as in `getAssignments()`: `{ kind, text }`, plus `string`
+  for a string.
+- `annotation` and `value` are left out, never `null`, when absent.
+- `line` and `column` place the name.
+
+The body of a method, a nested class, an `if` or a `try` is not the class's own body. A tuple
+assignment such as `x, y = 1, 2`, an augmented assignment, an attribute such as `self.x` and a
+subscript give no entry. An annotation without a value, which `getAssignments()` does not return,
+is listed here.
+
+### `nested`
+
+Each function, method and class entry carries `nested`, `[]` when there is none. On a function or
+a method it lists the functions and classes that a statement of its own body defines, async or
+decorated. On a class it lists the classes that its body defines; the functions of the body stay in
+`methods` and are not repeated. A nested entry has the shape of a top-level one, and the nesting
+has no depth limit. A nested definition adds no entry to the top level of the result.
+
+```python
+def outer(x):
+    def inner(y): ...
+```
+
+```ts
+// -> [{ name: "outer", kind: "function", ..., parameters: [{ name: "x", kind: "positional-or-keyword" }],
+//       nested: [{ name: "inner", kind: "function", ..., parameters: [{ name: "y", kind: "positional-or-keyword" }], nested: [] }] }]
+```
+
+Limits: a definition in a compound statement such as `if TYPE_CHECKING:` or a `try` is neither
+listed at the top level nor nested in its parent, and a class attribute assigned inside a compound
+statement of the body has no entry. The query does not report the statements inside a body; read
+them with `.inspect()` and `withTree`.
 
 ## Reading what the queries do not cover
 

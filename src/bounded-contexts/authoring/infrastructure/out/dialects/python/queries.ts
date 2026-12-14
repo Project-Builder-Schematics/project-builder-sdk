@@ -1,12 +1,14 @@
 import type { Node } from "web-tree-sitter";
 import { withTree, type PythonDocument } from "./ast.ts";
+import { isIdentifier } from "./names.ts";
 
 export type ReadValue = { text: string; constant: boolean; value?: string | number; name?: string };
+export type CallArgument = ReadValue & { kind: AssignmentValueKind };
 export type CallEntry = {
   callee: string;
   line: number;
   column: number;
-  args: ReadValue[];
+  args: CallArgument[];
   kind?: "function" | "method";
   name?: string;
   receiver?: string;
@@ -30,10 +32,32 @@ export type ImportEntry = {
   line: number;
   column: number;
   bindings: ImportBinding[];
+  absoluteModule?: string;
 };
-export type MethodEntry = { name: string; async: boolean; decorators: string[]; line: number; column: number };
+export type ParameterKind = "positional-only" | "positional-or-keyword" | "var-positional" | "keyword-only" | "var-keyword";
+export type DefinitionParameter = { name: string; annotation?: string; default?: string; kind: ParameterKind };
+export type AttributeEntry = { name: string; annotation?: string; value?: AssignmentEntry["value"]; line: number; column: number };
+export type MethodEntry = {
+  name: string;
+  async: boolean;
+  decorators: string[];
+  line: number;
+  column: number;
+  parameters: DefinitionParameter[];
+  nested: DefinitionEntry[];
+};
 export type FunctionEntry = MethodEntry & { kind: "function" };
-export type ClassEntry = { name: string; kind: "class"; decorators: string[]; bases: string[]; methods: MethodEntry[]; line: number; column: number };
+export type ClassEntry = {
+  name: string;
+  kind: "class";
+  decorators: string[];
+  bases: string[];
+  attributes: AttributeEntry[];
+  methods: MethodEntry[];
+  nested: ClassEntry[];
+  line: number;
+  column: number;
+};
 export type DefinitionEntry = FunctionEntry | ClassEntry;
 
 type Reader = (node: Node) => ReadValue;
@@ -212,18 +236,19 @@ function withValues<T>(doc: PythonDocument, fn: (root: Node, read: Reader) => T)
 
 const UNPACKED: ReadonlySet<string> = new Set(["list_splat", "dictionary_splat"]);
 
-/** The read value of each argument of a call, plus `name` for a keyword argument (A-183). */
-function argumentsOf(call: Node, read: Reader): ReadValue[] {
+/** The read value and the kind (A-220) of each argument of a call, plus `name` for a keyword argument (A-183). */
+function argumentsOf(call: Node, read: Reader): CallArgument[] {
   const list = call.childForFieldName("arguments");
   if (list === null) return [];
+  const kinded = (node: Node): CallArgument => ({ ...read(node), kind: valueOf(node).kind });
   // `f(x for x in xs)` passes the generator itself, with no argument list around it.
-  if (list.type === "generator_expression") return [read(list)];
+  if (list.type === "generator_expression") return [kinded(list)];
   return list.namedChildren
     .filter((argument) => argument.type !== "comment")
     .map((argument) => {
-      if (UNPACKED.has(argument.type)) return { text: argument.text, constant: false };
-      if (argument.type !== "keyword_argument") return read(argument);
-      return { name: argument.childForFieldName("name")!.text, ...read(argument.childForFieldName("value")!) };
+      if (UNPACKED.has(argument.type)) return { text: argument.text, constant: false, kind: "other" };
+      if (argument.type !== "keyword_argument") return kinded(argument);
+      return { name: argument.childForFieldName("name")!.text, ...kinded(argument.childForFieldName("value")!) };
     });
 }
 
@@ -406,8 +431,26 @@ function bindingOf(node: Node, local: (name: string) => string): ImportBinding {
   return { name: compact(node.childForFieldName("name")!.text), local: node.childForFieldName("alias")!.text };
 }
 
-/** Every module an import statement of the file loads, nested ones included (A-184). */
+/**
+ * The dotted package of the file at `path`, read as relative to the package root (A-227), or
+ * `undefined` when a directory of the path is not a name Python can import.
+ */
+function packageOf(path: string | undefined): string[] | undefined {
+  if (path === undefined) return undefined;
+  const directories = path.split("/").filter((part) => part !== "" && part !== ".").slice(0, -1);
+  return directories.every(isIdentifier) ? directories : undefined;
+}
+
+/** What the `from` clause of a relative import names, or `undefined` when the path cannot say (A-227). */
+function absoluteModuleOf(base: string[] | undefined, level: number, module: string): string | undefined {
+  if (base === undefined || level - 1 > base.length) return undefined;
+  const parts = [...base.slice(0, base.length - (level - 1)), ...(module === "" ? [] : [module])];
+  return parts.length === 0 ? undefined : parts.join(".");
+}
+
+/** Every module an import statement of the file loads, nested ones included (A-184, A-227). */
 export function getImports(ast: PythonDocument): ImportEntry[] {
+  const base = packageOf(ast.path);
   return withTree(ast.text, (root) =>
     root.descendantsOfType(["import_statement", "import_from_statement", "future_import_statement"]).flatMap((node): ImportEntry[] => {
       const place = placeOf(node!);
@@ -421,11 +464,14 @@ export function getImports(ast: PythonDocument): ImportEntry[] {
       const from = node!.childForFieldName("module_name");
       const prefix = from?.type === "relative_import" ? from.namedChildren.find((child) => child.type === "import_prefix") : undefined;
       const module = from === null ? "__future__" : compact(from.type === "relative_import" ? (from.namedChildren.find((child) => child.type === "dotted_name")?.text ?? "") : from.text);
+      const level = prefix?.text.replace(/\s+/g, "").length ?? 0;
+      const absoluteModule = level > 0 ? absoluteModuleOf(base, level, module) : undefined;
       return [
         {
           kind: "from",
           module,
-          level: prefix?.text.replace(/\s+/g, "").length ?? 0,
+          level,
+          ...(absoluteModule !== undefined && { absoluteModule }),
           wildcard: node!.namedChildren.some((child) => child.type === "wildcard_import"),
           ...place,
           bindings: names.map((name) => bindingOf(name, (imported) => imported)),
@@ -435,7 +481,7 @@ export function getImports(ast: PythonDocument): ImportEntry[] {
   );
 }
 
-const decoratorsOf = (decorated: Node | null): string[] =>
+export const decoratorsOf = (decorated: Node | null): string[] =>
   decorated?.type === "decorated_definition"
     ? decorated.namedChildren.filter((child) => child.type === "decorator").map((decorator) => decorator.text.slice(1).trim())
     : [];
@@ -450,31 +496,103 @@ export function definitionsIn(container: Node, types: ReadonlySet<string>): { no
 }
 
 const FUNCTIONS: ReadonlySet<string> = new Set(["function_definition"]);
+const CLASSES: ReadonlySet<string> = new Set(["class_definition"]);
 const DEFINITIONS: ReadonlySet<string> = new Set(["function_definition", "class_definition"]);
+
+/** One element of a parameter list: a parameter, or the `/` or the bare `*` that is not one. */
+export type ParameterSlot = { node: Node; separator: "/" | "*" } | { node: Node; separator?: undefined; parameter: DefinitionParameter };
+
+/** The elements of the parameter list of `definition`, in source order, with the kind of each parameter (A-224). */
+export function parameterSlots(definition: Node): ParameterSlot[] {
+  const items = (definition.childForFieldName("parameters")?.namedChildren ?? []).filter((item) => item.type !== "comment");
+  const slash = items.findIndex((item) => item.type === "positional_separator");
+  let keywordOnly = false;
+  return items.map((node, index): ParameterSlot => {
+    if (node.type === "positional_separator") return { node, separator: "/" };
+    if (node.type === "keyword_separator") {
+      keywordOnly = true;
+      return { node, separator: "*" };
+    }
+    const typed = node.type === "typed_parameter" || node.type === "typed_default_parameter";
+    const inner = node.type === "default_parameter" || node.type === "typed_default_parameter" ? node.childForFieldName("name")! : typed ? node.namedChild(0)! : node;
+    const splat = inner.type === "list_splat_pattern" || inner.type === "dictionary_splat_pattern" ? inner : undefined;
+    const annotation = typed ? node.childForFieldName("type")?.text : undefined;
+    const value = node.childForFieldName("value")?.text;
+    const kind: ParameterKind =
+      splat?.type === "dictionary_splat_pattern"
+        ? "var-keyword"
+        : splat !== undefined
+          ? "var-positional"
+          : keywordOnly
+            ? "keyword-only"
+            : slash > index
+              ? "positional-only"
+              : "positional-or-keyword";
+    if (splat?.type === "list_splat_pattern") keywordOnly = true;
+    const name = (splat?.namedChild(0) ?? inner).text;
+    return { node, parameter: { name, ...(annotation !== undefined && { annotation }), ...(value !== undefined && { default: value }), kind } };
+  });
+}
+
+const parametersOf = (definition: Node): DefinitionParameter[] => parameterSlots(definition).flatMap((slot) => (slot.separator === undefined ? [slot.parameter] : []));
 
 function method(node: Node, decorated: Node | null): MethodEntry {
   const name = node.childForFieldName("name")!;
-  return { name: name.text, async: node.children.some((child) => child.type === "async"), decorators: decoratorsOf(decorated), ...placeOf(name) };
+  const body = node.childForFieldName("body");
+  return {
+    name: name.text,
+    async: node.children.some((child) => child.type === "async"),
+    decorators: decoratorsOf(decorated),
+    ...placeOf(name),
+    parameters: parametersOf(node),
+    nested: body === null ? [] : entriesIn(body, DEFINITIONS),
+  };
 }
 
-/** Every class and function of the top level, with decorators, and each class with its bases and methods (A-185). */
-export function getDefinitions(ast: PythonDocument): DefinitionEntry[] {
-  return withTree(ast.text, (root) =>
-    definitionsIn(root, DEFINITIONS).map(({ node, decorated }): DefinitionEntry => {
-      if (node.type === "function_definition") {
-        const { name, async, decorators, line, column } = method(node, decorated);
-        return { name, kind: "function", async, decorators, line, column };
+/** The plain names that a statement of the class body assigns, with or without an annotation (A-225). */
+function attributesOf(body: Node): AttributeEntry[] {
+  return body.namedChildren
+    .filter((statement) => statement.type === "expression_statement")
+    .flatMap((statement) => statement.namedChildren.filter((child) => child.type === "assignment"))
+    .flatMap((assignment) => {
+      const targets: Node[] = [];
+      let current: Node | null = assignment;
+      while (current?.type === "assignment") {
+        targets.push(current.childForFieldName("left")!);
+        current = current.childForFieldName("right");
       }
-      const name = node.childForFieldName("name")!;
-      const body = node.childForFieldName("body");
-      return {
-        name: name.text,
-        kind: "class",
-        decorators: decoratorsOf(decorated),
-        bases: (node.childForFieldName("superclasses")?.namedChildren ?? []).filter((base) => base.type !== "comment").map((base) => base.text),
-        methods: body === null ? [] : definitionsIn(body, FUNCTIONS).map((found) => method(found.node, found.decorated)),
-        ...placeOf(name),
-      };
-    })
-  );
+      const annotation = assignment.childForFieldName("type")?.text;
+      return targets
+        .filter((target) => target.type === "identifier")
+        .map((target): AttributeEntry => ({
+          name: target.text,
+          ...(annotation !== undefined && { annotation }),
+          ...(current !== null && { value: valueOf(current) }),
+          ...placeOf(target),
+        }));
+    });
+}
+
+function classOf(node: Node, decorated: Node | null): ClassEntry {
+  const name = node.childForFieldName("name")!;
+  const body = node.childForFieldName("body");
+  return {
+    name: name.text,
+    kind: "class",
+    decorators: decoratorsOf(decorated),
+    bases: (node.childForFieldName("superclasses")?.namedChildren ?? []).filter((base) => base.type !== "comment").map((base) => base.text),
+    attributes: body === null ? [] : attributesOf(body),
+    methods: body === null ? [] : definitionsIn(body, FUNCTIONS).map((found) => method(found.node, found.decorated)),
+    nested: body === null ? [] : definitionsIn(body, CLASSES).map((found) => classOf(found.node, found.decorated)),
+    ...placeOf(name),
+  };
+}
+
+function entriesIn(container: Node, types: ReadonlySet<string>): DefinitionEntry[] {
+  return definitionsIn(container, types).map(({ node, decorated }): DefinitionEntry => (node.type === "function_definition" ? { ...method(node, decorated), kind: "function" } : classOf(node, decorated)));
+}
+
+/** Every class and function of the top level, with decorators, parameters, attributes and nested definitions (A-185, A-224 to A-226). */
+export function getDefinitions(ast: PythonDocument): DefinitionEntry[] {
+  return withTree(ast.text, (root) => entriesIn(root, DEFINITIONS));
 }

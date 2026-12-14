@@ -6,6 +6,27 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.46.0
+
+### The Python dialect gains addParameter, argument kinds and richer definitions and imports
+
+- **Added**: the op `addParameter(target, name, { type?, default?, position? })` writes one
+  parameter into a module function (`"f"`) or a method (`"Class.method"`). An identical parameter
+  changes nothing, and a parameter of the same name that differs rejects (A-221, A-222). The
+  parameter goes at the end of the ordinary parameters or before a named one, and an insertion that
+  breaks the ordering Python requires, or displaces the receiver of a method, rejects (A-223).
+- **Added**: each element of `args` in an entry of `calls()` gains `kind`, with the values of
+  `value.kind` in `getAssignments()`. Keyword arguments get the kind of their value and an
+  unpacked argument is `other` (A-220). The fields an element had stay as they were. A test that
+  compares a whole argument with `toEqual` now needs `kind`.
+- **Added**: `getDefinitions()` entries gain `parameters` (`name`, `annotation`, `default`,
+  `kind`) on functions and methods, `attributes` on classes, and `nested` on functions, methods and
+  classes (A-224, A-225, A-226). A nested definition adds no entry to the top level.
+- **Added**: a relative import in `getImports()` gains `absoluteModule`, resolved from the path of
+  the file with the workspace root taken as the package root. It is left out when the path cannot
+  give one (A-227).
+- **Changed**: the architecture pin moves to v0.26.147.
+
 ## 0.45.0
 
 ### Each PHP call argument says what kind of expression it is

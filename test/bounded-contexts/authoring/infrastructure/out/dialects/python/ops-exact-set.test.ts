@@ -16,6 +16,6 @@ describe("subpath resolves with the exact op-set", () => {
         .sort();
     });
     await run(undefined, { client });
-    expect(opKeys).toEqual(["addBaseClass", "addFunction", "addImport", "addMember", "calls", "getAssignments", "getDefinitions", "getImports"]);
+    expect(opKeys).toEqual(["addBaseClass", "addFunction", "addImport", "addMember", "addParameter", "calls", "getAssignments", "getDefinitions", "getImports"]);
   });
 });
