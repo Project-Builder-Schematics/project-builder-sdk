@@ -824,12 +824,13 @@
   .value: PhpAssignedValue
   .line: number
   .column: number
-./php PhpCallArgument type: PhpReadValue & { kind: PhpAssignedValue["kind"]; }
+./php PhpCallArgument type: PhpReadValue & { kind: PhpAssignedValue["kind"]; resolved?: PhpResolvedValue; }
   .text: string
   .constant: boolean
   .value?: string | number | undefined
   .name?: string | undefined
   .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
+  .resolved?: PhpResolvedValue | undefined
 ./php PhpCallEntry type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
   .callee: string
   .kind: "function" | "method" | "new" | "static"
@@ -854,10 +855,19 @@
   .constant: boolean
   .value?: string | number | undefined
   .name?: string | undefined
-./php PhpTypeEntry type: { name: string; namespace: string; kind: "class" | "interface" | "trait" | "enum"; modifiers: string[]; attributes: string[]; extends: string[]; implements: string[]; traits: string[]; members: PhpMemberEntry[]; line: number; column: number; }
+./php PhpResolvedValue type: PhpReadValue & { kind: ReturnType<typeof classify>["kind"]; line: number; column: number; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .name?: string | undefined
+  .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
+  .line: number
+  .column: number
+./php PhpTypeEntry type: { name: string; namespace: string; kind: "class" | "interface" | "trait" | "enum"; backing?: "string" | "int"; modifiers: string[]; attributes: string[]; extends: string[]; implements: string[]; traits: string[]; members: PhpMemberEntry[]; line: number; column: number; }
   .name: string
   .namespace: string
   .kind: "class" | "interface" | "trait" | "enum"
+  .backing?: "string" | "int" | undefined
   .modifiers: string[]
   .attributes: string[]
   .extends: string[]
@@ -1705,12 +1715,13 @@ reachable PhpAssignmentEntry@assignments type: { kind: "variable" | "property" |
   .value: PhpAssignedValue
   .line: number
   .column: number
-reachable PhpCallArgument@queries type: PhpReadValue & { kind: PhpAssignedValue["kind"]; }
+reachable PhpCallArgument@queries type: PhpReadValue & { kind: PhpAssignedValue["kind"]; resolved?: PhpResolvedValue; }
   .text: string
   .constant: boolean
   .value?: string | number | undefined
   .name?: string | undefined
   .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
+  .resolved?: PhpResolvedValue | undefined
 reachable PhpCallEntry@queries type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
   .callee: string
   .kind: "function" | "method" | "new" | "static"
@@ -1745,10 +1756,19 @@ reachable PhpReadValue@queries type: { text: string; constant: boolean; value?: 
   .constant: boolean
   .value?: string | number | undefined
   .name?: string | undefined
-reachable PhpTypeEntry@queries type: { name: string; namespace: string; kind: "class" | "interface" | "trait" | "enum"; modifiers: string[]; attributes: string[]; extends: string[]; implements: string[]; traits: string[]; members: PhpMemberEntry[]; line: number; column: number; }
+reachable PhpResolvedValue@tracing type: PhpReadValue & { kind: ReturnType<typeof classify>["kind"]; line: number; column: number; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .name?: string | undefined
+  .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
+  .line: number
+  .column: number
+reachable PhpTypeEntry@queries type: { name: string; namespace: string; kind: "class" | "interface" | "trait" | "enum"; backing?: "string" | "int"; modifiers: string[]; attributes: string[]; extends: string[]; implements: string[]; traits: string[]; members: PhpMemberEntry[]; line: number; column: number; }
   .name: string
   .namespace: string
   .kind: "class" | "interface" | "trait" | "enum"
+  .backing?: "string" | "int" | undefined
   .modifiers: string[]
   .attributes: string[]
   .extends: string[]
