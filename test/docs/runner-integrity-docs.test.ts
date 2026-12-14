@@ -79,7 +79,7 @@ const LINK_DEGRADES =
   "wrong-artefact detector and nothing more.";
 
 const ENTRY_24_REASON =
-  '`package.json` is entry #40 because its `"type": "module"` field governs the parse mode of ' +
+  '`package.json` is entry #41 because its `"type": "module"` field governs the parse mode of ' +
   'all 36 closure files: flipping it to `"commonjs"` reinterprets every hashed byte without ' +
   "editing one. It is **not** included because of `packageRootFor()` — hashing content cannot " +
   "constrain a topology walk.";
@@ -368,7 +368,7 @@ describe("REQ-DLV-01 — documentation counts derived from the live derivation, 
   });
 
   it("DLV-01.2 [red-proof]: a mutant total-entry count is caught, naming the claim and the live value", () => {
-    const mutant = doc().replace("entry #40 because", "entry #41 because");
+    const mutant = doc().replace("entry #41 because", "entry #42 because");
     expect(findStaleCountClaims(mutant, closureFileCount)).toEqual([
       { label: "`entry #N because` heading justification", liveValue: closureFileCount + DIST_ASSETS.length + 1 },
     ]);

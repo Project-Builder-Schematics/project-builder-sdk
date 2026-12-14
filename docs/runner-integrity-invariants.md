@@ -17,9 +17,9 @@ integrity record: no digest is attached to it. A manifest without the list is st
 
 ## What the manifest covers — and what it does not
 
-`dist/runner-manifest.json` lists 40 files: the 36 emitted `.js` files in the runner's static import
-closure, the three grammars the `csharp`, `aspnet`, `python` and `php` dialects load at run time
-(`tree-sitter-c_sharp.wasm`, `tree-sitter-python.wasm` and `tree-sitter-php.wasm`, see below), plus the package's root
+`dist/runner-manifest.json` lists 41 files: the 36 emitted `.js` files in the runner's static import
+closure, the four grammars the `csharp`, `aspnet`, `python`, `php` and `go` dialects load at run time
+(`tree-sitter-c_sharp.wasm`, `tree-sitter-python.wasm`, `tree-sitter-php.wasm` and `tree-sitter-go.wasm`, see below), plus the package's root
 `package.json`. The 36 files and
 `package.json` are the code that runs **before** the
 runner imports the author's factory — the *pre-factory bootstrap*, and nothing beyond it. They are
@@ -47,7 +47,7 @@ story, and pretending otherwise would not survive the first person who checked. 
 declared surface (the factory module, `schema.json`, argv) sits on the far side of the boundary this
 manifest draws. One route did reach the installed SDK tree in practice — a workspace `node_modules`
 write the containment gate did not exclude — and the engine now denies `SDKRoot`-subtree writes at
-ingestion: closed by a containment rule, not by any digest of ours. Hashing our own 40 files does
+ingestion: closed by a containment rule, not by any digest of ours. Hashing our own 41 files does
 not constrain them. This paragraph says so plainly on purpose: an engineer who works that out
 independently, six months from now, with nothing on the page to explain it, will reasonably conclude
 the mechanism is ceremony and delete it.
@@ -81,7 +81,7 @@ worth more than the digests. Weigh all three before removing any part of it.
 
 ## The five Constraints
 
-The engine's closure-sealing lemma — their argument that verifying 40 digests is equivalent to
+The engine's closure-sealing lemma — their argument that verifying 41 digests is equivalent to
 hashing the executed tree — holds only while all five of the properties below hold. Each is named
 and numbered, never cited by bare number, because the two repos number independently and a silent
 divergence would be invisible. Each carries an `enforced-by:` field naming the mechanism that
@@ -188,18 +188,18 @@ listed here so the lemma's preconditions are complete, not because we enforce it
 
 ## Why the grammars are listed
 
-The `csharp`, `python` and `php` dialects parse with vendored WebAssembly builds of
-tree-sitter-c-sharp, tree-sitter-python and the `php` grammar of tree-sitter-php, which they read
-from `dist/` by path when a schematic imports `@pbuilder/sdk/csharp`, `@pbuilder/sdk/python` or
-`@pbuilder/sdk/php`; no import edge reaches them, so no closure walk can
+The `csharp`, `python`, `php` and `go` dialects parse with vendored WebAssembly builds of
+tree-sitter-c-sharp, tree-sitter-python, the `php` grammar of tree-sitter-php and tree-sitter-go, which they read
+from `dist/` by path when a schematic imports `@pbuilder/sdk/csharp`, `@pbuilder/sdk/python`,
+`@pbuilder/sdk/php` or `@pbuilder/sdk/go`; no import edge reaches them, so no closure walk can
 find them. They are the only files outside the pre-factory bootstrap the manifest lists
 (`DIST_ASSETS` in `scripts/derive-runner-closure.ts`): a distribution without one is incomplete under
 R-3, and R-7 verifies their digests before the runner starts. The dialects' own `.js` files stay
 unlisted, like every other file the factory loads.
 
-## Why `package.json` is entry #40
+## Why `package.json` is entry #41
 
-`package.json` is entry #40 because its `"type": "module"` field governs the parse mode of all 36
+`package.json` is entry #41 because its `"type": "module"` field governs the parse mode of all 36
 closure files: flipping it to `"commonjs"` reinterprets every hashed byte without editing one. It is
 **not** included because of `packageRootFor()` — hashing content cannot constrain a topology walk.
 

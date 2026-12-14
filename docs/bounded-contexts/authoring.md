@@ -57,6 +57,7 @@ The ten dialect packs and the library each one parses with:
 |---|---|---|
 | typescript, react, angular, nestjs | ts-morph | react, angular and nestjs reuse the typescript pack's helpers |
 | csharp, aspnet | web-tree-sitter | the C# grammar ships as `csharp/tree-sitter-c_sharp.wasm`; aspnet reuses the csharp pack |
+| go | web-tree-sitter | the Go grammar ships as `go/tree-sitter-go.wasm` |
 | msbuild | saxes | |
 | json | jsonc-parser | |
 | yaml | yaml | |

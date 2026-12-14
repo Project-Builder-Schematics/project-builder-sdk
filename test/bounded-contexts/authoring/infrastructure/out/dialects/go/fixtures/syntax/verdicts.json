@@ -1,0 +1,139 @@
+{
+  "binary-operator-leading.go": {
+    "gofmt": "rejected"
+  },
+  "brace-on-next-line.go": {
+    "gofmt": "rejected"
+  },
+  "break-inside-comment.go": {
+    "gofmt": "rejected"
+  },
+  "call-no-trailing-comma.go": {
+    "gofmt": "rejected"
+  },
+  "cgo-import.go": {
+    "gofmt": "accepted"
+  },
+  "comment-after-token.go": {
+    "gofmt": "accepted"
+  },
+  "comment-only-after-package.go": {
+    "gofmt": "accepted"
+  },
+  "composite-brace-next-line.go": {
+    "gofmt": "rejected"
+  },
+  "const-iota.go": {
+    "gofmt": "accepted"
+  },
+  "defer-literal.go": {
+    "gofmt": "rejected"
+  },
+  "defer-parenthesized-call.go": {
+    "gofmt": "rejected"
+  },
+  "else-same-line.go": {
+    "gofmt": "accepted"
+  },
+  "eof-dangling-operator.go": {
+    "gofmt": "rejected"
+  },
+  "eof-func.go": {
+    "gofmt": "accepted"
+  },
+  "eof-struct-trailing-comment.go": {
+    "gofmt": "accepted"
+  },
+  "eof-type-empty-struct.go": {
+    "gofmt": "accepted"
+  },
+  "eof-type-int.go": {
+    "gofmt": "accepted"
+  },
+  "eof-type-struct.go": {
+    "gofmt": "accepted"
+  },
+  "eof-var-group.go": {
+    "gofmt": "accepted"
+  },
+  "explicit-semicolons.go": {
+    "gofmt": "accepted"
+  },
+  "func-type-value.go": {
+    "gofmt": "accepted",
+    "divergence": "tree-sitter-go rejects a function type used as a value, which can never compile; gofmt accepts it"
+  },
+  "generic-function.go": {
+    "gofmt": "accepted"
+  },
+  "go-and-defer-calls.go": {
+    "gofmt": "accepted"
+  },
+  "go-literal.go": {
+    "gofmt": "rejected"
+  },
+  "if-brace-next-line.go": {
+    "gofmt": "rejected"
+  },
+  "import-after-declaration.go": {
+    "gofmt": "rejected"
+  },
+  "import-groups.go": {
+    "gofmt": "accepted"
+  },
+  "increment-and-literals.go": {
+    "gofmt": "accepted"
+  },
+  "interface-and-tags.go": {
+    "gofmt": "accepted"
+  },
+  "labels-and-branches.go": {
+    "gofmt": "accepted"
+  },
+  "leading-comments.go": {
+    "gofmt": "accepted"
+  },
+  "method-chain.go": {
+    "gofmt": "accepted"
+  },
+  "multi-line-call.go": {
+    "gofmt": "accepted"
+  },
+  "multi-line-literals.go": {
+    "gofmt": "accepted"
+  },
+  "no-package-clause.go": {
+    "gofmt": "rejected"
+  },
+  "one-line-forms.go": {
+    "gofmt": "accepted"
+  },
+  "operator-trailing.go": {
+    "gofmt": "accepted"
+  },
+  "params-no-trailing-comma.go": {
+    "gofmt": "rejected"
+  },
+  "raw-string-multi-line.go": {
+    "gofmt": "accepted"
+  },
+  "select-and-chan.go": {
+    "gofmt": "accepted"
+  },
+  "slice-literal-no-trailing-comma.go": {
+    "gofmt": "rejected"
+  },
+  "switch-fallthrough.go": {
+    "gofmt": "accepted"
+  },
+  "two-package-clauses.go": {
+    "gofmt": "rejected"
+  },
+  "type-assertion-outside-switch.go": {
+    "gofmt": "accepted",
+    "divergence": "a `.(type)` outside a type switch never compiles; tree-sitter-go rejects it and gofmt accepts it"
+  },
+  "unclosed-brace.go": {
+    "gofmt": "rejected"
+  }
+}

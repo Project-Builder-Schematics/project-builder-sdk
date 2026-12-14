@@ -6,6 +6,26 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.41.0
+
+### The Go dialect reads and edits Go code
+
+- **Added**: `@pbuilder/sdk/go`, a dialect for `.go` files (A-205 to A-215). It parses with
+  tree-sitter-go 0.25.0. A file the grammar cannot parse fails the factory, and so does a file
+  that breaks a rule of Go the grammar leaves out: automatic semicolons, one leading package clause
+  with the imports first, and a call after `go` and `defer`.
+- **Added**: three queries for evaluators. `calls(callee?)` returns every call and every conversion
+  written like one, with its arguments as read values; `getImports()` returns every import; and
+  `getDeclarations()` returns every struct, interface, function and method declared at the top
+  level.
+- **Added**: four ops for generators that write gofmt's layout: `addImport(path, { name? })`,
+  `addStructField(typeName, name, type, { tag? })` (realigns the fields of its section),
+  `addFunction(source)` and `addMethod(typeName, source)`. Each leaves the file as it is when the
+  code is already there.
+- **Changed**: the runner manifest lists the Go grammar, so it carries 41 records.
+- **Changed**: the architecture pin moves to v0.26.141.
+- The new guides are `docs/guides/go-dialect.md` and `docs/guides/go-queries.md`.
+
 ## 0.40.0
 
 ### The PHP dialect reads and edits PHP code
