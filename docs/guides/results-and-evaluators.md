@@ -139,8 +139,8 @@ sets `unchecked` itself fails with `invalid-result`: the SDK is the only part th
 factory handled a refusal.
 
 A refusal the factory does not catch ends the evaluation at that read without failing the Run. The
-Reply is the one the factory had reached, and the entry carries `"stopped": true`, because the files
-the factory had not reached are not in the list:
+Reply holds no findings, and the entry carries `"stopped": true`, because the files the factory had
+not reached are not in the list:
 
 ```json
 {
@@ -151,8 +151,8 @@ the factory had not reached are not in the list:
 }
 ```
 
-A factory returns its findings when it ends, so an evaluation that throws at a refusal returns none.
-Catch the refusal, as above, to keep the findings of the files before it. In any other role a
+A factory returns its findings when it ends, so an evaluation that throws at a refusal leaves none.
+Catch the refusal, as above, to keep the findings of the files around it. In any other role a
 refusal nothing catches fails the factory as before. A parent that invokes an evaluator carries the
 `unchecked` entries of that child into its own list (E-47).
 
@@ -164,7 +164,8 @@ the list before the Result leaves the factory, after the scope has dropped the f
 (E-48). Nothing is streamed, and the Run keeps its single commit. The cut keeps the longest prefix
 of this order that fits: severity `error` before `warning`, then the order Launch reports (L-10), which
 is path with the findings that have none first, then range, then rule. Findings that tie keep the
-order in which the factory reported them. The kept findings are sent in the order of L-10, so the
+order in which the factory reported them. A Result that fits is sent in the order the factory reported. A cut one sends the kept findings in the
+order of L-10, so the
 same findings always give the same cut, and no `warning` is kept while an `error` was cut.
 
 The Result then carries `truncated`:

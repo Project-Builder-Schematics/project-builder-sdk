@@ -58,9 +58,6 @@ export interface FactoryRun {
   received?: Record<string, unknown>;
 }
 
-/** Where an evaluation that a refusal ended hands over what it reported (E-47). */
-export const REPORTED_BEFORE_REFUSAL = "@pbuilder/sdk:reported-before-refusal";
-
 /** The world key of the author-defined dialects a scenario built, by name. */
 export const AUTHOR_DIALECTS = "authorDialects";
 
@@ -130,10 +127,9 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
       }
     } catch (error) {
       if (!evaluation || !isFileRefusal(error)) throw error;
-      // A factory that throws returns nothing, so an evaluation hands over what it reported (E-47).
-      // The action that ended it ran, and the Run goes on without failing.
+      // The action that ended the evaluation ran, and the Run goes on without failing (E-47).
       ran += 1;
-      throw Object.assign(error, { [REPORTED_BEFORE_REFUSAL]: run.findings });
+      throw error;
     }
     // A pure copy of the Session buffer, so reading it here changes nothing the steps check.
     run.pending = pendingDirectives().map((entry) => `${entry.verb} ${entry.path}`);

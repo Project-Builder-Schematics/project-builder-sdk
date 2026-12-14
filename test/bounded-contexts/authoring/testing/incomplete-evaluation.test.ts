@@ -110,20 +110,15 @@ describe("E-47: a refusal the factory does not handle is unchecked", () => {
     expect((result as unknown as { unchecked: Array<{ path: string }> }).unchecked.map((entry) => entry.path)).toEqual(["logo.png"]);
   });
 
-  it("ends the evaluation at an uncaught refusal without failing the Run, keeping the findings reported before it", async () => {
+  it("ends the evaluation at an uncaught refusal without failing the Run, with no findings", async () => {
     const { error, result } = await resultOf(async () => {
-      const reported = [finding("port-exists", "src/a.ts")];
-      try {
-        await find("logo.png").read();
-      } catch (refusal) {
-        throw Object.assign(refusal as NotUtf8Error, { "@pbuilder/sdk:reported-before-refusal": reported });
-      }
-      return { items: reported };
+      await find("logo.png").read();
+      return { items: [finding("port-exists", "src/a.ts")] };
     });
 
     expect(error).toBeUndefined();
     expect(result as unknown).toEqual({
-      items: [{ ...finding("port-exists", "src/a.ts"), source: "app:hex-boundaries" }],
+      items: [],
       unchecked: [{ path: "logo.png", cause: "not-utf8", message: "the content is not valid UTF-8 text", stopped: true }],
     });
   });
@@ -228,7 +223,7 @@ describe("E-48: Findings over the ceiling are cut to fit", () => {
     const { result } = await resultOf(() => ({ items: [big("e-1", "error", "src/b.ts"), big("w-1", "warning", "src/a.ts")] }));
 
     expect(Object.keys(result as object)).toEqual(["items"]);
-    expect((result as { items: Array<{ rule: string }> }).items.map((each) => each.rule)).toEqual(["w-1", "e-1"]);
+    expect((result as { items: Array<{ rule: string }> }).items.map((each) => each.rule)).toEqual(["e-1", "w-1"]);
   });
 
   it("keeps the unchecked list whole while it fits, and cuts it last, in path order", async () => {

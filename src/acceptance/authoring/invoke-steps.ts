@@ -2,11 +2,11 @@ import { expect } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ChildFailedError, UnknownSchematicError, find, invoke, isFileRefusal } from "../../commons/index.ts";
+import { ChildFailedError, UnknownSchematicError, find, invoke } from "../../commons/index.ts";
 import * as ts from "../../dialects/typescript/index.ts";
 import type { ChildSchematic } from "../../testing/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
-import { endedRun, expectSuccess, factoryRun, ranRun, REPORTED_BEFORE_REFUSAL } from "../shared/factory-run.ts";
+import { endedRun, expectSuccess, factoryRun, ranRun } from "../shared/factory-run.ts";
 import { scratchDirectory } from "../shared/scratch.ts";
 
 /**
@@ -79,12 +79,7 @@ function childSchematics(world: World): Record<string, ChildSchematic> {
     schematics[qualified(name)] = {
       factory: async () => {
         spec.ran = true;
-        try {
-          for (const behaviour of spec.behaviours) await behaviour();
-        } catch (error) {
-          // A factory that throws returns nothing, so an evaluation hands over what it reported (E-47).
-          throw spec.role === "evaluation" && isFileRefusal(error) ? Object.assign(error, { [REPORTED_BEFORE_REFUSAL]: spec.findings }) : error;
-        }
+        for (const behaviour of spec.behaviours) await behaviour();
         if (spec.leavesInvokeRunning) void invoke(NEVER_RETURNS).catch(() => undefined);
         if (spec.fails) throw new Error(`the child schematic "${name}" failed`);
         if (spec.role === "evaluation") return { items: spec.findings };

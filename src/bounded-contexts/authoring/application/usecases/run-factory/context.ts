@@ -18,7 +18,7 @@ import {
   rejectionForResult,
   rejectionForScopeInput,
 } from "../../../domain/services/schema/input-rejection.ts";
-import { fitFindings, handedOnFindings, reportedBefore, scopeOf, uncheckedFiles, type InScope } from "../../../domain/services/evaluation.ts";
+import { fitFindings, handedOnFindings, scopeOf, uncheckedFiles, type InScope } from "../../../domain/services/evaluation.ts";
 import { isFileRefusal } from "../../../domain/valueobjects/file-refusal.ts";
 import { REPLIED_FINDINGS, SCOPE_INPUTS, SOURCED_FINDINGS } from "../../../domain/valueobjects/findings.ts";
 import type { UncheckedFile } from "../../../domain/valueobjects/unchecked.ts";
@@ -470,11 +470,11 @@ export function defineFactory<O, R = void>(
       try {
         returned = await getSessionAls<SessionContext>().run(ctx, () => fn(input as O));
       } catch (thrown) {
-        // E-47: an evaluation ends at a refusal nothing caught, keeping what it reported before; any other role fails.
+        // E-47: an evaluation ends at a refusal nothing caught, with no findings; any other role fails.
         if (source === undefined || !isFileRefusal(thrown)) throw thrown;
         ctx.session.refusals.record(thrown);
         stoppedAt = thrown.path;
-        returned = { items: reportedBefore(thrown) };
+        returned = { items: [] };
       }
       try {
         await ctx.dialects.drain();

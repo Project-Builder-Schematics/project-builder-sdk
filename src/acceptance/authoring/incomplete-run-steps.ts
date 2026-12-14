@@ -151,6 +151,10 @@ export const INCOMPLETE_RUN_STEPS: readonly StepDefinition[] = [
     run: async (world) => void expect((await replied(world)).unchecked).toBeUndefined(),
   },
   {
+    phrase: "the Reply carries no findings",
+    run: async (world) => void expect((await replied(world)).items).toEqual([]),
+  },
+  {
     phrase: "the Reply carries no truncation",
     run: async (world) => void expect((await replied(world)).truncated).toBeUndefined(),
   },

@@ -78,19 +78,6 @@ export function handedOnFindings(
   return { result: { items: kept.map((finding) => (Object.hasOwn(finding, "source") ? { ...finding } : { ...finding, source })) } };
 }
 
-/**
- * E-47: a factory that throws returns nothing, so a test harness hands the run boundary the findings
- * the evaluation had reported by setting this property on the refusal that ended it. No author
- * surface sets it.
- */
-const REPORTED_BEFORE_REFUSAL = "@pbuilder/sdk:reported-before-refusal";
-
-/** The findings reported before `refusal` ended the factory, none when it carries none. */
-export function reportedBefore(refusal: object): Finding[] {
-  const items = (refusal as { [key: string]: unknown })[REPORTED_BEFORE_REFUSAL];
-  return Array.isArray(items) ? (items as Finding[]) : [];
-}
-
 /** E-47: the unchecked entries in what an invoked child returned, to be carried into the parent's list. */
 export function receivedUnchecked(result: unknown): UncheckedFile[] {
   if (!isPlainObject(result) || !Array.isArray(result.unchecked)) return [];
@@ -163,9 +150,8 @@ export interface RepliedFindings {
 }
 
 /**
- * E-48: the Findings Result that leaves the factory. The findings are sorted by path and range, ties
- * in the order reported. When the JSON encoding goes past the ceiling of E-40, the findings are cut
- * to the longest prefix of this order that fits: `error` before `warning`, then L-10 (path, range,
+* E-48: the Findings Result that leaves the factory, in the order the factory reported. When the
+ * JSON encoding goes past the ceiling of E-40, the findings are cut to the longest prefix of this order that fits: `error` before `warning`, then L-10 (path, range,
  * rule), ties in the order reported; the kept ones are sent in the order of L-10. `unchecked` is cut
  * last, in path order, and only when the Result does not fit with no finding at all.
  */
@@ -176,7 +162,7 @@ export function fitFindings(items: readonly Finding[], unchecked: readonly Unche
     ...(counts === undefined ? {} : { truncated: counts }),
   });
   const reported = items.map((finding, index) => ({ finding, index }));
-  const whole = reply(reported.map((entry) => entry.finding).sort(byPathThenRange), unchecked);
+  const whole = reply(reported.map((entry) => entry.finding), unchecked);
   if (encodedBytes(whole) <= RESULT_CEILING_BYTES) return whole;
 
   const selection = [...reported].sort(
