@@ -6,7 +6,7 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## Next release
+## 0.48.0
 
 ### The Python dialect reads and edits `.pyi` stub files
 
@@ -14,6 +14,7 @@ for them, not a summary claiming no migration is needed.
   works on it as on a `.py` file. Each `@overload` variant is its own `getDefinitions` entry, and
   the dialect does not pair a stub with the `.py` file of the same name. `.pyw` is still rejected
   (A-175, A-228).
+- **Changed**: the architecture pin moves to v0.26.149.
 
 ## 0.47.0
 
