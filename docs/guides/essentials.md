@@ -51,6 +51,9 @@ Rules that save you real debugging time — each one is a mistake we've watched 
   `find().read()` or a dialect handle's `read`, `inspect` or `modify`, rejects with
   `ReadTooLargeError` (`path`, `size`, `limit`). Catch it to skip the file: the run goes on
   and its other writes commit. Uncaught, the factory fails and nothing is written.
+- **A read of content that is not valid UTF-8 rejects with `NotUtf8Error`** (`path`, never the
+  bytes). It is caught the same way. `isFileRefusal(error)` recognises it, `DialectParseError` and
+  `ReadTooLargeError` together and narrows to `FileRefusal` (`path`, `cause`).
 - **A file the dialect cannot parse rejects with `DialectParseError`** (`path`, and `line` and `column` for the tree-sitter dialects `csharp`, `aspnet`, `python`, `php` and `go`). Catch it to
   skip the file: the run goes on, its other handles keep working and its writes commit.
   Uncaught, the factory fails and nothing is written.
