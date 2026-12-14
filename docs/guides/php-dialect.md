@@ -29,11 +29,24 @@ the queries find nothing in it.
 
 A file the grammar cannot parse, such as one with an unclosed brace or a missing `;`, fails the
 factory with `could not parse "<path>"` and is left as it is. The grammar is looser than PHP's own
-parser, so the check catches broken structure and nothing more. A file PHP refuses can still
-parse here: a class with two parents, `abstract final`, a promoted parameter outside a
-constructor, or a parameter after a variadic one. An error PHP finds only when the code runs,
-such as an unknown class or a missing method, does not fail it either: the dialect sees only its
-file and never runs PHP. Run `php -l` in CI when you need PHP's own verdict.
+parser, so the dialect adds checks for five compile errors it accepts, and a file with one of them
+fails the same way:
+
+- a class with more than one parent, such as `class A extends B, C {}` (an interface may extend
+  several);
+- a modifier written twice on one declaration, such as `public static static function f() {}`,
+  and two visibilities, such as `public private $x`;
+- `abstract` together with `final`, on a class or a method;
+- a promoted parameter, one with `public`, `protected`, `private` or `readonly`, anywhere but a
+  `__construct` that has a body (the name is case-insensitive), so a function, a closure, an arrow
+  function, another method, an abstract constructor and an interface constructor are refused;
+- a parameter after a variadic one.
+
+These refusals give no line and column, because the tree holds no error node to point at.
+
+Other code PHP refuses still parses, such as an abstract private method or an unknown class, and so
+does an error PHP finds only when the code runs, such as a missing method: the dialect sees only
+its file and never runs PHP. Run `php -l` in CI when you need PHP's own verdict.
 
 The grammar also refuses two forms PHP accepts: a group use that starts with a backslash, such as
 `use \App\{User, Order};`, and a trailing comma inside a group, such as `use App\{User, Order,};`.
@@ -186,8 +199,8 @@ For anything the queries do not cover, reach the syntax tree directly:
 
 - `withTree(text, fn)` parses `text` and runs `fn` over the root node, then frees the tree. `fn`
   must return plain data, since a node is not usable after it returns.
-- `isValidPhp(text)` says whether the grammar parses `text` with no error, with the limits described
-  under [Files](#files).
+- `isValidPhp(text)` says whether the grammar parses `text` with no error and the five compile
+  checks described under [Files](#files) pass, with the limits described there.
 - `astLibrary` is `web-tree-sitter` and `language` is the PHP grammar, to build a parser of your own.
 
 `.inspect(fn)` hands `fn` the live `PhpDocument` without changing the file. `.modify(fn)` hands it

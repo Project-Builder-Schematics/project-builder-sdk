@@ -37,6 +37,12 @@ describe("addMember (A-198)", () => {
     await expectReject("<?php\nclass A {}\n", (h) => h.addMember("A", "function f() {} }"), "`source` must be exactly one member");
     await expectReject("<?php\nclass A {}\n", (h) => h.addMember("A", "public $a; } class X { public $b;"), "`source` must be exactly one member");
   });
+
+  it("rejects a member PHP refuses at compile time, which the file would then fail to parse (A-240)", async () => {
+    await expectReject("<?php\nclass A {}\n", (h) => h.addMember("A", "public public $a;"), "`source` must be exactly one member");
+    await expectReject("<?php\nclass A {}\n", (h) => h.addMember("A", "function f(...$a, $b) {}"), "`source` must be exactly one member");
+    await expectReject("<?php\nclass A {}\n", (h) => h.addMember("A", "abstract final function f();"), "`source` must be exactly one member");
+  });
 });
 
 describe("addConstructorParameter (A-199)", () => {

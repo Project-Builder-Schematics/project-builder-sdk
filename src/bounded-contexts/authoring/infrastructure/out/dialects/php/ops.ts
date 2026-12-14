@@ -1,6 +1,7 @@
 import type { Node } from "web-tree-sitter";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import { withTree, type PhpDocument } from "./ast.ts";
+import { compileChecksHold } from "./checks.ts";
 import {
   BUILT_IN_TYPES,
   assertBoolean,
@@ -205,7 +206,7 @@ function assertMember(op: string, source: unknown): asserts source is string {
   const single = ["class", "enum"].some((holder) =>
     withTree(`<?php ${holder} C {\n${source}\n}`, (root) => {
       // A source that closes the wrapper's brace would add declarations beside it.
-      if (root.hasError || root.namedChildren.filter((child) => child.type !== "php_tag").length !== 1) return false;
+      if (root.hasError || !compileChecksHold(root) || root.namedChildren.filter((child) => child.type !== "php_tag").length !== 1) return false;
       const members = named(root.descendantsOfType(["declaration_list", "enum_declaration_list"])[0] ?? undefined);
       return members.length === 1 && MEMBER_DECLARATIONS.has(members[0]!.type);
     })

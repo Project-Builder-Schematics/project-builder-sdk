@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { Language, Parser, type Node, type Tree } from "web-tree-sitter";
 import { firstSyntaxError, syntaxError } from "../../../../../../platform/tree-sitter-error.ts";
+import { compileChecksHold } from "./checks.ts";
 
 const BOM = "﻿";
 
@@ -58,14 +59,19 @@ export function withTree<T>(text: string, fn: (root: Node) => T): T {
   }
 }
 
-/** True when `text` parses as PHP with no ERROR or MISSING node. */
+/**
+ * True when `text` parses as PHP with no ERROR or MISSING node and has none of the compile errors
+ * the grammar skips: a class with two parents, a repeated modifier, `abstract final`, a promoted
+ * parameter outside a constructor and a parameter after a variadic one.
+ */
 export function isValidPhp(text: string): boolean {
-  return withTree(text, (root) => !root.hasError);
+  return withTree(text, (root) => !root.hasError && compileChecksHold(root));
 }
 
 /**
- * Wraps `source` in a `PhpDocument`, throwing when the grammar reports an error. The grammar is
- * looser than PHP's parser, so code PHP refuses, such as `class A extends B, C {}`, still parses.
+ * Wraps `source` in a `PhpDocument`, throwing when the grammar reports an error or the source has
+ * one of the compile errors `isValidPhp` names. Only those five are checked, so other code PHP
+ * refuses still parses. A refusal for a compile error has no position, as the tree holds no error node.
  */
 export function parse(source: string): PhpDocument {
   const doc: PhpDocument = { text: source.startsWith(BOM) ? source.slice(BOM.length) : source };

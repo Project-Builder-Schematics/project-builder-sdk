@@ -15,8 +15,9 @@ const phpDialect = withOps(defineDialect({ extensions: [".php"], ast: { parse, p
 /**
  * Opens a `.php` file (`.phtml` excluded). The file is read as PHP runs it: text outside
  * `<?php ... ?>` tags is output, so a file may end with HTML. A file the tree-sitter-php
- * grammar cannot parse fails the factory. That grammar is looser than PHP's parser: it accepts
- * some code PHP refuses, such as a class with two parents, and the dialect never runs PHP.
+ * grammar cannot parse fails the factory, and so does one with five compile errors the grammar
+ * accepts, such as a class with two parents (A-240). Other compile errors still parse, and the
+ * dialect never runs PHP.
  *
  * Every op edits only the bytes it must, and inserted code follows the file's line ending, BOM
  * and member indentation (four spaces when it has none); `.editorconfig` is never read.
