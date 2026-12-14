@@ -176,15 +176,22 @@ function reader(root: Node): Reader {
   };
 }
 
-const PREDECLARED = new Set("append cap clear close complex copy delete imag len make max min new panic print println real recover".split(" "));
+// Predeclared functions and types: a bare call of one never comes from a `.` import.
+const PREDECLARED = new Set(
+  (
+    "append cap clear close complex copy delete imag len make max min new panic print println real recover " +
+    "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr"
+  ).split(" "),
+);
 const TYPE_LITERALS = new Set(["array_type", "slice_type", "map_type", "channel_type", "function_type", "struct_type", "interface_type", "parenthesized_type", "pointer_type"]);
 
-/** What an import binds: its alias, or the last element of its path without a final `/vN`; `_` and `.` bind no name. */
+/** What an import binds: its alias, or the last element of its path without a final `/vN` or a `gopkg.in` `.vN` suffix; `_` and `.` bind no name. */
 function boundName(path: string, alias: string | undefined): string | undefined {
   if (alias !== undefined) return alias === "_" || alias === "." ? undefined : alias;
   const elements = path.split("/");
   if (elements.length > 1 && /^v\d+$/.test(elements.at(-1)!)) elements.pop();
-  return elements.at(-1);
+  const last = elements.at(-1)!;
+  return elements[0] === "gopkg.in" ? last.replace(/\.v\d+$/, "") : last;
 }
 
 interface Scope {

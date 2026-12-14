@@ -501,4 +501,9 @@ describe("getAssignments (A-244, A-245)", () => {
   it("returns [] for a file that binds nothing", () => {
     expect(getAssignments(go("var x int"))).toEqual([]);
   });
+
+  it("reads a keyed element that carries a comment", () => {
+    const found = json(getAssignments(go("var c = Config{A: 1 /* one */, B: /* two */ 2, // three", "}")));
+    expect(found.filter((e) => e.kind === "field").map((e) => [e.name, e.value.text])).toEqual([["A", "1"], ["B", "2"]]);
+  });
 });

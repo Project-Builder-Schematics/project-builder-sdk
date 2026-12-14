@@ -85,7 +85,9 @@ value for each argument, in order, and a spread argument keeps its `...` in its 
 `callee` is the text as written.
 
 - `name` is the last identifier of the callee, without type arguments: `New` for `New[int]`, and
-  `Query` for `s.db.Query`.
+  `Query` for `s.db.Query`. The dialect has no types, so it cannot tell `fns[0](x)` from a generic
+  call and reads its name as `fns`. A conversion's `name` is the whole callee, such as `[]byte` or
+  `(*T)`, and so is the name of a callee that is not an identifier, such as `f()` in `f()(x)`.
 - `kind` follows the syntax of the callee. It is `function` for a bare callee and for `pkg.Member`
   when an import of the file binds `pkg`; `method` for any other callee written with a `.`; and
   `conversion` when the callee is a type literal such as `[]byte`, `map[string]int`, `struct{}` or
@@ -96,11 +98,13 @@ value for each argument, in order, and a spread argument keeps its `...` in its 
   method of `fmt`.
 - `qualified` resolves the callee through the imports of the file to `importpath.Member`, so
   `osexec.Command` with `osexec "os/exec"` is `os/exec.Command`. An import binds its alias, or the
-  last element of its path without a final `/vN`; a `_` import binds nothing. A bare callee
+  last element of its path without a final `/vN`, and a `gopkg.in` path binds its last element
+  without the `.vN` suffix, so `gopkg.in/yaml.v3` binds `yaml`; a `_` import binds nothing. A bare callee
   resolves only when the file has exactly one `.` import, does not declare the name at the top level
-  and the name is not one of Go's predeclared functions. The field is absent for a method on a
-  value, for a call of a function the file declares, for `len`, `new`, `panic` and the other
-  predeclared functions, and for a package the file does not import.
+  and the name is not predeclared in Go, as functions such as `len` and types such as `string` are.
+  The field is absent for a method on a value, for a call of a function the file declares, for
+  `len`, `new`, `panic` and the other predeclared functions, for a conversion such as `string(b)`,
+  and for a package the file does not import.
 
 An absent field is left out of the entry, never `null`. To get one name for every call, read
 `call.qualified ?? call.callee`.
