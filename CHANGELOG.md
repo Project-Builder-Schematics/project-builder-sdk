@@ -6,6 +6,27 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.47.0
+
+### The Go dialect gains argument kinds, composite literals, every type declaration and addStatement
+
+- **Added**: each element of `args` in an entry of `calls()` gains `kind`, with the values of
+  `value.kind` in `getAssignments()`. A spread argument such as `xs...` is `other` (A-249). The
+  fields an element had stay as they were. A test that compares a whole argument with `toEqual`
+  now needs `kind`.
+- **Added**: the query `getCompositeLiterals()` returns every composite literal with its type, the
+  type resolved through the imports in `qualified`, its keyed fields with their values, and the
+  count of its positional elements, so an evaluator can report an `http.Client{}` written without a
+  `Timeout` (A-251).
+- **Added**: `getDeclarations()` also returns defined types such as `type ID int` and aliases, with
+  the kinds `type` and `alias`, and types declared inside functions, marked `local` with the
+  function that holds them. The entries it returned before are unchanged (A-252).
+- **Added**: the op `addStatement(funcOrMethod, source, { position? })` writes statements at the
+  `start`, at the `end` (the default) or before the final `return` of a function (`"Name"`) or a
+  method (`"Type.Name"`), in gofmt's layout. The same statements already at that position change
+  nothing, and `beforeReturn` on a body that does not end in a `return` rejects (A-250).
+- **Changed**: the architecture pin moves to v0.26.148.
+
 ## 0.46.0
 
 ### The Python dialect gains addParameter, argument kinds and richer definitions and imports
