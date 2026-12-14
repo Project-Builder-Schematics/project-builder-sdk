@@ -1,7 +1,7 @@
 # The PHP dialect
 
 `@pbuilder/sdk/php` reads and edits PHP files by their syntax tree. Its queries, `calls`,
-`getUses` and `getTypes`, let an evaluator check how a PHP codebase is written; they are
+`getUses`, `getTypes` and `getAssignments`, let an evaluator check how a PHP codebase is written; they are
 described in [Reading PHP with queries](./php-queries.md). Its ops let a generator import a
 name, set a parent, add an interface, a member or a constructor dependency. This guide covers the
 files the dialect opens, the ops, and how to reach the syntax tree yourself.

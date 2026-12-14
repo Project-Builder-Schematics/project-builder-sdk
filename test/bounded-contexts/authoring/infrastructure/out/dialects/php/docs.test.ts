@@ -28,7 +28,7 @@ describe("docs/guides/php-dialect.md and php-queries.md — author guides", () =
     expect(() => extractSection(read("php-dialect.md"), heading)).not.toThrow();
   });
 
-  it.each(["## `calls(callee?)`", "## `getUses()`", "## `getTypes()`", "### Read values"])("documents %s under its own heading", (heading) => {
+  it.each(["## `calls(callee?)`", "## `getUses()`", "## `getTypes()`", "## `getAssignments()`", "### Read values"])("documents %s under its own heading", (heading) => {
     expect(() => extractSection(read("php-queries.md"), heading)).not.toThrow();
   });
 });

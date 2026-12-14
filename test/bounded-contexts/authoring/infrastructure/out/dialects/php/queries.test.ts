@@ -46,11 +46,11 @@ describe("calls (A-201)", () => {
   it("returns nullsafe, static and anonymous-class calls, with named and spread arguments", () => {
     const source = "<?php\n$a?->find(id: 1);\nparent::__construct(...$rest);\nnew class(1) {};\nnew Foo;\n\\md5('x');\n";
     expect(json(calls(parse(source)))).toEqual([
-      { callee: "$a?->find", line: 2, column: 1, args: [{ name: "id", text: "1", constant: true, value: 1 }] },
-      { callee: "parent::__construct", line: 3, column: 1, args: [{ text: "...$rest", constant: false }] },
-      { callee: "class", line: 4, column: 1, args: [{ text: "1", constant: true, value: 1 }] },
-      { callee: "Foo", line: 5, column: 1, args: [] },
-      { callee: "\\md5", line: 6, column: 1, args: [{ text: "'x'", constant: true, value: "x" }] },
+      { callee: "$a?->find", kind: "method", name: "find", receiver: "$a", line: 2, column: 1, args: [{ name: "id", text: "1", constant: true, value: 1 }] },
+      { callee: "parent::__construct", kind: "static", name: "__construct", receiver: "parent", line: 3, column: 1, args: [{ text: "...$rest", constant: false }] },
+      { callee: "class", kind: "new", name: "class", line: 4, column: 1, args: [{ text: "1", constant: true, value: 1 }] },
+      { callee: "Foo", kind: "new", name: "Foo", line: 5, column: 1, args: [] },
+      { callee: "\\md5", kind: "function", name: "md5", qualified: "md5", line: 6, column: 1, args: [{ text: "'x'", constant: true, value: "x" }] },
     ]);
   });
 
@@ -60,6 +60,109 @@ describe("calls (A-201)", () => {
     expect(calls(parse(source), "$this->users->find")).toHaveLength(1);
     expect(calls(parse(source), "find")).toEqual([]);
     expect(calls(parse("<?php\nclass A {}\n"))).toEqual([]);
+  });
+});
+
+describe("calls kind, name and receiver (A-233)", () => {
+  const entries = (source: string) => json(calls(parse(source))).map(({ callee, kind, name, receiver }) => ({ callee, kind, name, ...(receiver !== undefined && { receiver }) }));
+
+  it("ignores the spaces and comments around -> and ::, and keeps them in callee", () => {
+    expect(entries("<?php\n$db -> query(1);\n$db /* c */ -> fetch(1);\nDB :: raw(1);\n")).toEqual([
+      { callee: "$db -> query", kind: "method", name: "query", receiver: "$db" },
+      { callee: "$db /* c */ -> fetch", kind: "method", name: "fetch", receiver: "$db" },
+      { callee: "DB :: raw", kind: "static", name: "raw", receiver: "DB" },
+    ]);
+  });
+
+  it("names the class of a new by its last segment, without a leading backslash", () => {
+    expect(entries("<?php\nnew \\App\\Mailer;\nnew Mailer();\nnew class {};\n")).toEqual([
+      { callee: "\\App\\Mailer", kind: "new", name: "Mailer" },
+      { callee: "Mailer", kind: "new", name: "Mailer" },
+      { callee: "class", kind: "new", name: "class" },
+    ]);
+  });
+
+  it("gives the text of a dynamic function, member or class", () => {
+    expect(entries("<?php\n$f();\n$db->$m();\n$x::make();\nDB::$s();\nnew $cls();\nnew static;\n($g)();\n")).toEqual([
+      { callee: "$f", kind: "function", name: "$f" },
+      { callee: "$db->$m", kind: "method", name: "$m", receiver: "$db" },
+      { callee: "$x::make", kind: "static", name: "make", receiver: "$x" },
+      { callee: "DB::$s", kind: "static", name: "$s", receiver: "DB" },
+      { callee: "$cls", kind: "new", name: "$cls" },
+      { callee: "static", kind: "new", name: "static" },
+      { callee: "($g)", kind: "function", name: "($g)" },
+    ]);
+  });
+
+  it("takes the last segment of a qualified function and the object of a chained call as the receiver", () => {
+    expect(entries("<?php\n\\App\\route();\n$this->users->find($id);\n")).toEqual([
+      { callee: "\\App\\route", kind: "function", name: "route" },
+      { callee: "$this->users->find", kind: "method", name: "find", receiver: "$this->users" },
+    ]);
+  });
+
+  it("is plain data: no field is null or undefined, and the order is callee, kind, name, receiver, qualified, line, column, args", () => {
+    const [entry] = calls(parse("<?php\nnamespace A;\n\\App\\Cache::flush();\n"));
+    expect(Object.keys(entry!)).toEqual(["callee", "kind", "name", "receiver", "qualified", "line", "column", "args"]);
+    const [plain] = calls(parse("<?php\nmd5($a);\n"));
+    expect(Object.keys(plain!)).toEqual(["callee", "kind", "name", "line", "column", "args"]);
+  });
+
+  it("is a query: the handle returns the entries and leaves the file as it is", async () => {
+    let kinds: string[] = [];
+    const outcome = await apply("<?php\n$a->b();\nC::d();\n", async (h) => {
+      kinds = (await h.calls()).map((call) => `${call.kind}:${call.receiver}`);
+    });
+    expect(outcome.error).toBeUndefined();
+    expect(kinds).toEqual(["method:$a", "static:C"]);
+    expect(outcome.modifies).toBe(0);
+  });
+});
+
+describe("calls qualified (A-234)", () => {
+  const qualified = (source: string) => calls(parse(source)).map((call) => call.qualified);
+
+  it("resolves a leading backslash as it is, in or out of a namespace", () => {
+    expect(qualified("<?php\n\\md5($a);\n\\App\\run();\nnew \\App\\Mailer;\n")).toEqual(["md5", "App\\run", "App\\Mailer"]);
+    expect(qualified("<?php\nnamespace A;\n\\md5($a);\n")).toEqual(["md5"]);
+  });
+
+  it("resolves an unqualified function only through use function, case-insensitively", () => {
+    expect(qualified("<?php\nnamespace A;\nuse function B\\Route;\nroute(1);\nmd5(1);\n")).toEqual(["B\\Route", undefined]);
+    expect(qualified("<?php\nuse function B\\route as go;\ngo(1);\nroute(1);\n")).toEqual(["B\\route", undefined]);
+  });
+
+  it("resolves a class and the first segment of a qualified name through a class use, an alias included", () => {
+    const source = "<?php\nnamespace A;\nuse X\\DB;\nuse Y\\Crypto as C;\nnew DB;\nDB::raw();\nC\\hash();\nnew C\\Box();\n";
+    expect(qualified(source)).toEqual(["X\\DB", "X\\DB::raw", "Y\\Crypto\\hash", "Y\\Crypto\\Box"]);
+  });
+
+  it("does not let a use function or a use const bind a class or a qualified name", () => {
+    expect(qualified("<?php\nnamespace A;\nuse function B\\DB;\nuse const B\\C;\nnew DB;\nC\\f();\n")).toEqual(["A\\DB", "A\\C\\f"]);
+  });
+
+  it("resolves a class and a qualified function that no import binds to the current namespace", () => {
+    expect(qualified("<?php\nnamespace App\\Http;\nnew Request;\nSub\\f();\nSub\\Cache::flush();\n")).toEqual(["App\\Http\\Request", "App\\Http\\Sub\\f", "App\\Http\\Sub\\Cache::flush"]);
+  });
+
+  it("settles nothing outside a namespace unless an import binds the head", () => {
+    expect(qualified("<?php\nmd5(1);\nnew PDO;\nSub\\f();\nDB::raw();\n")).toEqual([undefined, undefined, undefined, undefined]);
+    expect(qualified("<?php\nuse X\\DB;\nDB::raw();\n")).toEqual(["X\\DB::raw"]);
+  });
+
+  it("leaves self, static, parent, dynamic names, method calls and namespace-relative names without it", () => {
+    const source = "<?php\nnamespace A;\nself::f();\nstatic::f();\nparent::f();\nnew self;\nnew static;\nnew parent;\n$f();\n$a->b();\nnew $c;\nDB::$m();\n$x::f();\nnamespace\\g();\nnew class {};\n";
+    expect(qualified(source)).toEqual(Array(13).fill(undefined));
+  });
+
+  it("tells two namespaces and their imports apart, and ignores a use that comes after the call", () => {
+    const source = "<?php\nnamespace A { use X\\DB; DB::raw(); }\nnamespace B { DB::raw(); }\nnamespace C { DB::raw(); use X\\DB; }\n";
+    expect(qualified(source)).toEqual(["X\\DB::raw", "B\\DB::raw", "C\\DB::raw"]);
+  });
+
+  it("filters by callee as written before it resolves", () => {
+    const source = "<?php\nnamespace A;\nuse X\\DB;\nDB::raw();\n\\Y\\DB::raw();\n";
+    expect(calls(parse(source), "DB::raw").map((call) => call.qualified)).toEqual(["X\\DB::raw"]);
   });
 });
 

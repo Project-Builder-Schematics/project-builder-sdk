@@ -3,7 +3,16 @@ import { withTree, type PhpDocument } from "./ast.ts";
 import { TYPE_DECLARATIONS, statements, topLevelTypes, variableName } from "./syntax.ts";
 
 export type PhpReadValue = { text: string; constant: boolean; value?: string | number; name?: string };
-export type PhpCallEntry = { callee: string; line: number; column: number; args: PhpReadValue[] };
+export type PhpCallEntry = {
+  callee: string;
+  kind: "function" | "method" | "new" | "static";
+  name: string;
+  receiver?: string;
+  qualified?: string;
+  line: number;
+  column: number;
+  args: PhpReadValue[];
+};
 export type PhpUseEntry = { name: string; alias?: string; kind: "class" | "function" | "const"; namespace: string; line: number; column: number };
 export type PhpMemberEntry = {
   name: string;
@@ -31,7 +40,7 @@ export type PhpTypeEntry = {
 type Reader = (node: Node) => PhpReadValue;
 
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", v: "\v", e: "\x1b", f: "\f", "\\": "\\", $: "$", '"': '"' };
-const CALLS = [
+export const CALLS = [
   "function_call_expression",
   "member_call_expression",
   "nullsafe_member_call_expression",
@@ -57,7 +66,7 @@ function decode(body: string): string {
 }
 
 // A heredoc or nowdoc is not read: its value depends on the indentation of its closing marker.
-function literalValue(node: Node): string | number | undefined {
+export function literalValue(node: Node): string | number | undefined {
   switch (node.type) {
     case "string":
       return node.text.replace(/^[bB]?'|'$/g, "").replace(/\\(['\\])/g, "$1");
@@ -156,14 +165,74 @@ function argumentList(node: Node): Node | null {
   return node.namedChildren.find((child) => child.type === "arguments") ?? null;
 }
 
+/** The class a `new` creates: a name, an expression or an anonymous class; `undefined` for a `new` with none. */
+function createdClass(node: Node): Node | undefined {
+  return node.namedChildren.find((child) => child.type !== "arguments" && child.type !== "attribute_list");
+}
+
 /** The callee as written before the argument list: the class of a `new`, `class` for an anonymous class (A-201). */
 export function calleeOf(node: Node): string {
   if (node.type === "object_creation_expression") {
-    const target = node.namedChildren.find((child) => child.type !== "arguments" && child.type !== "attribute_list");
+    const target = createdClass(node);
     return target === undefined || target.type === "anonymous_class" ? "class" : target.text;
   }
   const list = node.childForFieldName("arguments")!;
   return node.text.slice(0, list.startIndex - node.startIndex).trimEnd();
+}
+
+export const compact = (name: string): string => name.replace(/\s+/g, "");
+const NAMES = new Set(["name", "qualified_name", "relative_name"]);
+const RELATIVE = new Set(["self", "static", "parent"]);
+
+type Described = Pick<PhpCallEntry, "kind" | "name" | "receiver"> & { subject?: Node };
+
+/** What a call is (A-233), and the written name that A-234 may resolve: `subject`. */
+function describe(node: Node): Described {
+  const field = (name: string): Node => node.childForFieldName(name)!;
+  const resolvable = (name: Node): Node | undefined =>
+    (name.type === "name" || name.type === "qualified_name") && !RELATIVE.has(name.text.toLowerCase()) ? name : undefined;
+  switch (node.type) {
+    case "member_call_expression":
+    case "nullsafe_member_call_expression":
+      return { kind: "method", name: field("name").text, receiver: field("object").text };
+    case "scoped_call_expression": {
+      const member = field("name");
+      return { kind: "static", name: member.text, receiver: field("scope").text, ...(member.type === "name" && { subject: resolvable(field("scope")) }) };
+    }
+    case "object_creation_expression": {
+      const target = createdClass(node);
+      if (target === undefined || target.type === "anonymous_class") return { kind: "new", name: "class" };
+      return { kind: "new", name: NAMES.has(target.type) ? compact(target.text).split("\\").pop()! : target.text, subject: resolvable(target) };
+    }
+    default: {
+      const target = field("function");
+      return { kind: "function", name: NAMES.has(target.type) ? compact(target.text).split("\\").pop()! : target.text, subject: resolvable(target) };
+    }
+  }
+}
+
+/**
+ * A resolver of the names a call writes (A-234). It keeps a cursor over the statements, so it must
+ * be asked about calls in the order a walk meets them.
+ */
+function qualifier(root: Node): (call: Node, subject: Node, role: "function" | "class") => string | undefined {
+  const scopes = statements(root);
+  const imports = scopes.flatMap(({ node, namespace }) =>
+    node.type === "namespace_use_declaration" ? usesOf(node).map((use) => ({ ...use, namespace, at: node.startIndex, key: (use.alias ?? use.name.split("\\").pop()!).toLowerCase() })) : []
+  );
+  let current = 0;
+  return (call, subject, role) => {
+    const written = compact(subject.text);
+    if (written.startsWith("\\")) return written.slice(1);
+    while (current + 1 < scopes.length && scopes[current + 1]!.node.startIndex <= call.startIndex) current++;
+    const { namespace } = scopes[current]!;
+    const [first, ...rest] = written.split("\\");
+    const wanted = rest.length > 0 ? "class" : role;
+    const imported = imports.find((use) => use.namespace === namespace && use.at <= call.startIndex && use.kind === wanted && use.key === first!.toLowerCase());
+    if (imported !== undefined) return [imported.name, ...rest].join("\\");
+    if (namespace === "" || (role === "function" && rest.length === 0)) return undefined;
+    return `${namespace}\\${written}`;
+  };
 }
 
 /** The read value of each argument, plus `name` for a named one; a spread argument is not constant. */
@@ -177,15 +246,29 @@ export function argumentsOf(node: Node, read: Reader): PhpReadValue[] {
     });
 }
 
-/** Every function call, method call, static call and `new` whose callee is written as `callee`, or every one when omitted (A-201). */
+/** Every function call, method call, static call and `new` whose callee is written as `callee`, or every one when omitted (A-201, A-233, A-234). */
 export function calls(ast: PhpDocument, callee?: string): PhpCallEntry[] {
-  return withValues(ast, (root, read) =>
-    root.descendantsOfType(CALLS).flatMap((node) => {
+  return withValues(ast, (root, read) => {
+    const qualify = qualifier(root);
+    return root.descendantsOfType(CALLS).flatMap((node) => {
       const found = calleeOf(node!);
       if (callee !== undefined && found !== callee) return [];
-      return [{ callee: found, ...placeOf(node!), args: argumentsOf(node!, read) }];
-    })
-  );
+      const { kind, name, receiver, subject } = describe(node!);
+      const resolved = subject === undefined ? undefined : qualify(node!, subject, kind === "function" ? "function" : "class");
+      const qualified = resolved !== undefined && kind === "static" ? `${resolved}::${name}` : resolved;
+      return [
+        {
+          callee: found,
+          kind,
+          name,
+          ...(receiver !== undefined && { receiver }),
+          ...(qualified !== undefined && { qualified }),
+          ...placeOf(node!),
+          args: argumentsOf(node!, read),
+        },
+      ];
+    });
+  });
 }
 
 const withoutLeadingSlash = (name: string): string => name.replace(/\s+/g, "").replace(/^\\/, "");

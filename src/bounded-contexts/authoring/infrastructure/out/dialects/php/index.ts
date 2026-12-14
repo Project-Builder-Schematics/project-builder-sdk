@@ -2,11 +2,12 @@ import { defineDialect, withOps, type GlobOptions, type Handle } from "../../../
 import { parse, print, type PhpDocument } from "./ast.ts";
 import type { ConstructorParameterOptions, FromOptions, UseOptions } from "./ops.ts";
 import { phpOps, type PhpOps } from "./pack.ts";
+import type { PhpAssignedValue, PhpAssignmentEntry } from "./assignments.ts";
 import type { PhpCallEntry, PhpMemberEntry, PhpReadValue, PhpTypeEntry, PhpUseEntry } from "./queries.ts";
 
 export * as astLibrary from "web-tree-sitter";
 export { isValidPhp, language, withTree } from "./ast.ts";
-export type { ConstructorParameterOptions, FromOptions, PhpCallEntry, PhpMemberEntry, PhpDocument, PhpReadValue, PhpTypeEntry, PhpUseEntry, UseOptions };
+export type { ConstructorParameterOptions, FromOptions, PhpAssignedValue, PhpAssignmentEntry, PhpCallEntry, PhpMemberEntry, PhpDocument, PhpReadValue, PhpTypeEntry, PhpUseEntry, UseOptions };
 
 const phpDialect = withOps(defineDialect({ extensions: [".php"], ast: { parse, print }, ops: {} }), phpOps);
 
@@ -30,10 +31,12 @@ const phpDialect = withOps(defineDialect({ extensions: [".php"], ast: { parse, p
  * `from` names the namespace that declares the type and adds its `use` unless the file already
  * sees it.
  *
- * Three queries read the file and leave it as it is: `calls(callee?)` every function call, method
- * call, static call and `new`, with its arguments as read values; `getUses()` every name the use
- * statements import, with its kind and namespace; and `getTypes()` every class, interface, trait
- * and enum at the top level or in a namespace, with its attributes, parents, traits and members.
+ * Four queries read the file and leave it as it is: `calls(callee?)` every function call, method
+ * call, static call and `new`, with its kind, name, receiver, fully qualified name when the file
+ * settles it, and arguments as read values; `getUses()` every name the use statements import, with
+ * its kind and namespace; `getTypes()` every class, interface, trait and enum at the top level or
+ * in a namespace, with its attributes, parents, traits and members; and `getAssignments()` every
+ * value the file assigns to a variable, a property, a constant or a key, classified by its syntax.
  *
  * `.modify(fn)` hands `fn` the live `PhpDocument`; query its `text` with `withTree`, or parse it
  * with `astLibrary` (`web-tree-sitter`) and `language`, for anything the ops and queries do not cover.
@@ -44,7 +47,7 @@ const phpDialect = withOps(defineDialect({ extensions: [".php"], ast: { parse, p
  * // src/Security.php: <?php\n$hash = md5($password);\n
  * export const run = async () => {
  *   const weak = await php.find("src/Security.php").calls("md5");
- *   // -> [{ callee: "md5", line: 2, column: 9, args: [{ text: "$password", constant: false }] }]
+ *   // -> [{ callee: "md5", kind: "function", name: "md5", line: 2, column: 9, args: [{ text: "$password", constant: false }] }]
  * };
  *
  * // Orders.php before: <?php\n\nnamespace Shop\Infra;\n\nclass Orders\n{\n}\n

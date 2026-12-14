@@ -1,7 +1,7 @@
 # Reading PHP with queries
 
 A query is an op that resolves to plain data about a file and leaves the file as it is. The PHP
-dialect (`@pbuilder/sdk/php`) ships three: `calls`, `getUses` and `getTypes`.
+dialect (`@pbuilder/sdk/php`) ships four: `calls`, `getUses`, `getTypes` and `getAssignments`.
 
 Use a query when an evaluator has to look at how code is used: which functions a file calls and
 with what arguments, which classes it imports, which attributes protect a controller action. A
@@ -53,8 +53,10 @@ route("/{$section}");
 
 ```ts
 await php.find("routes.php").calls("route");
-// -> [{ callee: "route", line: 3, column: 1, args: [{ text: "PREFIX . '/users'", constant: true }] },
-//     { callee: "route", line: 4, column: 1, args: [{ text: "\"/{$section}\"", constant: false }] }]
+// -> [{ callee: "route", kind: "function", name: "route", line: 3, column: 1,
+//       args: [{ text: "PREFIX . '/users'", constant: true }] },
+//     { callee: "route", kind: "function", name: "route", line: 4, column: 1,
+//       args: [{ text: "\"/{$section}\"", constant: false }] }]
 ```
 
 Limits: a heredoc or a nowdoc is never read as a literal, because its value depends on the
@@ -70,29 +72,71 @@ callee, as written before its argument list, is `callee`: `md5`, `$db->query`, `
 `PDO`. The callee of a `new` is the class as written, and `class` for an anonymous class. With no
 argument it returns every one.
 
-Returns `[{ callee, line, column, args }]`. `args` holds a read value for each argument, in order.
-`line` and `column` place the start of the expression. A call written inside another call is an
-entry of its own.
+Returns `[{ callee, kind, name, line, column, args }]`, plus `receiver` and `qualified` where they
+apply. `args` holds a read value for each argument, in order. `line` and `column` place the start
+of the expression. A call written inside another call is an entry of its own.
+
+- `kind` is `function` for a function call, `method` for a call through `->` or `?->`, `static`
+  for a call through `::` and `new` for an object creation.
+- `name` is what is called: the last segment of a function name or of the class of a `new`,
+  without a leading `\`; the member name of a method or static call; and `class` for an anonymous
+  class. When the function or member is dynamic, `name` is the expression's text, such as `$f` in
+  `$f()` or `$m` in `$db->$m()`.
+- `receiver` is the source text of the object of a method call, such as `$db` or `$this->conn`, and
+  of the class of a static call, such as `DB`, `self` or `\App\Cache`. A function call and a `new`
+  have none. Spaces and comments around `->` and `::` do not count, so `$db -> query()` is a method
+  call named `query` on `$db`.
+- `callee` is still the text as written before the argument list, so `$db -> query` keeps its spaces.
+- `qualified` is the fully qualified name, without a leading `\`, of the function a function call
+  names, of the class a `new` creates, and for a static call of the class and the member joined by
+  `::`. It is present only when the file alone settles the name.
+
+A name is settled in three cases. A name written with a leading `\` is fully qualified as it is. A
+name whose first segment a use statement of the file imports resolves through that import: `use
+function` for an unqualified function, and a class `use` for a class or for the first segment of a
+qualified name. Inside a namespace, a class name and a qualified function name that no import binds
+resolve to the current namespace, as PHP resolves them.
+
+An unqualified function that no `use function` imports has no `qualified`, inside a namespace as
+well as outside. PHP looks for it in the current namespace when the code runs and falls back to the
+global function, so the file does not settle which one is called. Outside any namespace, a name that
+no import binds, such as `md5` or `new PDO`, has none either. Neither do `self`, `static` and
+`parent`, a dynamic name and a method call. An evaluator reads `qualified` when it is present and
+`callee` otherwise. A use statement applies to the calls after it, in the namespace that holds it.
 
 ```php
 <?php
-$hash = md5($password);
-$rows = $db->query("SELECT * FROM users WHERE id = " . $id);
-$raw = DB::raw(sql: 'NOW()');
+namespace App\Http;
+
+use function App\Support\route;
+use Illuminate\Support\Facades\DB;
+
+route('/x');
+md5($a);
+DB::raw('NOW()');
+$rows = $db -> query($sql);
+$r = new Request();
 ```
 
 ```ts
-await php.find("users.php").calls();
-// -> [{ callee: "md5", line: 2, column: 9, args: [{ text: "$password", constant: false }] },
-//     { callee: "$db->query", line: 3, column: 9,
-//       args: [{ text: "\"SELECT * FROM users WHERE id = \" . $id", constant: false }] },
-//     { callee: "DB::raw", line: 4, column: 8,
-//       args: [{ name: "sql", text: "'NOW()'", constant: true, value: "NOW()" }] }]
+await php.find("a.php").calls();
+// -> [{ callee: "route", kind: "function", name: "route", qualified: "App\\Support\\route",
+//       line: 7, column: 1, args: [{ text: "'/x'", constant: true, value: "/x" }] },
+//     { callee: "md5", kind: "function", name: "md5", line: 8, column: 1,
+//       args: [{ text: "$a", constant: false }] },
+//     { callee: "DB::raw", kind: "static", name: "raw", receiver: "DB",
+//       qualified: "Illuminate\\Support\\Facades\\DB::raw", line: 9, column: 1,
+//       args: [{ text: "'NOW()'", constant: true, value: "NOW()" }] },
+//     { callee: "$db -> query", kind: "method", name: "query", receiver: "$db",
+//       line: 10, column: 9, args: [{ text: "$sql", constant: false }] },
+//     { callee: "Request", kind: "new", name: "Request", qualified: "App\\Http\\Request",
+//       line: 11, column: 6, args: [] }]
 ```
 
 Limits: the callee is matched by its text. `md5` does not match `\md5`, and `$db->query` does not
 match `$this->db->query`. A call through a variable function such as `$fn()` has `$fn` as its
-callee.
+callee and its name. `qualified` follows the use statements and the namespace of the file only: it
+never looks at another file, and a name relative to the namespace such as `namespace\f()` has none.
 
 ## `getUses()`
 
@@ -164,3 +208,84 @@ const unprotected = controller.members.filter(
 
 Limits: an enum's backing type, such as `string` in `enum Status: string`, is not reported. The
 statements inside a method body are not listed; use `calls` or `withTree` for them.
+
+## `getAssignments()`
+
+Every place the file gives a value to a variable, a property, a constant or a key, with that value
+classified by its syntax. An evaluator uses it to find a hard-coded secret, a default credential or
+a constant that holds a connection string.
+
+Returns `[{ kind, target, name, value, line, column }]`, one entry for each place the file gives a
+value, in the order a walk of the file meets the targets. `line` and `column` place the target.
+
+- `kind` is `variable` for an assignment to a variable; `property` for an assignment to a property
+  (`$this->token`, `Config::$secret`), a property declared with a default and a promoted
+  constructor parameter with a default; `constant` for each name of a `const` declaration, at the
+  top level, in a namespace or in a type, and for `define()` whose first argument is a quoted
+  string; and `key` for an assignment to an array element (`$config['api_key']`) and for each
+  element of an array literal written with `=>`, at any depth.
+- `target` is the target's source text. For a `define()` it is the first argument.
+- `name` is the variable or property name without `$`, the constant name, or the key: the value of
+  a quoted string or a numeric literal, else the key's text.
+- `value` is `{ kind, text }`, plus `string` when `kind` is `string`. `text` is the value's source
+  text.
+
+`value.kind` follows the syntax only:
+
+| kind | the value is |
+| --- | --- |
+| `string` | a single-quoted string, a double-quoted string with no variable or expression, or a `.` concatenation of only quoted strings and numeric literals; `string` holds the decoded or joined value |
+| `number` | an integer or float literal, with an optional leading `-` or `+` |
+| `boolean`, `null` | `true` or `false`, and `null`, in any case |
+| `interpolated` | a double-quoted string or a heredoc that holds a variable or an expression |
+| `concatenation` | any other `.` concatenation |
+| `call` | a function call, a method call, a static call or a `new`, `sprintf` included |
+| `identifier` | a variable or a constant name, such as `$pw`, `PREFIX` or `\App\VERSION` |
+| `other` | anything else: an array, a heredoc without a variable, a nowdoc, a class constant such as `self::KEY`, an arithmetic expression, a closure |
+
+A named constant is not resolved, so `PREFIX . 'x'` is a concatenation even when `PREFIX` is a
+quoted string. A heredoc or a nowdoc is never read as a string, for the reason given under read
+values.
+
+A destructuring such as `[$a, $b] = f()`, `['id' => $id] = $row` or `list($a, $b) = ...` gives an
+entry for each variable, property or element it assigns. Each has the whole value on the right,
+because no part of that value is written per target.
+
+```php
+<?php
+const PREFIX = 'api';
+define('API_KEY', "k-1");
+$this->token = "t-$id";
+$config['api_key'] = getenv('API_KEY');
+$opts = ['password' => $pw, 'retries' => -3];
+[$user, $pass] = explode(':', $auth);
+```
+
+```ts
+await php.find("config.php").getAssignments();
+// -> [{ kind: "constant", target: "PREFIX", name: "PREFIX",
+//       value: { kind: "string", text: "'api'", string: "api" }, line: 2, column: 7 },
+//     { kind: "constant", target: "'API_KEY'", name: "API_KEY",
+//       value: { kind: "string", text: "\"k-1\"", string: "k-1" }, line: 3, column: 8 },
+//     { kind: "property", target: "$this->token", name: "token",
+//       value: { kind: "interpolated", text: "\"t-$id\"" }, line: 4, column: 1 },
+//     { kind: "key", target: "$config['api_key']", name: "api_key",
+//       value: { kind: "call", text: "getenv('API_KEY')" }, line: 5, column: 1 },
+//     { kind: "variable", target: "$opts", name: "opts",
+//       value: { kind: "other", text: "['password' => $pw, 'retries' => -3]" }, line: 6, column: 1 },
+//     { kind: "key", target: "'password'", name: "password",
+//       value: { kind: "identifier", text: "$pw" }, line: 6, column: 10 },
+//     { kind: "key", target: "'retries'", name: "retries",
+//       value: { kind: "number", text: "-3" }, line: 6, column: 29 },
+//     { kind: "variable", target: "$user", name: "user",
+//       value: { kind: "call", text: "explode(':', $auth)" }, line: 7, column: 2 },
+//     { kind: "variable", target: "$pass", name: "pass",
+//       value: { kind: "call", text: "explode(':', $auth)" }, line: 7, column: 9 }]
+```
+
+Limits: only `=` counts. A compound assignment such as `.=` or `??=`, an assignment by reference, a
+foreach variable, an element appended with `$a[] = ...` and an array element without a key are not
+listed. Neither are a property declared without a default, a parameter default that does not
+promote a property, and an enum case. A field an entry does not have is left out, never `null`.
+`getAssignments` does not follow a value to where it came from: `$a = $b` has the value
+`identifier` `$b`, whatever `$b` holds.
