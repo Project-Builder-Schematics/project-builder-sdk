@@ -6,6 +6,15 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## Next release
+
+### The Python dialect reads and edits `.pyi` stub files
+
+- **Changed**: `find` accepts a `.pyi` stub file, which it used to reject, and every query and op
+  works on it as on a `.py` file. Each `@overload` variant is its own `getDefinitions` entry, and
+  the dialect does not pair a stub with the `.py` file of the same name. `.pyw` is still rejected
+  (A-175, A-228).
+
 ## 0.47.0
 
 ### The Go dialect gains argument kinds, composite literals, every type declaration and addStatement
