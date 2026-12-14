@@ -697,6 +697,67 @@
   .folder?: string | undefined
   .line: number
   .column: number
+./python astLibrary namespace: typeof import("web-tree-sitter")
+./python BaseClassOptions interface: BaseClassOptions
+  .from?: string | undefined
+./python CallEntry type: { callee: string; line: number; column: number; args: ReadValue[]; }
+  .callee: string
+  .line: number
+  .column: number
+  .args: ReadValue[]
+./python ClassEntry type: { name: string; kind: "class"; decorators: string[]; bases: string[]; methods: MethodEntry[]; line: number; column: number; }
+  .name: string
+  .kind: "class"
+  .decorators: string[]
+  .bases: string[]
+  .methods: MethodEntry[]
+  .line: number
+  .column: number
+./python DefinitionEntry type: ClassEntry | FunctionEntry
+  .name: string
+  .kind: "function" | "class"
+  .decorators: string[]
+  .line: number
+  .column: number
+./python find function: (path: string) => Handle<"found", PythonDocument, PythonOps>
+./python FunctionEntry type: MethodEntry & { kind: "function"; }
+  .name: string
+  .async: boolean
+  .decorators: string[]
+  .line: number
+  .column: number
+  .kind: "function"
+./python glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", PythonDocument, PythonOps>[]>
+./python ImportBinding type: { name: string; local: string; }
+  .name: string
+  .local: string
+./python ImportEntry type: { kind: "import" | "from"; module: string; level: number; wildcard: boolean; line: number; column: number; bindings: ImportBinding[]; }
+  .kind: "import" | "from"
+  .module: string
+  .level: number
+  .wildcard: boolean
+  .line: number
+  .column: number
+  .bindings: ImportBinding[]
+./python ImportOptions interface: ImportOptions
+  .name?: string | undefined
+  .alias?: string | undefined
+./python isValidPython function: (text: string) => boolean
+./python language const: Language
+./python MethodEntry type: { name: string; async: boolean; decorators: string[]; line: number; column: number; }
+  .name: string
+  .async: boolean
+  .decorators: string[]
+  .line: number
+  .column: number
+./python PythonDocument interface: PythonDocument
+  .text: string
+./python ReadValue type: { text: string; constant: boolean; value?: string | number; name?: string; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .name?: string | undefined
+./python withTree function: <T>(text: string, fn: (root: Node) => T) => T
 reachable AngularOps@index type: { addComponentImport: InsertOp; addComponentProvider: InsertOp; addRootProvider: InsertOp; addRoute: (ast: SourceFile, route: RouteSpec) => void; addLazyRoute: (ast: SourceFile, route: LazyRouteSpec) => void; addInjection: (ast: SourceFile, name: string, token: ArrayElement, options?: InjectionOptions) => void; addInput: (ast: SourceFile, name: string, options?: InputOptions) => void; addModel: (ast: SourceFile, name: string, options?: InputOptions) => void; addOutput: (ast: SourceFile, name: string, options?: OutputOptions) => void; addSignal: (ast: SourceFile, name: string, initial: string, options?: StateOptions) => void; addComputed: (ast: SourceFile, name: string, expression: string, options?: StateOptions) => void; addNgModuleImport: InsertOp; addDeclaration: InsertOp; addNgModuleProvider: InsertOp; addNgModuleExport: InsertOp; addBootstrap: InsertOp; getMetadata: Query<SourceFile, [], ReturnType<typeof getMetadata>>; getRootProviders: Query<SourceFile, [], ReturnType<typeof getRootProviders>>; getRoutes: Query<SourceFile, [], ReturnType<typeof getRoutes>>; getMembers: Query<SourceFile, [], ReturnType<typeof getMembers>>; }
   .addComponentImport: InsertOp
   .addComponentProvider: InsertOp
@@ -755,6 +816,8 @@ reachable AuthoringError@authoring-error class: AuthoringError
 reachable AuthoringOrigin@authoring-error type: "write-rejected" | "authoring-rejected"
 reachable AuthoringReason@authoring-error type: "path-collision" | "path-not-found" | "unrepresentable-content" | "changes-too-large" | "outside-session" | "unknown" | "invalid-input" | "reserved-name" | "source-not-found" | "source-not-regular-file" | "source-unreadable" | "invalid-result"
 reachable AuthoringVerb@authoring-error type: "create" | "modify" | "remove" | "rename" | "move" | "copy" | "copyIn"
+reachable BaseClassOptions@ops interface: BaseClassOptions
+  .from?: string | undefined
 reachable Batch@wire type: { protocolVersion: 1; instructions: Directive[]; }
   .protocolVersion: 1
   .instructions: Directive[]
@@ -778,6 +841,14 @@ reachable ChildSchematic@index interface: ChildSchematic
   .packageDir?: string | URL | undefined
   .role?: Role | undefined
   .requires?: Readonly<Record<string, readonly string[]>> | undefined
+reachable ClassEntry@queries type: { name: string; kind: "class"; decorators: string[]; bases: string[]; methods: MethodEntry[]; line: number; column: number; }
+  .name: string
+  .kind: "class"
+  .decorators: string[]
+  .bases: string[]
+  .methods: MethodEntry[]
+  .line: number
+  .column: number
 reachable ClassPropertyOptions@class-property type: { scope?: "public" | "protected" | "private"; readonly?: boolean; }
   .scope?: "public" | "protected" | "private" | undefined
   .readonly?: boolean | undefined
@@ -838,6 +909,12 @@ reachable CssTarget@ops interface: CssTarget
   .params?: string | undefined
 reachable DeclarationOptions@ops type: { export?: boolean; }
   .export?: boolean | undefined
+reachable DefinitionEntry@queries type: ClassEntry | FunctionEntry
+  .name: string
+  .kind: "function" | "class"
+  .decorators: string[]
+  .line: number
+  .column: number
 reachable Dialect@define-dialect interface: Dialect<Ast, Ops>
   .name?: string | undefined
   .extensions: readonly string[]
@@ -917,6 +994,13 @@ reachable FrameDepthExceededError@invoke-error class: FrameDepthExceededError
   .cause?: unknown
 reachable FromOptions@ops interface: FromOptions
   .from?: string | undefined
+reachable FunctionEntry@queries type: MethodEntry & { kind: "function"; }
+  .name: string
+  .async: boolean
+  .decorators: string[]
+  .line: number
+  .column: number
+  .kind: "function"
 reachable GlobOptions@define-dialect interface: GlobOptions
   .ignore?: readonly string[] | undefined
 reachable GlobbedHandle@define-dialect type: [LongestKey<MatchingKey<M, P>>] extends [never] ? RouteHandle<M, keyof M & string> : RoutedHandle<M, P>
@@ -954,6 +1038,9 @@ reachable ImportEntry@queries type: { from: string; typeOnly: boolean; line: num
   .line: number
   .column: number
   .bindings: ImportBinding[]
+reachable ImportOptions@ops interface: ImportOptions
+  .name?: string | undefined
+  .alias?: string | undefined
 reachable InjectionOptions@ops type: { scope?: Scope; imports?: readonly NamedImport[]; }
   .scope?: Scope | undefined
   .imports?: readonly NamedImport[] | undefined
@@ -1187,6 +1274,12 @@ reachable MetadataEntry@queries type: { decorator: "Component" | "NgModule"; cla
   .declarations?: PlacedValue[] | undefined
   .exports?: PlacedValue[] | undefined
   .bootstrap?: PlacedValue[] | undefined
+reachable MethodEntry@queries type: { name: string; async: boolean; decorators: string[]; line: number; column: number; }
+  .name: string
+  .async: boolean
+  .decorators: string[]
+  .line: number
+  .column: number
 reachable ModuleEntry@queries type: { className: string; line: number; column: number; providers: PlacedValue[]; controllers: PlacedValue[]; imports: PlacedValue[]; exports: PlacedValue[]; }
   .className: string
   .line: number
@@ -1334,6 +1427,15 @@ reachable ProjectReferenceEntry@queries type: { path: string; conditional: boole
   .conditional: boolean
   .line: number
   .column: number
+reachable PythonDocument@ast interface: PythonDocument
+  .text: string
+reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
+  .addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void
+  .addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void
+  .addMember: (ast: PythonDocument, className: string, source: string) => void
+  .calls: Query<PythonDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
+  .getImports: Query<PythonDocument, [], import("…/queries").ImportEntry[]>
+  .getDefinitions: Query<PythonDocument, [], import("…/queries").DefinitionEntry[]>
 reachable Query@define-dialect type: ((ast: Ast, ...args: A) => R) & { readonly [QUERY]: true; }
   call (ast: Ast, ...args: A): R
   .[Symbol.QUERY]: true

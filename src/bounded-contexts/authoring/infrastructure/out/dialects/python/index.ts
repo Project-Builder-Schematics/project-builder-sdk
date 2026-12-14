@@ -1,0 +1,53 @@
+import { defineDialect, withOps, type GlobOptions, type Handle } from "../../../../domain/services/define-dialect.ts";
+import { parse, print, type PythonDocument } from "./ast.ts";
+import { pythonOps, type PythonOps } from "./pack.ts";
+
+export * as astLibrary from "web-tree-sitter";
+export { isValidPython, language, withTree } from "./ast.ts";
+export type { PythonDocument };
+export type { BaseClassOptions, ImportOptions } from "./ops.ts";
+export type { CallEntry, ClassEntry, DefinitionEntry, FunctionEntry, ImportBinding, ImportEntry, MethodEntry, ReadValue } from "./queries.ts";
+
+const pythonDialect = withOps(defineDialect({ extensions: [".py"], ast: { parse, print }, ops: {} }), pythonOps);
+
+/**
+ * Opens a `.py` file (`.pyi` and `.pyw` excluded). A file that is not valid Python 3 syntax is
+ * refused with an error the factory can catch; an undefined name or an unresolved import is not
+ * checked, since the dialect sees only its file.
+ *
+ * Three queries read the file and leave it as it is: `calls(callee?)` every call with its
+ * arguments as read values, `getImports()` every import with its module, relative level and
+ * bindings, and `getDefinitions()` every top-level function and class with its decorators, and
+ * each class with its bases and methods.
+ *
+ * `.modify(fn)` hands `fn` the live `PythonDocument`; query its `text` with `withTree`, or parse
+ * it with `astLibrary` (`web-tree-sitter`) and `language`, for anything the queries do not cover.
+ *
+ * @example
+ * import * as python from "@pbuilder/sdk/python";
+ *
+ * // app.py: import hashlib\ndigest = hashlib.md5(data)\n
+ * export const run = async () => {
+ *   const weak = await python.find("app.py").calls("hashlib.md5");
+ *   // -> [{ callee: "hashlib.md5", line: 2, column: 10, args: [{ text: "data", constant: false }] }]
+ * };
+ */
+export function find(path: string): Handle<"found", PythonDocument, PythonOps> {
+  return pythonDialect.find(path);
+}
+
+/**
+ * Opens every file `pattern` matches that this dialect reads, ordered by path; a file of any
+ * other extension is left out without an error (A-132). Resolves `[]` when none matches. The
+ * pattern syntax and `ignore` are commons `glob`'s, and it sees the run as `find` does.
+ *
+ * @example
+ * import * as python from "@pbuilder/sdk/python";
+ *
+ * export const run = async () => {
+ *   for (const file of await python.glob("src/**\/*.py", { ignore: ["tests/**"] })) await file.getImports();
+ * };
+ */
+export function glob(pattern: string, options?: GlobOptions): Promise<Handle<"found", PythonDocument, PythonOps>[]> {
+  return pythonDialect.glob(pattern, options);
+}

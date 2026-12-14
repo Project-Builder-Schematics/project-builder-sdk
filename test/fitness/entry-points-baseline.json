@@ -74,6 +74,11 @@
       "types": "./dist/dialects/msbuild/index.d.ts",
       "import": "./dist/dialects/msbuild/index.js",
       "default": "./dist/dialects/msbuild/index.js"
+    },
+    "./python": {
+      "types": "./dist/dialects/python/index.d.ts",
+      "import": "./dist/dialects/python/index.js",
+      "default": "./dist/dialects/python/index.js"
     }
   },
   "main": "./dist/index.js",

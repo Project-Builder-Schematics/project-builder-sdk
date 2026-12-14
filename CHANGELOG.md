@@ -6,6 +6,34 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.39.0
+
+### The Python dialect reads and edits Python code
+
+- **Added**: `@pbuilder/sdk/python`, a dialect for `.py` files (A-175 to A-185), with three queries
+  for evaluators. `calls(callee?)` returns every call with its arguments as read values, keyword
+  arguments named; `getImports()` returns every import with its module, relative level and the
+  names it binds; `getDefinitions()` returns every top-level function and class with its decorators,
+  and each class with its bases and methods. A value is constant when it resolves to literals inside
+  its file, as in the other dialects, with `True`, `False` and `None` counted as literals.
+- **Added**: `withTree(text, fn)`, `isValidPython(text)`, `language` and `astLibrary`
+  (`web-tree-sitter`) for reading what the queries do not cover through `.inspect()` or
+  `.modify()`.
+- A file that is not valid Python is refused with an error the factory can catch (A-162).
+  Indentation counts: an empty block, an unexpected indent and a dedent to a level no block has are
+  refused as CPython refuses them, although the grammar alone accepts them. The grammar is
+  tree-sitter-python 0.25.0, vendored as WebAssembly, and covers the syntax of Python 3.12; a later
+  construct such as `lazy import` is refused.
+- The runner manifest lists the Python grammar next to the C# one, so it carries 39 records.
+- **Added**: three named ops that edit Python code. `addImport(module, { name?, alias? })` adds
+  an import once, joins an existing `from` statement and puts a `__future__` import first;
+  `addBaseClass(className, base, { from? })` appends a base before any keyword argument and can
+  import it; `addMember(className, source)` appends a function, class or assignment to a class body
+  (A-176 to A-181). A new line takes the indentation of its block, a body written on the class line
+  is moved to its own line first, and an edit that would leave the file invalid Python rejects with
+  the file left as it is.
+- The new guides are `docs/guides/python-dialect.md` and `docs/guides/python-queries.md`.
+
 ## 0.38.2
 
 - **Changed**: the README opens with an evaluator and the generator that fixes what it finds: the

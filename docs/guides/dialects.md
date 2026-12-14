@@ -5,7 +5,7 @@ this JSX element" — **dialects** provide structured, AST-aware operations for 
 type: see [authoring a dialect](./authoring-a-dialect.md) for the full story. The SDK
 ships these: `@pbuilder/sdk/typescript`, `@pbuilder/sdk/react`, `@pbuilder/sdk/nestjs`,
 `@pbuilder/sdk/angular`, `@pbuilder/sdk/json`, `@pbuilder/sdk/yaml`, `@pbuilder/sdk/css`,
-`@pbuilder/sdk/csharp`, `@pbuilder/sdk/aspnet`, and `@pbuilder/sdk/msbuild`.
+`@pbuilder/sdk/csharp`, `@pbuilder/sdk/aspnet`, `@pbuilder/sdk/msbuild`, and `@pbuilder/sdk/python`.
 
 A dialect's entry point is its own `find(path)`: it opens a **coalescing, awaitable
 handle**. Every op you chain mutates the same live AST, and the handle serializes to
@@ -218,6 +218,31 @@ Named ops: `addProjectReference`, `addProject`. `.modify(fn)` exposes [saxes](ht
 The queries `getProjectReferences()`, `getPackageReferences()` and `getProjects()` return the
 references of a project and the projects of a solution as plain data.
 See [the MSBuild dialect guide](./msbuild-dialect.md).
+
+### `@pbuilder/sdk/python`
+
+Named ops: `addImport`, `addBaseClass`, `addMember`. Each new line takes the indentation of its
+block, and an edit that would leave the file invalid Python rejects. See
+[the Python dialect guide](./python-dialect.md).
+
+Three queries read `.py` files for evaluators that check Python code: `calls(callee?)`
+returns every call with its arguments as read values, `getImports()` every import with its module,
+relative level and bindings, and `getDefinitions()` every top-level function and class with its
+decorators, and each class with its bases and methods. A file that is not valid Python, indentation
+included, is refused with an error the factory can catch.
+
+```ts
+import * as python from "@pbuilder/sdk/python";
+
+const insecure = (await python.find("app/client.py").calls("requests.get")).filter((call) =>
+  call.args.some((arg) => arg.name === "verify" && arg.text === "False")
+);
+```
+
+`.modify(fn)` and `.inspect(fn)` expose
+[web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/master/lib/binding_web) and the
+Python `language`, with `withTree(text, fn)` and `isValidPython(text)`. See
+[reading Python with queries](./python-queries.md).
 
 ### `@pbuilder/sdk/nestjs`
 

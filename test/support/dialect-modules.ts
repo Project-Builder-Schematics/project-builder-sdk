@@ -6,6 +6,7 @@ import * as json from "../../src/dialects/json/index.ts";
 import * as yaml from "../../src/dialects/yaml/index.ts";
 import * as css from "../../src/dialects/css/index.ts";
 import * as csharp from "../../src/dialects/csharp/index.ts";
+import * as python from "../../src/dialects/python/index.ts";
 import * as aspnet from "../../src/dialects/aspnet/index.ts";
 import * as msbuild from "../../src/dialects/msbuild/index.ts";
 import * as expectedAstLibrary from "ts-morph";
@@ -23,6 +24,7 @@ import * as jsonAst from "../../src/bounded-contexts/authoring/infrastructure/ou
 import * as yamlAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/yaml/ast.ts";
 import * as cssAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/css/ast.ts";
 import * as csharpAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/csharp/ast.ts";
+import * as pythonAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.ts";
 import * as msbuildAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/msbuild/ast.ts";
 
 // TypeScript-syntax adversarial samples: the kit's mandatory set is format-neutral, so these
@@ -194,6 +196,26 @@ export const DIALECT_MODULES = [
         parser.write(doc.text).close();
         if (!wellFormed) throw new Error("library does not recognize the adapter AST");
         doc.text = doc.text.replace("<A>1</A>", "<A>2</A>");
+      },
+    },
+  },
+  {
+    entrypoint: "src/dialects/python/index.ts", specifier: "web-tree-sitter",
+    adapter: new URL("../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.ts", import.meta.url),
+    module: python, expectedAstLibrary: webTreeSitter,
+    dialect: defineDialect({ extensions: [".py"], ast: pythonAst, ops: {} }),
+    samples: ["class A(Base):\n    def f(self):\n        return 1\n"],
+    libraryExercise: {
+      path: "library.py", seed: "DEBUG = True\n", expect: "DEBUG = False\n",
+      modify(ast: unknown, library: typeof webTreeSitter) {
+        const doc = ast as python.PythonDocument;
+        const parser = new library.Parser();
+        parser.setLanguage(python.language);
+        const tree = parser.parse(doc.text);
+        if (tree === null || tree.rootNode.hasError) throw new Error("library does not recognize the adapter AST");
+        const value = tree.rootNode.descendantsOfType("true")[0]!;
+        doc.text = `${doc.text.slice(0, value.startIndex)}False${doc.text.slice(value.endIndex)}`;
+        tree.delete();
       },
     },
   },
