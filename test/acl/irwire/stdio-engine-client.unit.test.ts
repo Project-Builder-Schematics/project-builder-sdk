@@ -7,7 +7,7 @@ import type { EngineClient } from "../../../src/bounded-contexts/authoring/domai
 import { EmitRejection } from "../../../src/bounded-contexts/authoring/domain/ports/emit-rejection.ts";
 import { serializedBatchBytes, type Batch } from "../../../src/bounded-contexts/authoring/domain/valueobjects/wire.ts";
 import { BATCH_CAP_BYTES, EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES, SOURCE_READ_CAP_BYTES } from "../../../src/shared-kernel/batch-cap.ts";
-import { ReadTooLargeError } from "../../../src/commons/index.ts";
+import { NotUtf8Error, ReadTooLargeError } from "../../../src/commons/index.ts";
 import { ContractFake } from "../../../src/bounded-contexts/authoring/testing/contract-fake.ts";
 import {
   FIXTURE_PATH,
@@ -1045,5 +1045,40 @@ describe("read — a file over the engine's read limit (-32007, engine#382)", ()
     expect((caught as ReadTooLargeError).size).toBe(OVER);
     expect((caught as ReadTooLargeError).limit).toBe(SOURCE_READ_CAP_BYTES);
     expect(await fake.read("edge.txt")).toBe(atLimit);
+  });
+});
+
+describe("read — content that is not valid UTF-8 (-32009, E-46)", () => {
+  const failing = (error: Record<string, unknown>) =>
+    new ScriptedChannel((req) => ({ type: "response", id: req.id, error }));
+
+  it("-32009 rejects as NotUtf8Error naming the path and no bytes", async () => {
+    const caught = await new StdioEngineClient(
+      failing({ code: -32009, message: "content is not valid UTF-8 text", data: { path: "logo.png" } })
+    )
+      .read("logo.png")
+      .catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(NotUtf8Error);
+    expect((caught as NotUtf8Error).path).toBe("logo.png");
+    expect((caught as NotUtf8Error).cause).toBe("not-utf8");
+    expect((caught as Error).message).toBe('the file "logo.png" is not valid UTF-8 text');
+  });
+
+  it("a -32009 reply without its path stays an IntentRejectedError carrying the engine's message", async () => {
+    const caught = await new StdioEngineClient(failing({ code: -32009, message: "content is not valid UTF-8 text" }))
+      .read("logo.png")
+      .catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(IntentRejectedError);
+    expect(caught).not.toBeInstanceOf(NotUtf8Error);
+  });
+
+  it("the generic -32000 stays an IntentRejectedError", async () => {
+    const caught = await new StdioEngineClient(failing({ code: -32000, message: "read failed", data: { path: "logo.png" } }))
+      .read("logo.png")
+      .catch((err: unknown) => err);
+
+    expect(caught).toBeInstanceOf(IntentRejectedError);
   });
 });

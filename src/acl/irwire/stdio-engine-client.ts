@@ -26,10 +26,11 @@ import {
   UndeclaredCollectionError,
   UnknownSchematicError,
 } from "../../bounded-contexts/authoring/domain/valueobjects/invoke-error.ts";
+import { NotUtf8Error } from "../../bounded-contexts/authoring/domain/valueobjects/not-utf8-error.ts";
 import { ReadTooLargeError } from "../../bounded-contexts/authoring/domain/valueobjects/read-error.ts";
 
 // The runner classifies it on exit and reaches Authoring only through this ACL (fit-49).
-export { ReadTooLargeError };
+export { NotUtf8Error, ReadTooLargeError };
 import { type ReverseMethod, type ResponseFrame, type WireError } from "../../shared-kernel/wire-protocol.ts";
 import { encodeFrameBody, withPreserializedBody } from "../../shared-kernel/framing.ts";
 import { boundMessage } from "../../platform/error-text.ts";
@@ -110,13 +111,15 @@ function invokeError(error: WireError, name: string): Error {
   }
 }
 
-// engine#382: -32007 is a file over MaxSourceReadBytes. Without its data the reply stays a plain
-// refusal, since the error's fields would have to be invented.
+// engine#382: -32007 is a file over MaxSourceReadBytes. E-46: -32009 is content that is not valid
+// UTF-8. Without its data the reply stays a plain refusal, since the error's fields would have to
+// be invented.
 function readError(error: WireError): Error {
   const data = (error.data ?? {}) as Record<string, unknown>;
   if (error.code === -32007 && typeof data.path === "string" && Number.isInteger(data.size) && Number.isInteger(data.limit)) {
     return new ReadTooLargeError(data.path, data.size as number, data.limit as number);
   }
+  if (error.code === -32009 && typeof data.path === "string") return new NotUtf8Error(data.path);
   return new IntentRejectedError(error.message);
 }
 

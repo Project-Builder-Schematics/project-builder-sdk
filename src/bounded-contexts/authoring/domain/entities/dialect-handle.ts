@@ -9,16 +9,13 @@
 
 import { currentRun, getSessionAls } from "../services/run-context.ts";
 import { dialectError, dialectParseError, isContained } from "../valueobjects/dialect-error.ts";
-import { DialectParseError } from "../valueobjects/parse-error.ts";
-import { ReadTooLargeError } from "../valueobjects/read-error.ts";
+import { isFileRefusal } from "../valueobjects/file-refusal.ts";
 import { resolveSettings, runSetsDialect, settingsKey, type DialectSettings, type ResolvedSettings, type RunDialectSettings } from "../services/dialect-settings.ts";
 import { declares, type Requirements, type TypeRun } from "../services/type-run.ts";
 import { RequirementNotDeclaredError } from "../valueobjects/requirement-error.ts";
 
-// Refusals that concern one call and leave the Session usable: E-41, A-162, A-169.
-type FileRefusal = ReadTooLargeError | DialectParseError | RequirementNotDeclaredError;
-const isFileRefusal = (err: unknown): err is FileRefusal =>
-  err instanceof ReadTooLargeError || err instanceof DialectParseError || err instanceof RequirementNotDeclaredError;
+// Refusals that concern one call and leave the Session usable: E-41, E-46, A-162, A-169.
+const isRecoverable = (err: unknown): boolean => isFileRefusal(err) || err instanceof RequirementNotDeclaredError;
 import type { DirectiveFactory } from "../services/directive-factory.ts";
 import type { OpPack, Handle, Query } from "../services/define-dialect.ts";
 import type { Session } from "../aggregates/session/session.ts";
@@ -215,7 +212,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> implements CachedAst
   #openDirective: Directive | undefined;
   // engine#382: a file refusal from a chainable op, which returns no promise of its own;
   // the next `await` of the handle, or the run's end, throws it.
-  #undelivered: FileRefusal | undefined;
+  #undelivered: unknown;
   #registered = false;
   readonly #registration: RegisteredHandle = { settle: () => this.settle(), idle: () => this.#tail };
   // A-168: steps chained and not finished, and whether a step failed; either keeps the AST.
@@ -326,7 +323,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> implements CachedAst
         this.#assertDeclared(ctx);
         return await step();
       } catch (err) {
-        if (isFileRefusal(err)) {
+        if (isRecoverable(err)) {
           this.#undelivered = delivers ? undefined : (this.#undelivered ?? err);
           throw err;
         }
@@ -344,7 +341,7 @@ class DialectHandleController<Ast, Ops extends OpPack<Ast>> implements CachedAst
     this.#tail = result.then(
       () => undefined,
       (err: unknown) => {
-        if (!isFileRefusal(err)) throw err;
+        if (!isRecoverable(err)) throw err;
       }
     );
     this.#tail.catch(() => {
