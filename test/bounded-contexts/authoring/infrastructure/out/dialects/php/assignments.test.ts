@@ -128,11 +128,11 @@ describe("the value of an assignment (A-231)", () => {
     expect(kindOf("1_000")).toEqual({ kind: "number", text: "1_000" });
   });
 
-  it("reads a heredoc as interpolated when it holds a variable, and a heredoc without one or a nowdoc as other", () => {
+  it("reads a heredoc as interpolated when it holds a variable, and a heredoc without one or a nowdoc as string", () => {
     expect(kindOf("<<<EOT\nhi $x\nEOT").kind).toBe("interpolated");
     expect(kindOf("<<<EOT\nhi {$x->y}\nEOT").kind).toBe("interpolated");
-    expect(kindOf("<<<EOT\nhi\nEOT").kind).toBe("other");
-    expect(kindOf("<<<'EOT'\nhi $x\nEOT").kind).toBe("other");
+    expect(kindOf("<<<EOT\nhi\nEOT")).toEqual({ kind: "string", text: "<<<EOT\nhi\nEOT", string: "hi" });
+    expect(kindOf("<<<'EOT'\nhi $x\nEOT")).toEqual({ kind: "string", text: "<<<'EOT'\nhi $x\nEOT", string: "hi $x" });
   });
 
   it("does not resolve a named constant, even when the file defines it as a string", () => {
