@@ -34,9 +34,9 @@ const goDialect = withOps(defineDialect({ extensions: [".go"], ast: { parse, pri
  *   await go.find("user.go")
  *     .addImport("time")
  *     .addStructField("User", "CreatedAt", "time.Time", { tag: 'json:"created_at"' })
- *     .addMethod("User", "func (u User) Key() string { return fmt.Sprint(u.ID) }");
+ *     .addMethod("User", "func (u User) Key() int { return u.ID }");
  * };
- * // -> package domain\n\nimport "time"\n\ntype User struct {\n\tID        int       `json:"id"`\n\tCreatedAt time.Time `json:"created_at"`\n}\n\nfunc (u User) Key() string { return fmt.Sprint(u.ID) }\n
+ * // -> package domain\n\nimport "time"\n\ntype User struct {\n\tID        int       `json:"id"`\n\tCreatedAt time.Time `json:"created_at"`\n}\n\nfunc (u User) Key() int { return u.ID }\n
  */
 export function find(path: string): Handle<"found", GoDocument, GoOps> {
   return goDialect.find(path);

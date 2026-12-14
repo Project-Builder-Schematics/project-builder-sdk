@@ -1,7 +1,7 @@
 import type { Node } from "web-tree-sitter";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
 import { withTree, type GoDocument } from "./ast.ts";
-import { assertIdentifier, assertOptions, assertString, assertType, compact } from "./names.ts";
+import { assertIdentifier, assertOptions, assertType, compact } from "./names.ts";
 import { assertNotEmpty, indentAt, lineEndOf, lineEnding, splice, topLevel, width } from "./syntax.ts";
 
 export interface FieldOptions {
@@ -107,7 +107,7 @@ export function addStructField(doc: GoDocument, typeName: string, name: string, 
   assertType(op, "type", type);
   const { tag } = assertOptions(op, options, ["tag"]);
   if (tag !== undefined) {
-    assertString(op, "options", tag);
+    if (typeof tag !== "string") throw dialectError(`${op} — \`options\` must hold a \`tag\` that is a string`);
     if (/[`\r\n]/.test(tag)) throw dialectError(`${op} — \`options\` must hold a \`tag\` without a backquote or a line break`);
   }
   assertNotEmpty(op, doc);

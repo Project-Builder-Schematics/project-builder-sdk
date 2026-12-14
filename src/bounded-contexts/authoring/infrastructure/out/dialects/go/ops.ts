@@ -1,6 +1,6 @@
 import type { Node } from "web-tree-sitter";
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
-import { withTree, type GoDocument } from "./ast.ts";
+import { isValidGo, withTree, type GoDocument } from "./ast.ts";
 import { assertIdentifier, assertImportPath, assertOptions, assertString, compact, isIdentifier } from "./names.ts";
 import { assertNotEmpty, compareBytes, lineEndOf, lineEnding, lineStartOf, receiverBase, splice, topLevel } from "./syntax.ts";
 
@@ -137,7 +137,7 @@ export function addImport(doc: GoDocument, path: string, options?: ImportOptions
   assertImportPath(op, "path", path);
   const { name } = assertOptions(op, options, ["name"]);
   if (name !== undefined) {
-    assertString(op, "options", name);
+    if (typeof name !== "string") throw dialectError(`${op} — \`options\` must hold a \`name\` that is a string`);
     if (!isIdentifier(name) && name !== "_" && name !== ".") {
       throw dialectError(`${op} — \`options\` must hold a \`name\` that is a Go identifier, \`_\` or \`.\``);
     }
@@ -163,7 +163,8 @@ function parseDeclaration(
       ? { name: rest[0]!.childForFieldName("name")!.text, base: receiverBase(rest[0]!), text: rest[0]!.text }
       : undefined;
   });
-  if (single === undefined) throw dialectError(`${op} — \`source\` must be exactly one ${what}`);
+  // The grammar alone accepts code the Go parser rejects, such as a multi-line call missing its comma.
+  if (single === undefined || !isValidGo(`package p\n\n${code}\n`)) throw dialectError(`${op} — \`source\` must be exactly one ${what}`);
   return single;
 }
 

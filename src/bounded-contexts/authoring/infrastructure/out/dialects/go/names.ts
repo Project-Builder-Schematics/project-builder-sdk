@@ -1,8 +1,9 @@
 import { dialectError } from "../../../../domain/valueobjects/dialect-error.ts";
-import { withTree } from "./ast.ts";
+import { isValidGo, withTree } from "./ast.ts";
 
 const IDENTIFIER = /^[\p{L}_][\p{L}\p{Nd}_]*$/u;
-const IMPORT_PATH_ILLEGAL = "!\"#$%&'()*,:;<=>?[\\]^`{|}�";
+// The Go spec also forbids U+FFFD, the replacement character, in an import path.
+const IMPORT_PATH_ILLEGAL = "!\"#$%&'()*,:;<=>?[\\]^`{|}\uFFFD";
 
 const KEYWORDS: ReadonlySet<string> = new Set(
   (
@@ -52,7 +53,8 @@ export function assertType(op: string, argument: string, value: unknown): assert
       const node = spec?.type === "var_spec" && spec.childForFieldName("value") === null ? spec.childForFieldName("type") : null;
       return node !== null && node !== undefined && node.text === type;
     });
-  if (!single) refuse(op, argument, value, "not exactly one Go type");
+  // isValidGo adds the semicolons Go inserts at line ends, which the grammar alone misses.
+  if (!single || !isValidGo(`package p\nvar _ ${type}\n`)) refuse(op, argument, value, "not exactly one Go type");
 }
 
 export function assertOptions(op: string, value: unknown, allowed: readonly string[]): Record<string, unknown> {
