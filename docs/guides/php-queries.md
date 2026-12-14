@@ -83,6 +83,37 @@ and a spread such as `...$rest` is `other`. `kind` does not depend on `constant`
 `const PREFIX = 'p';` the argument `PREFIX` is an `identifier` and is constant. An evaluator can
 use it to tell `$db->query("... $id")`, an `interpolated` argument, from a quoted query.
 
+An argument that is a plain variable, such as `$q`, also has `resolved` when its own scope settles
+what the variable holds at the call. The scope is the innermost function, method, closure or arrow
+function around the call, or the file outside them. `resolved` is
+`{ text, constant, value, kind, line, column }`: the read value and the kind of the right side of
+the last plain `=` to the variable before the call, with `value` left out as for any read value,
+and the place of the variable that `=` writes. A destructuring such as `[$sql, $args] = build()`
+gives each of its variables the whole right side.
+
+```php
+function find($db, $id) {
+    $q = "SELECT * FROM users WHERE id = $id";
+    $db->query($q);
+}
+```
+
+```ts
+(await php.find("repo.php").calls("$db->query"))[0].args[0];
+// -> { text: "$q", constant: false, kind: "identifier",
+//      resolved: { text: "\"SELECT * FROM users WHERE id = $id\"", constant: false,
+//                  kind: "interpolated", line: 3, column: 5 } }
+```
+
+`resolved` is left out whenever something else could have changed the variable: when that `=` is
+inside a branch, a loop, a `try` or a nested block; when another write comes between it and the
+call (`.=`, `++`, an assignment by reference on either side, a foreach, `unset`, `global`,
+`static`, a `catch`, a `&` or a closure's `use (&$q)`); and when a loop around the call writes the
+variable. The trace goes one step, so `$b = $a; q($b);` resolves to `$a` and stops there. `$this`,
+a parameter nothing assigns and a captured variable have none, and nothing crosses a function or a
+file. A function that takes the variable by reference, such as `preg_match($p, $s, $m)` for `$m`,
+writes it without the dialect seeing it.
+
 - `kind` is `function` for a function call, `method` for a call through `->` or `?->`, `static`
   for a call through `::` and `new` for an object creation.
 - `name` is what is called: the last segment of a function name or of the class of a `new`,

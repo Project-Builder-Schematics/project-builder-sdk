@@ -3,11 +3,12 @@ import { parse, print, type PhpDocument } from "./ast.ts";
 import type { ConstructorParameterOptions, FromOptions, UseOptions } from "./ops.ts";
 import { phpOps, type PhpOps } from "./pack.ts";
 import type { PhpAssignedValue, PhpAssignmentEntry } from "./assignments.ts";
+import type { PhpResolvedValue } from "./tracing.ts";
 import type { PhpCallArgument, PhpCallEntry, PhpMemberEntry, PhpReadValue, PhpTypeEntry, PhpUseEntry } from "./queries.ts";
 
 export * as astLibrary from "web-tree-sitter";
 export { isValidPhp, language, withTree } from "./ast.ts";
-export type { ConstructorParameterOptions, FromOptions, PhpAssignedValue, PhpAssignmentEntry, PhpCallArgument, PhpCallEntry, PhpMemberEntry, PhpDocument, PhpReadValue, PhpTypeEntry, PhpUseEntry, UseOptions };
+export type { ConstructorParameterOptions, FromOptions, PhpAssignedValue, PhpAssignmentEntry, PhpCallArgument, PhpCallEntry, PhpMemberEntry, PhpDocument, PhpReadValue, PhpResolvedValue, PhpTypeEntry, PhpUseEntry, UseOptions };
 
 const phpDialect = withOps(defineDialect({ extensions: [".php"], ast: { parse, print }, ops: {} }), phpOps);
 
