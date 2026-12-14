@@ -43,13 +43,13 @@
   .options: JsonValue
   .conflict?: ConflictStrategy | undefined
 . DialectParseError class: typeof DialectParseError
-  new (path: string, message: string): DialectParseError
+  new (path: string, message: string, position?: { line: number; column: number; }): DialectParseError
   .prototype: DialectParseError
   .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
   .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
   .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
   .stackTraceLimit: number
- static  new (path: string, message: string): DialectParseError
+ static  new (path: string, message: string, position?: { line: number; column: number; }): DialectParseError
  static  .prototype: DialectParseError
  static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
@@ -218,13 +218,13 @@
   .options: JsonValue
   .conflict?: ConflictStrategy | undefined
 ./commons DialectParseError class: typeof DialectParseError
-  new (path: string, message: string): DialectParseError
+  new (path: string, message: string, position?: { line: number; column: number; }): DialectParseError
   .prototype: DialectParseError
   .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
   .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
   .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
   .stackTraceLimit: number
- static  new (path: string, message: string): DialectParseError
+ static  new (path: string, message: string, position?: { line: number; column: number; }): DialectParseError
  static  .prototype: DialectParseError
  static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
@@ -781,8 +781,23 @@
 ./php glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", PhpDocument, PhpOps>[]>
 ./php isValidPhp function: (text: string) => boolean
 ./php language const: Language
-./php PhpCallEntry type: { callee: string; line: number; column: number; args: PhpReadValue[]; }
+./php PhpAssignedValue type: { kind: "string" | "number" | "boolean" | "null" | "interpolated" | "concatenation" | "call" | "identifier" | "other"; text: string; string?: string; }
+  .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
+  .text: string
+  .string?: string | undefined
+./php PhpAssignmentEntry type: { kind: "variable" | "property" | "constant" | "key"; target: string; name: string; value: PhpAssignedValue; line: number; column: number; }
+  .kind: "variable" | "key" | "property" | "constant"
+  .target: string
+  .name: string
+  .value: PhpAssignedValue
+  .line: number
+  .column: number
+./php PhpCallEntry type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpReadValue[]; }
   .callee: string
+  .kind: "function" | "method" | "new" | "static"
+  .name: string
+  .receiver?: string | undefined
+  .qualified?: string | undefined
   .line: number
   .column: number
   .args: PhpReadValue[]
@@ -790,7 +805,7 @@
   .text: string
 ./php PhpMemberEntry type: { name: string; kind: "constant" | "property" | "method" | "case"; type?: string; modifiers: string[]; attributes: string[]; line: number; column: number; }
   .name: string
-  .kind: "method" | "constant" | "property" | "case"
+  .kind: "method" | "property" | "constant" | "case"
   .type?: string | undefined
   .modifiers: string[]
   .attributes: string[]
@@ -1055,6 +1070,8 @@ reachable DialectModule@index interface: DialectModule<Library>
   .astLibrary: Library
 reachable DialectParseError@parse-error class: DialectParseError
   .path: string
+  .line?: number | undefined
+  .column?: number | undefined
   .name: string
   .message: string
   .stack?: string | undefined
@@ -1548,8 +1565,23 @@ reachable PendingDirective@render interface: PendingDirective
   .verb: AuthoringVerb
   .path: string
   .kind?: "rendered" | "copied" | undefined
-reachable PhpCallEntry@queries type: { callee: string; line: number; column: number; args: PhpReadValue[]; }
+reachable PhpAssignedValue@assignments type: { kind: "string" | "number" | "boolean" | "null" | "interpolated" | "concatenation" | "call" | "identifier" | "other"; text: string; string?: string; }
+  .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
+  .text: string
+  .string?: string | undefined
+reachable PhpAssignmentEntry@assignments type: { kind: "variable" | "property" | "constant" | "key"; target: string; name: string; value: PhpAssignedValue; line: number; column: number; }
+  .kind: "variable" | "key" | "property" | "constant"
+  .target: string
+  .name: string
+  .value: PhpAssignedValue
+  .line: number
+  .column: number
+reachable PhpCallEntry@queries type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpReadValue[]; }
   .callee: string
+  .kind: "function" | "method" | "new" | "static"
+  .name: string
+  .receiver?: string | undefined
+  .qualified?: string | undefined
   .line: number
   .column: number
   .args: PhpReadValue[]
@@ -1557,13 +1589,13 @@ reachable PhpDocument@ast interface: PhpDocument
   .text: string
 reachable PhpMemberEntry@queries type: { name: string; kind: "constant" | "property" | "method" | "case"; type?: string; modifiers: string[]; attributes: string[]; line: number; column: number; }
   .name: string
-  .kind: "method" | "constant" | "property" | "case"
+  .kind: "method" | "property" | "constant" | "case"
   .type?: string | undefined
   .modifiers: string[]
   .attributes: string[]
   .line: number
   .column: number
-reachable PhpOps@pack type: { addUse: (ast: PhpDocument, name: string, options?: UseOptions) => void; addBaseType: (ast: PhpDocument, typeName: string, base: string, options?: FromOptions) => void; addInterface: (ast: PhpDocument, typeName: string, iface: string, options?: FromOptions) => void; addMember: (ast: PhpDocument, typeName: string, source: string) => void; addConstructorParameter: (ast: PhpDocument, typeName: string, name: string, type: string, options?: ConstructorParameterOptions) => void; calls: Query<PhpDocument, [callee?: string], ReturnType<typeof calls>>; getUses: Query<PhpDocument, [], ReturnType<typeof getUses>>; getTypes: Query<PhpDocument, [], ReturnType<typeof getTypes>>; }
+reachable PhpOps@pack type: { addUse: (ast: PhpDocument, name: string, options?: UseOptions) => void; addBaseType: (ast: PhpDocument, typeName: string, base: string, options?: FromOptions) => void; addInterface: (ast: PhpDocument, typeName: string, iface: string, options?: FromOptions) => void; addMember: (ast: PhpDocument, typeName: string, source: string) => void; addConstructorParameter: (ast: PhpDocument, typeName: string, name: string, type: string, options?: ConstructorParameterOptions) => void; calls: Query<PhpDocument, [callee?: string], ReturnType<typeof calls>>; getUses: Query<PhpDocument, [], ReturnType<typeof getUses>>; getTypes: Query<PhpDocument, [], ReturnType<typeof getTypes>>; getAssignments: Query<PhpDocument, [], ReturnType<typeof getAssignments>>; }
   .addUse: (ast: PhpDocument, name: string, options?: UseOptions) => void
   .addBaseType: (ast: PhpDocument, typeName: string, base: string, options?: FromOptions) => void
   .addInterface: (ast: PhpDocument, typeName: string, iface: string, options?: FromOptions) => void
@@ -1572,6 +1604,7 @@ reachable PhpOps@pack type: { addUse: (ast: PhpDocument, name: string, options?:
   .calls: Query<PhpDocument, [callee?: string | undefined], import("…/queries").PhpCallEntry[]>
   .getUses: Query<PhpDocument, [], import("…/queries").PhpUseEntry[]>
   .getTypes: Query<PhpDocument, [], import("…/queries").PhpTypeEntry[]>
+  .getAssignments: Query<PhpDocument, [], import("…/assignments").PhpAssignmentEntry[]>
 reachable PhpReadValue@queries type: { text: string; constant: boolean; value?: string | number; name?: string; }
   .text: string
   .constant: boolean
