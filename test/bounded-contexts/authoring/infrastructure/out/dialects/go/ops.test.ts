@@ -452,3 +452,78 @@ describe("addType (A-246)", () => {
     await expectReject("", (h) => h.addType("func C() {}"), "`source`");
   });
 });
+
+describe("addStatement (A-250)", () => {
+  const run = "package a\n\nfunc (s *S) Run() error {\n\tprepare()\n\t// done\n\treturn nil\n}\n";
+
+  it("writes at the start, before the final return with its comment, and at the end", async () => {
+    await expectFile(run, (h) => h.addStatement("S.Run", "defer s.cleanup()", { position: "start" }), run.replace("\tprepare()", "\tdefer s.cleanup()\n\tprepare()"));
+    await expectFile(run, (h) => h.addStatement("S.Run", "s.log()", { position: "beforeReturn" }), run.replace("\t// done", "\ts.log()\n\t// done"));
+    await expectFile(run, (h) => h.addStatement("S.Run", "wait()"), run.replace("\t// done\n\treturn nil\n", "\t// done\n\treturn nil\n\twait()\n"));
+  });
+
+  it("lays several lines out as gofmt does and opens an empty body", async () => {
+    await expectFile("package a\n\nfunc A() {}\n", (h) => h.addStatement("A", "if ok {\nrun()\n}"), "package a\n\nfunc A() {\n\tif ok {\n\t\trun()\n\t}\n}\n");
+    await expectFile(
+      "package a\n\nfunc A() {\n}\n",
+      (h) => h.addStatement("A", "  switch x {\ncase 1:\nrun(\na,\nb,\n)\ndefault:\nstop()\n}"),
+      "package a\n\nfunc A() {\n\tswitch x {\n\tcase 1:\n\t\trun(\n\t\t\ta,\n\t\t\tb,\n\t\t)\n\tdefault:\n\t\tstop()\n\t}\n}\n"
+    );
+  });
+
+  it("keeps the lines inside a raw string as written", async () => {
+    await expectFile("package a\n\nfunc A() {}\n", (h) => h.addStatement("A", "x := `a\n  b`"), "package a\n\nfunc A() {\n\tx := `a\n  b`\n}\n");
+  });
+
+  it("opens a body written on one line, keeping its statements", async () => {
+    await expectFile("package a\n\nfunc A() { a(); b() }\n", (h) => h.addStatement("A", "c()", { position: "start" }), "package a\n\nfunc A() {\n\tc()\n\ta()\n\tb()\n}\n");
+  });
+
+  it("uses the file's line ending", async () => {
+    await expectFile("package a\r\n\r\nfunc A() {\r\n\ta()\r\n}\r\n", (h) => h.addStatement("A", "if x {\ny()\n}"), "package a\r\n\r\nfunc A() {\r\n\ta()\r\n\tif x {\r\n\t\ty()\r\n\t}\r\n}\r\n");
+  });
+
+  it.each([
+    ["package a\n\nfunc A() { a(); b() }\n", "A", "a()", { position: "start" }],
+    ["package a\n\nfunc A() { a(); b() }\n", "A", "b()", { position: "end" }],
+    ["package a\n\nfunc A() { a(); b() }\n", "A", "a()\nb()", { position: "start" }],
+    ["package a\n\nfunc A() int { a(); return 1 }\n", "A", "a()", { position: "beforeReturn" }],
+    ["package a\n\nfunc (s S[T]) A() { a() }\n", "S.A", " a( ) ", {}],
+  ])("leaves the file as it is when the statements already sit at the position (%#)", async (before, name, source, options) => {
+    await expectFile(before, (h: any) => h.addStatement(name, source, options), before);
+  });
+
+  it("writes statements that sit at another place", async () => {
+    await expectFile("package a\n\nfunc A() {\n\ta()\n\tb()\n}\n", (h) => h.addStatement("A", "a()", { position: "end" }), "package a\n\nfunc A() {\n\ta()\n\tb()\n\ta()\n}\n");
+  });
+
+  it.each([
+    ["a function declaration", "A", "func B() {}", {}, "source"],
+    ["an unfinished call", "A", "a(", {}, "source"],
+    ["an empty source", "A", "", {}, "source"],
+    ["a comment only", "A", "// note", {}, "source"],
+    ["a closing brace that ends the body", "A", "a()\n}\nfunc B() {\nb()", {}, "source"],
+    ["a source that is not a string", "A", 1, {}, "source"],
+    ["an unknown position", "A", "a()", { position: "middle" }, "options"],
+    ["an unknown option", "A", "a()", { at: "start" }, "options"],
+    ["three parts", "A.B.C", "a()", {}, "funcOrMethod"],
+    ["a keyword", "func", "a()", {}, "funcOrMethod"],
+    ["a name that is not a string", 1, "a()", {}, "funcOrMethod"],
+  ])("rejects %s, naming the argument", async (_, name, source, options, rejected) => {
+    await expectReject("package a\n\nfunc A() {\n\ta()\n}\n", (h: any) => h.addStatement(name, source, options), `\`${rejected}\``);
+  });
+
+  it.each([
+    ["a missing function", "package a\n\nfunc A() {}\n", "B", {}],
+    ["a method named as a function", "package a\n\nfunc (s S) B() {}\n", "B", {}],
+    ["a function named as a method", "package a\n\nfunc B() {}\n", "S.B", {}],
+    ["several init functions", "package a\n\nfunc init() {}\n\nfunc init() {}\n", "init", {}],
+    ["no return", "package a\n\nfunc A() { b() }\n", "A", { position: "beforeReturn" }],
+    ["an empty body for beforeReturn", "package a\n\nfunc A() {}\n", "A", { position: "beforeReturn" }],
+    ["a return that is not final", "package a\n\nfunc A() int { if x { return 1 }; b(); c() }\n", "A", { position: "beforeReturn" }],
+    ["a function without a body", "package a\n\nfunc A()\n", "A", {}],
+    ["an empty file", "", "A", {}],
+  ])("rejects %s with an error naming the op", async (_, before, name, options) => {
+    await expectReject(before, (h: any) => h.addStatement(name, "a()", options), "addStatement");
+  });
+});

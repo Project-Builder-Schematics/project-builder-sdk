@@ -85,15 +85,16 @@ uses either fails the factory, even though `go build` accepts it.
 
 ## Queries
 
-Four queries read a file and leave it as it is: `calls(callee?)` the calls and the conversions
-written like calls, `getAssignments()` the values bound to names, fields and keys, `getImports()`
-the imports, and `getDeclarations()` the structs, interfaces, functions and methods declared at the
-top level. See [reading Go with queries](./go-queries.md)
+Five queries read a file and leave it as it is: `calls(callee?)` the calls and the conversions
+written like calls, `getAssignments()` the values bound to names, fields and keys,
+`getCompositeLiterals()` the composite literals, `getImports()` the imports, and `getDeclarations()`
+the structs, interfaces, functions, methods, defined types and aliases, including the types declared
+inside functions. See [reading Go with queries](./go-queries.md)
 for the shapes and their limits.
 
 ## Ops
 
-Five ops edit a file. Each leaves the file as it is when the code is already there, and each
+Six ops edit a file. Each leaves the file as it is when the code is already there, and each
 rejects before it touches the file when an argument is invalid, the target does not exist, or the
 file is empty, since an empty file has no package clause to write after.
 
@@ -113,6 +114,8 @@ file as it is. The error names the op and the argument.
   parse as exactly one declaration of that kind. A comment above it is allowed.
 - The code of a type must parse as exactly one type declaration of one type. A comment above it is
   allowed.
+- `funcOrMethod` is `Name` or `Type.Name`, each a Go identifier. `position` is `start`, `end` or
+  `beforeReturn`. The statements of `addStatement` must parse as one or more statements.
 
 ### `addImport(path, { name? })`
 
@@ -243,6 +246,35 @@ type, and so does any other declaration or code that is not valid Go syntax.
 ```ts
 await go.find("role.go").addType("type Role struct {\n\tName string\n}");
 // role.go now ends with: a blank line, then type Role struct { Name string }
+```
+
+### `addStatement(funcOrMethod, source, { position? })`
+
+Writes `source`, one or more statements, in the body of one function or method.
+
+- `funcOrMethod` is `Name` for a function and `Type.Name` for a method of `Type`, with a pointer or
+  a value receiver and with or without type parameters. `Name` never names a method and `Type.Name`
+  never names a function.
+- `position` is `start` (the first line of the body), `end` (the last line before the closing brace)
+  or `beforeReturn` (the line before the `return` that ends the body). It is `end` when omitted. A
+  return inside an `if` or a loop does not count, and neither does a return followed by another
+  statement. A comment on the lines directly above that return, or above the statement the source
+  goes before, stays with it.
+- `source` must parse as statements: a `var`, `const` or `type` declaration is one, a function
+  declaration is not, and a source with only comments rejects. It is written with tabs at the depth
+  of the body in gofmt's layout, whatever indentation you gave it, and a body written on one line,
+  such as `{}`, opens into lines.
+- When the statements of `source`, ignoring whitespace, already sit in that order at the position,
+  the file stays as it is. The same statements at another place do not count.
+- It rejects when the file does not declare the function or method, when the name is ambiguous
+  (only `init` can repeat), and when `position` is `beforeReturn` and the body does not end in a
+  return. It never falls back to `end`.
+
+```ts
+await go.find("store.go").addStatement("Store.Close", "defer s.mu.Unlock()", { position: "start" });
+// func (s *Store) Close() error {
+//     defer s.mu.Unlock()
+//     ... the rest of the body
 ```
 
 ## Format

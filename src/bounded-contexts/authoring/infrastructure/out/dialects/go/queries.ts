@@ -1,7 +1,9 @@
 import type { Node } from "web-tree-sitter";
 import { withTree, type GoDocument } from "./ast.ts";
+import { receiverBase } from "./syntax.ts";
 
-export type ReadValue = { text: string; constant: boolean; value?: string | number };
+export type ValueKind = "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other";
+export type ReadValue = { kind: ValueKind; text: string; constant: boolean; value?: string | number };
 export type CallEntry = {
   callee: string;
   kind: "function" | "method" | "conversion";
@@ -15,7 +17,7 @@ export type CallEntry = {
   args: ReadValue[];
 };
 export type AssignmentValue = {
-  kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other";
+  kind: ValueKind;
   text: string;
   /** The decoded constant, present only when `kind` is `string`. */
   string?: string;
@@ -32,9 +34,24 @@ export type ImportEntry = { path: string; name?: string; line: number; column: n
 export type ParameterEntry = { name?: string; type: string };
 export type FieldEntry = { name: string; type: string; tag?: string; embedded: boolean; line: number; column: number };
 export type MethodSpecEntry = { name: string; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number };
+export type CompositeFieldEntry = { kind: "field" | "key"; name: string; value: ReadValue; line: number; column: number };
+export type CompositeLiteralEntry = {
+  /** The type as written, without the `&` of `&T{}`; absent when the literal's type is elided and cannot be read. */
+  type?: string;
+  /** The import path and member the type resolves to, such as `net/http.Client`. */
+  qualified?: string;
+  fields: CompositeFieldEntry[];
+  /** The number of elements written without a key. */
+  positional: number;
+  line: number;
+  column: number;
+};
+/** Set on a type declared inside a function: `function` is the enclosing `Name` or `Type.Name`, absent in a function literal no declaration holds. */
+export type LocalType = { local?: true; function?: string };
 export type DeclarationEntry =
-  | { kind: "struct"; name: string; fields: FieldEntry[]; line: number; column: number }
-  | { kind: "interface"; name: string; methods: MethodSpecEntry[]; embeds: string[]; line: number; column: number }
+  | ({ kind: "struct"; name: string; fields: FieldEntry[]; line: number; column: number } & LocalType)
+  | ({ kind: "interface"; name: string; methods: MethodSpecEntry[]; embeds: string[]; line: number; column: number } & LocalType)
+  | ({ kind: "type" | "alias"; name: string; type: string; line: number; column: number } & LocalType)
   | { kind: "func"; name: string; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number }
   | {
       kind: "method";
@@ -166,14 +183,15 @@ function reader(root: Node): Reader {
     }
   }
 
-  return {
+  const self: Reader = {
     read(node) {
       const value = literalValue(resolve(node));
-      return { text: node.text, constant: isConstant(node, new Set()), ...(value !== undefined && { value }) };
+      return { kind: valueOf(node, self).kind, text: node.text, constant: isConstant(node, new Set()), ...(value !== undefined && { value }) };
     },
     isConstant: (node) => isConstant(node, new Set()),
     fold: (node) => fold(node),
   };
+  return self;
 }
 
 // Predeclared functions and types: a bare call of one never comes from a `.` import.
@@ -308,6 +326,12 @@ function lastIdentifier(target: Node): string {
   }
 }
 
+/** The key and value of a keyed element of a composite literal; an identifier key is a `field`, any other a `key` (A-244). */
+function keyedElement(node: Node): { kind: "field" | "key"; name: string; key: Node; value: Node } {
+  const key = firstNamed(node.childForFieldName("key")!)!;
+  return { kind: key.type === "identifier" ? "field" : "key", name: stringValue(key) ?? key.text, key, value: firstNamed(node.childForFieldName("value")!)! };
+}
+
 function assignmentTarget(target: Node): { kind: AssignmentEntry["kind"]; name: string } {
   if (target.type === "selector_expression") return { kind: "field", name: lastIdentifier(target) };
   if (target.type === "index_expression") {
@@ -330,9 +354,8 @@ export function getAssignments(ast: GoDocument): AssignmentEntry[] {
     });
     return root.descendantsOfType(["var_spec", "const_spec", "short_var_declaration", "assignment_statement", "keyed_element"]).flatMap((node): AssignmentEntry[] => {
       if (node!.type === "keyed_element") {
-        const key = firstNamed(node!.namedChildren[0]!)!;
-        const value = firstNamed(node!.namedChildren.at(-1)!)!;
-        return [entry(key.type === "identifier" ? "field" : "key", key, stringValue(key) ?? key.text, value)];
+        const keyed = keyedElement(node!);
+        return [entry(keyed.kind, keyed.key, keyed.name, keyed.value)];
       }
       const isSpec = node!.type === "var_spec" || node!.type === "const_spec";
       if (node!.type === "assignment_statement" && node!.childForFieldName("operator")?.text !== "=") return [];
@@ -345,6 +368,52 @@ export function getAssignments(ast: GoDocument): AssignmentEntry[] {
         return [entry(found.kind, target, found.name, values[values.length === 1 ? 0 : index]!)];
       });
     });
+  });
+}
+
+const SEQUENCE_TYPES = new Set(["slice_type", "array_type", "implicit_length_array_type"]);
+
+/** The type node of a literal: the one it is written with, or for an elided literal the element or key type of the literal around it (A-251). */
+function literalType(literal: Node): Node | undefined {
+  if (literal.type === "composite_literal") return literal.childForFieldName("type") ?? undefined;
+  const element = literal.parent;
+  const owner = element?.parent;
+  const container = owner?.type === "keyed_element" ? owner.parent : owner;
+  if (element?.type !== "literal_element" || container?.type !== "literal_value") return undefined;
+  const outer = literalType(container.parent?.type === "composite_literal" ? container.parent : container);
+  let type: Node | null | undefined;
+  if (outer?.type === "map_type") type = outer.childForFieldName(owner!.type === "keyed_element" && owner!.childForFieldName("key")!.id === element.id ? "key" : "value");
+  else if (outer !== undefined && SEQUENCE_TYPES.has(outer.type)) type = outer.childForFieldName("element");
+  while (type?.type === "pointer_type") type = type.namedChildren[0];
+  return type ?? undefined;
+}
+
+/** Every composite literal of the file, with its type and its keyed fields (A-251). */
+export function getCompositeLiterals(ast: GoDocument): CompositeLiteralEntry[] {
+  return withTree(ast.text, (root) => {
+    const readers = reader(root);
+    const scope = scopeOf(root);
+    return root
+      .descendantsOfType(["composite_literal", "literal_value"])
+      .filter((node) => node!.type === "composite_literal" || node!.parent?.type === "literal_element")
+      .map((node): CompositeLiteralEntry => {
+        const type = literalType(node!);
+        const qualified = type === undefined ? undefined : describeCallee(type, scope).qualified;
+        const body = node!.type === "composite_literal" ? node!.childForFieldName("body")! : node!;
+        const elements = body.namedChildren;
+        return {
+          ...(type !== undefined && { type: type.text }),
+          ...(qualified !== undefined && { qualified }),
+          fields: elements
+            .filter((element) => element.type === "keyed_element")
+            .map((element) => {
+              const keyed = keyedElement(element);
+              return { kind: keyed.kind, name: keyed.name, value: readers.read(keyed.value), ...placeOf(keyed.key) };
+            }),
+          positional: elements.filter((element) => element.type === "literal_element").length,
+          ...placeOf(node!),
+        };
+      });
   });
 }
 
@@ -433,10 +502,26 @@ function receiverOf(list: Node): { name?: string; type: string; pointer: boolean
   return { ...(name !== null && { name: name.text }), type: bare.text, pointer };
 }
 
-/** Every struct, interface, function and method declared at the top level (A-215). */
+/** The types a type declaration declares; `extra` marks the ones declared inside a function (A-252). */
+function typeEntries(declaration: Node, extra: LocalType): DeclarationEntry[] {
+  return declaration.namedChildren.flatMap((spec): DeclarationEntry[] => {
+    if (spec.type !== "type_spec" && spec.type !== "type_alias") return [];
+    const type = spec.childForFieldName("type")!;
+    const name = spec.childForFieldName("name")!;
+    const place = placeOf(name);
+    if (spec.type === "type_alias") return [{ kind: "alias", name: name.text, type: type.text, ...extra, ...place }];
+    if (type.type === "struct_type") return [{ kind: "struct", name: name.text, fields: fieldsOf(type), ...extra, ...place }];
+    if (type.type === "interface_type") return [{ kind: "interface", name: name.text, ...interfaceParts(type), ...extra, ...place }];
+    return [{ kind: "type", name: name.text, type: type.text, ...extra, ...place }];
+  });
+}
+
+/** Every struct, interface, function, method, defined type and alias declared at the top level or inside a function (A-215, A-252). */
 export function getDeclarations(ast: GoDocument): DeclarationEntry[] {
-  return withTree(ast.text, (root) =>
-    root.namedChildren.flatMap((node): DeclarationEntry[] => {
+  return withTree(ast.text, (root) => {
+    const local = (scope: Node | null, enclosing?: string) =>
+      scope === null ? [] : scope.descendantsOfType("type_declaration").flatMap((declaration) => typeEntries(declaration!, { local: true, ...(enclosing !== undefined && { function: enclosing }) }));
+    return root.namedChildren.flatMap((node): DeclarationEntry[] => {
       if (node.type === "function_declaration" || node.type === "method_declaration") {
         const name = node.childForFieldName("name")!;
         const common = {
@@ -445,18 +530,12 @@ export function getDeclarations(ast: GoDocument): DeclarationEntry[] {
           results: parametersOf(node.childForFieldName("result")),
           ...placeOf(name),
         };
-        if (node.type === "function_declaration") return [{ kind: "func", ...common }];
-        return [{ kind: "method", receiver: receiverOf(node.childForFieldName("receiver")!), ...common }];
+        const body = node.childForFieldName("body");
+        if (node.type === "function_declaration") return [{ kind: "func", ...common }, ...local(body, name.text)];
+        return [{ kind: "method", receiver: receiverOf(node.childForFieldName("receiver")!), ...common }, ...local(body, `${receiverBase(node)}.${name.text}`)];
       }
-      if (node.type !== "type_declaration") return [];
-      return node.namedChildren.flatMap((spec): DeclarationEntry[] => {
-        if (spec.type !== "type_spec") return [];
-        const type = spec.childForFieldName("type")!;
-        const name = spec.childForFieldName("name")!;
-        if (type.type === "struct_type") return [{ kind: "struct", name: name.text, fields: fieldsOf(type), ...placeOf(name) }];
-        if (type.type === "interface_type") return [{ kind: "interface", name: name.text, ...interfaceParts(type), ...placeOf(name) }];
-        return [];
-      });
-    })
-  );
+      if (node.type === "type_declaration") return typeEntries(node, {});
+      return node.type === "var_declaration" || node.type === "const_declaration" ? local(node) : [];
+    });
+  });
 }

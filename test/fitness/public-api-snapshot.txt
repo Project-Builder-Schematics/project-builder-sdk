@@ -884,8 +884,8 @@
   .value: AssignmentValue
   .line: number
   .column: number
-./go AssignmentValue type: { kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"; text: string; string?: string; }
-  .kind: "string" | "number" | "boolean" | "concatenation" | "null" | "call" | "identifier" | "other"
+./go AssignmentValue type: { kind: ValueKind; text: string; string?: string; }
+  .kind: ValueKind
   .text: string
   .string?: string | undefined
 ./go astLibrary namespace: typeof import("web-tree-sitter")
@@ -898,12 +898,42 @@
   .line: number
   .column: number
   .args: ReadValue[]
+./go CompositeFieldEntry type: { kind: "field" | "key"; name: string; value: ReadValue; line: number; column: number; }
+  .kind: "key" | "field"
+  .name: string
+  .value: ReadValue
+  .line: number
+  .column: number
+./go CompositeLiteralEntry type: { type?: string; qualified?: string; fields: CompositeFieldEntry[]; positional: number; line: number; column: number; }
+  .type?: string | undefined
+  .qualified?: string | undefined
+  .fields: CompositeFieldEntry[]
+  .positional: number
+  .line: number
+  .column: number
+./go DeclarationEntry type: ({ kind: "struct"; name: string; fields: FieldEntry[]; line: number; column: number; } & LocalType) | ({ kind: "interface"; name: string; methods: MethodSpecEntry[]; embeds: string[]; line: number; column: number; } & LocalType) | ({ kind: "type" | "alias"; name: string; type: string; line: number; column: number; } & LocalType) | { kind: "func"; name: string; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; } | { kind: "method"; name: string; receiver: { name?: string; type: string; pointer: boolean; }; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; }
+  .kind: "method" | "interface" | "struct" | "type" | "alias" | "func"
+  .name: string
+  .line: number
+  .column: number
 ./go find function: (path: string) => Handle<"found", GoDocument, GoOps>
 ./go glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", GoDocument, GoOps>[]>
 ./go GoDocument interface: GoDocument
   .text: string
 ./go isValidGo function: (text: string) => boolean
 ./go language const: Language
+./go LocalType type: { local?: true; function?: string; }
+  .local?: true | undefined
+  .function?: string | undefined
+./go ReadValue type: { kind: ValueKind; text: string; constant: boolean; value?: string | number; }
+  .kind: ValueKind
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+./go StatementOptions interface: StatementOptions
+  .position?: StatementPosition | undefined
+./go StatementPosition type: "start" | "end" | "beforeReturn"
+./go ValueKind type: "string" | "number" | "boolean" | "concatenation" | "null" | "call" | "identifier" | "other"
 ./go withTree function: <T>(text: string, fn: (root: Node) => T) => T
 reachable AngularOps@index type: { addComponentImport: InsertOp; addComponentProvider: InsertOp; addRootProvider: InsertOp; addRoute: (ast: SourceFile, route: RouteSpec) => void; addLazyRoute: (ast: SourceFile, route: LazyRouteSpec) => void; addInjection: (ast: SourceFile, name: string, token: ArrayElement, options?: InjectionOptions) => void; addInput: (ast: SourceFile, name: string, options?: InputOptions) => void; addModel: (ast: SourceFile, name: string, options?: InputOptions) => void; addOutput: (ast: SourceFile, name: string, options?: OutputOptions) => void; addSignal: (ast: SourceFile, name: string, initial: string, options?: StateOptions) => void; addComputed: (ast: SourceFile, name: string, expression: string, options?: StateOptions) => void; addNgModuleImport: InsertOp; addDeclaration: InsertOp; addNgModuleProvider: InsertOp; addNgModuleExport: InsertOp; addBootstrap: InsertOp; getMetadata: Query<SourceFile, [], ReturnType<typeof getMetadata>>; getRootProviders: Query<SourceFile, [], ReturnType<typeof getRootProviders>>; getRoutes: Query<SourceFile, [], ReturnType<typeof getRoutes>>; getMembers: Query<SourceFile, [], ReturnType<typeof getMembers>>; }
   .addComponentImport: InsertOp
@@ -949,8 +979,8 @@ reachable AssignmentEntry@queries type: { target: string; operator: string; line
   .line: number
   .column: number
   .value: ReadValue
-reachable AssignmentValue@queries type: { kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other"; text: string; string?: string; }
-  .kind: "string" | "number" | "boolean" | "concatenation" | "null" | "call" | "identifier" | "other"
+reachable AssignmentValue@queries type: { kind: ValueKind; text: string; string?: string; }
+  .kind: ValueKind
   .text: string
   .string?: string | undefined
 reachable AssignmentValueKind@queries type: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
@@ -1023,6 +1053,19 @@ reachable CommentOptions@presentation type: DocumentOption & { position?: Commen
   .document?: number | undefined
   .position?: CommentPosition | undefined
 reachable CommentPosition@presentation type: "before" | "inline"
+reachable CompositeFieldEntry@queries type: { kind: "field" | "key"; name: string; value: ReadValue; line: number; column: number; }
+  .kind: "key" | "field"
+  .name: string
+  .value: ReadValue
+  .line: number
+  .column: number
+reachable CompositeLiteralEntry@queries type: { type?: string; qualified?: string; fields: CompositeFieldEntry[]; positional: number; line: number; column: number; }
+  .type?: string | undefined
+  .qualified?: string | undefined
+  .fields: CompositeFieldEntry[]
+  .positional: number
+  .line: number
+  .column: number
 reachable ConflictStrategy@wire type: "error" | "overwrite" | "keep-existing"
 reachable ConformanceFailure@run-package interface: ConformanceFailure
   .case: string
@@ -1077,8 +1120,8 @@ reachable CssTarget@ops interface: CssTarget
   .selector?: string | undefined
   .atRule?: string | undefined
   .params?: string | undefined
-reachable DeclarationEntry@queries type: { kind: "struct"; name: string; fields: FieldEntry[]; line: number; column: number; } | { kind: "interface"; name: string; methods: MethodSpecEntry[]; embeds: string[]; line: number; column: number; } | { kind: "func"; name: string; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; } | { kind: "method"; name: string; receiver: { name?: string; type: string; pointer: boolean; }; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; }
-  .kind: "method" | "interface" | "func" | "struct"
+reachable DeclarationEntry@queries type: ({ kind: "struct"; name: string; fields: FieldEntry[]; line: number; column: number; } & LocalType) | ({ kind: "interface"; name: string; methods: MethodSpecEntry[]; embeds: string[]; line: number; column: number; } & LocalType) | ({ kind: "type" | "alias"; name: string; type: string; line: number; column: number; } & LocalType) | { kind: "func"; name: string; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; } | { kind: "method"; name: string; receiver: { name?: string; type: string; pointer: boolean; }; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; }
+  .kind: "method" | "interface" | "struct" | "type" | "alias" | "func"
   .name: string
   .line: number
   .column: number
@@ -1201,14 +1244,16 @@ reachable GlobbedHandle@define-dialect type: [LongestKey<MatchingKey<M, P>>] ext
   .extension: (keyof M & string) | LongestKey<MatchingKey<M, P>> | (keyof M & P)
 reachable GoDocument@ast interface: GoDocument
   .text: string
-reachable GoOps@pack type: { addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void; addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void; addFunction: (ast: GoDocument, source: string) => void; addMethod: (ast: GoDocument, typeName: string, source: string) => void; addType: (ast: GoDocument, source: string) => void; calls: Query<GoDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<GoDocument, [], ReturnType<typeof getAssignments>>; getImports: Query<GoDocument, [], ReturnType<typeof getImports>>; getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>; }
+reachable GoOps@pack type: { addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void; addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void; addFunction: (ast: GoDocument, source: string) => void; addMethod: (ast: GoDocument, typeName: string, source: string) => void; addType: (ast: GoDocument, source: string) => void; addStatement: (ast: GoDocument, funcOrMethod: string, source: string, options?: StatementOptions) => void; calls: Query<GoDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<GoDocument, [], ReturnType<typeof getAssignments>>; getCompositeLiterals: Query<GoDocument, [], ReturnType<typeof getCompositeLiterals>>; getImports: Query<GoDocument, [], ReturnType<typeof getImports>>; getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>; }
   .addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void
   .addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void
   .addFunction: (ast: GoDocument, source: string) => void
   .addMethod: (ast: GoDocument, typeName: string, source: string) => void
   .addType: (ast: GoDocument, source: string) => void
+  .addStatement: (ast: GoDocument, funcOrMethod: string, source: string, options?: StatementOptions) => void
   .calls: Query<GoDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .getAssignments: Query<GoDocument, [], import("…/queries").AssignmentEntry[]>
+  .getCompositeLiterals: Query<GoDocument, [], import("…/queries").CompositeLiteralEntry[]>
   .getImports: Query<GoDocument, [], import("…/queries").ImportEntry[]>
   .getDeclarations: Query<GoDocument, [], import("…/queries").DeclarationEntry[]>
 reachable GuardKind@queries type: "canActivate" | "canActivateChild" | "canDeactivate" | "canMatch" | "canLoad"
@@ -1354,6 +1399,9 @@ reachable LocalDialect@run-package interface: LocalDialect
   .name: string
   .path: string
   .conformance: string
+reachable LocalType@queries type: { local?: true; function?: string; }
+  .local?: true | undefined
+  .function?: string | undefined
 reachable LongestKey@define-dialect type: { [K in Ks]: [Extract<Exclude<Ks, K>, `${string}${K}`>] extends [never] ? K : never; }[Ks]
   .toString: () => string
   .charAt: (pos: number) => string
@@ -1897,6 +1945,9 @@ reachable StateOptions@ops type: { type?: string; scope?: Scope; imports?: reado
   .type?: string | undefined
   .scope?: Scope | undefined
   .imports?: readonly NamedImport[] | undefined
+reachable StatementOptions@statements interface: StatementOptions
+  .position?: StatementPosition | undefined
+reachable StatementPosition@statements type: "start" | "end" | "beforeReturn"
 reachable TemplateRenderError@errors class: TemplateRenderError
   .field?: "path" | "content" | undefined
   .path?: string | undefined
@@ -1973,6 +2024,7 @@ reachable ValueEntry@queries type: { value: JsonValue; line: number; column: num
   .value: JsonValue
   .line: number
   .column: number
+reachable ValueKind@queries type: "string" | "number" | "boolean" | "concatenation" | "null" | "call" | "identifier" | "other"
 reachable WritableHandle@handle-state interface: WritableHandle
   .path: string
   .read: () => Promise<string | undefined>

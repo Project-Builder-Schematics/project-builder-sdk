@@ -16,6 +16,18 @@ describe("subpath resolves with the exact op-set", () => {
         .sort();
     });
     await run(undefined, { client });
-    expect(opKeys).toEqual(["addFunction", "addImport", "addMethod", "addStructField", "addType", "calls", "getAssignments", "getDeclarations", "getImports"]);
+    expect(opKeys).toEqual([
+      "addFunction",
+      "addImport",
+      "addMethod",
+      "addStatement",
+      "addStructField",
+      "addType",
+      "calls",
+      "getAssignments",
+      "getCompositeLiterals",
+      "getDeclarations",
+      "getImports",
+    ]);
   });
 });

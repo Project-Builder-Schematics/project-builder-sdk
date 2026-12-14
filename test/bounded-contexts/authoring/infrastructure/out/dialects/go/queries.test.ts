@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { parse } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/ast.ts";
-import { calls, getAssignments, getDeclarations, getImports } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/queries.ts";
+import { calls, getAssignments, getCompositeLiterals, getDeclarations, getImports } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/queries.ts";
 
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const go = (...lines: string[]): ReturnType<typeof parse> => parse(["package p", "", ...lines, ""].join("\n"));
@@ -37,11 +37,11 @@ describe("calls (A-212, A-213)", () => {
       ].join("\n")
     );
     expect(json(calls(source, "Route"))).toEqual([
-      { callee: "Route", kind: "function", name: "Route", line: 7, column: 2, args: [{ text: 'prefix + "/users"', constant: true }] },
-      { callee: "Route", kind: "function", name: "Route", line: 8, column: 2, args: [{ text: "admin", constant: true }] },
-      { callee: "Route", kind: "function", name: "Route", line: 9, column: 2, args: [{ text: "`/raw`", constant: true, value: "/raw" }] },
-      { callee: "Route", kind: "function", name: "Route", line: 10, column: 2, args: [{ text: "0x1F", constant: true, value: 31 }] },
-      { callee: "Route", kind: "function", name: "Route", line: 11, column: 2, args: [{ text: "r.URL.Path", constant: false }] },
+      { callee: "Route", kind: "function", name: "Route", line: 7, column: 2, args: [{ kind: "string", text: 'prefix + "/users"', constant: true }] },
+      { callee: "Route", kind: "function", name: "Route", line: 8, column: 2, args: [{ kind: "identifier", text: "admin", constant: true }] },
+      { callee: "Route", kind: "function", name: "Route", line: 9, column: 2, args: [{ kind: "string", text: "`/raw`", constant: true, value: "/raw" }] },
+      { callee: "Route", kind: "function", name: "Route", line: 10, column: 2, args: [{ kind: "number", text: "0x1F", constant: true, value: 31 }] },
+      { callee: "Route", kind: "function", name: "Route", line: 11, column: 2, args: [{ kind: "identifier", text: "r.URL.Path", constant: false }] },
     ]);
   });
 
@@ -64,10 +64,10 @@ describe("calls (A-212, A-213)", () => {
     );
     expect(json(calls(source))).toEqual([
       { callee: "md5.New", kind: "method", name: "New", receiver: "md5", line: 6, column: 7, args: [] },
-      { callee: "hash.Create", kind: "method", name: "Create", receiver: "hash", line: 7, column: 2, args: [{ text: "alg", constant: true, value: "sha1" }] },
-      { callee: "db.Query", kind: "method", name: "Query", receiver: "db", line: 8, column: 2, args: [{ text: '"SELECT * FROM users WHERE id = " + id', constant: false }] },
-      { callee: "[]byte", kind: "conversion", name: "[]byte", line: 9, column: 7, args: [{ text: "s", constant: false }] },
-      { callee: "run", kind: "function", name: "run", line: 10, column: 2, args: [{ text: "args...", constant: false }] },
+      { callee: "hash.Create", kind: "method", name: "Create", receiver: "hash", line: 7, column: 2, args: [{ kind: "identifier", text: "alg", constant: true, value: "sha1" }] },
+      { callee: "db.Query", kind: "method", name: "Query", receiver: "db", line: 8, column: 2, args: [{ kind: "concatenation", text: '"SELECT * FROM users WHERE id = " + id', constant: false }] },
+      { callee: "[]byte", kind: "conversion", name: "[]byte", line: 9, column: 7, args: [{ kind: "identifier", text: "s", constant: false }] },
+      { callee: "run", kind: "function", name: "run", line: 10, column: 2, args: [{ kind: "other", text: "args...", constant: false }] },
     ]);
   });
 
@@ -98,23 +98,23 @@ describe("calls (A-212, A-213)", () => {
     const source = go("func f() {", "\tg(0x1F, 0o17, 0b101, 017, 1_000, 0)", "\tg(1.5e3, .5, 0x1p-2, 0x1.8p1, 1_0.5)", "\tg('a', 2i)", "}");
     expect(json(calls(source).map((call) => call.args))).toEqual([
       [
-        { text: "0x1F", constant: true, value: 31 },
-        { text: "0o17", constant: true, value: 15 },
-        { text: "0b101", constant: true, value: 5 },
-        { text: "017", constant: true, value: 15 },
-        { text: "1_000", constant: true, value: 1000 },
-        { text: "0", constant: true, value: 0 },
+        { kind: "number", text: "0x1F", constant: true, value: 31 },
+        { kind: "number", text: "0o17", constant: true, value: 15 },
+        { kind: "number", text: "0b101", constant: true, value: 5 },
+        { kind: "number", text: "017", constant: true, value: 15 },
+        { kind: "number", text: "1_000", constant: true, value: 1000 },
+        { kind: "number", text: "0", constant: true, value: 0 },
       ],
       [
-        { text: "1.5e3", constant: true, value: 1500 },
-        { text: ".5", constant: true, value: 0.5 },
-        { text: "0x1p-2", constant: true, value: 0.25 },
-        { text: "0x1.8p1", constant: true, value: 3 },
-        { text: "1_0.5", constant: true, value: 10.5 },
+        { kind: "number", text: "1.5e3", constant: true, value: 1500 },
+        { kind: "number", text: ".5", constant: true, value: 0.5 },
+        { kind: "number", text: "0x1p-2", constant: true, value: 0.25 },
+        { kind: "number", text: "0x1.8p1", constant: true, value: 3 },
+        { kind: "number", text: "1_0.5", constant: true, value: 10.5 },
       ],
       [
-        { text: "'a'", constant: true },
-        { text: "2i", constant: true },
+        { kind: "number", text: "'a'", constant: true },
+        { kind: "number", text: "2i", constant: true },
       ],
     ]);
   });
@@ -132,20 +132,20 @@ describe("calls (A-212, A-213)", () => {
       "}"
     );
     expect(json(calls(source, "g")[0]!.args)).toEqual([
-      { text: "a", constant: true, value: 1 },
-      { text: "b", constant: true, value: "two" },
-      { text: "c", constant: false },
-      { text: "d", constant: false },
-      { text: "(a)", constant: true },
-      { text: "(a + 1)", constant: true },
-      { text: "a + x", constant: false },
-      { text: "-1", constant: false },
+      { kind: "identifier", text: "a", constant: true, value: 1 },
+      { kind: "identifier", text: "b", constant: true, value: "two" },
+      { kind: "identifier", text: "c", constant: false },
+      { kind: "identifier", text: "d", constant: false },
+      { kind: "identifier", text: "(a)", constant: true },
+      { kind: "other", text: "(a + 1)", constant: true },
+      { kind: "concatenation", text: "a + x", constant: false },
+      { kind: "other", text: "-1", constant: false },
     ]);
   });
 
   it("does not loop on constants that name each other", () => {
     const source = go("const a = b", "const b = a", "func f() { g(a) }");
-    expect(json(calls(source, "g")[0]!.args)).toEqual([{ text: "a", constant: false }]);
+    expect(json(calls(source, "g")[0]!.args)).toEqual([{ kind: "identifier", text: "a", constant: false }]);
   });
 
   it("counts a tab as one column", () => {
@@ -229,12 +229,45 @@ describe("getDeclarations (A-215)", () => {
     ]);
   });
 
-  it("reports types of a grouped declaration and skips other types, aliases and nested declarations", () => {
+  it("reports every type of a grouped declaration, defined types and aliases included, and the types of a function", () => {
     const source = go("type (", "\tA struct{}", "\tID int", "\tAl = string", "\tI interface{}", ")", "", "func f() {", "\ttype Local struct{}", "}");
     expect(json(getDeclarations(source).map((d) => [d.kind, d.name, d.line, d.column]))).toEqual([
       ["struct", "A", 4, 2],
+      ["type", "ID", 5, 2],
+      ["alias", "Al", 6, 2],
       ["interface", "I", 7, 2],
       ["func", "f", 10, 6],
+      ["struct", "Local", 11, 7],
+    ]);
+  });
+
+  it("reads the type of a defined type and an alias without its type parameters (A-252)", () => {
+    const source = go("type Set[T comparable] map[T]struct{}", "type Fn func(int) error", "type Names = []string");
+    expect(json(getDeclarations(source))).toEqual([
+      { kind: "type", name: "Set", type: "map[T]struct{}", line: 3, column: 6 },
+      { kind: "type", name: "Fn", type: "func(int) error", line: 4, column: 6 },
+      { kind: "alias", name: "Names", type: "[]string", line: 5, column: 6 },
+    ]);
+  });
+
+  it("marks a type of a function with local and the function, and leaves function out of a function literal's (A-252)", () => {
+    const source = go(
+      "var run = func() {",
+      "\ttype inLiteral int",
+      "}",
+      "",
+      "func Open() {",
+      "\tg := func() { type nested int }",
+      "}",
+      "",
+      "func (s *Store[T]) Close() {",
+      "\ttype tmp interface{ Done() }",
+      "}"
+    );
+    expect(json(getDeclarations(source).filter((d) => d.kind !== "func" && d.kind !== "method"))).toEqual([
+      { kind: "type", name: "inLiteral", type: "int", local: true, line: 4, column: 7 },
+      { kind: "type", name: "nested", type: "int", local: true, function: "Open", line: 8, column: 21 },
+      { kind: "interface", name: "tmp", methods: [{ name: "Done", parameters: [], results: [], line: 12, column: 22 }], embeds: [], local: true, function: "Store.Close", line: 12, column: 7 },
     ]);
   });
 
@@ -342,9 +375,9 @@ describe("calls: qualified, kind, name and receiver (A-247, A-248)", () => {
   it("reads a call of the generic of a package and its type arguments", () => {
     const found = entries("package p", "", 'import "slices"', "", "func main() {", "\tslices.Max[int](x)", "\tNew[int]()", "\ts.db.Query[T](q)", "}");
     expect(found).toEqual([
-      { callee: "slices.Max[int]", kind: "function", name: "Max", qualified: "slices.Max", line: 6, column: 2, args: [{ text: "x", constant: false }] },
+      { callee: "slices.Max[int]", kind: "function", name: "Max", qualified: "slices.Max", line: 6, column: 2, args: [{ kind: "identifier", text: "x", constant: false }] },
       { callee: "New[int]", kind: "function", name: "New", line: 7, column: 2, args: [] },
-      { callee: "s.db.Query[T]", kind: "method", name: "Query", receiver: "s.db", line: 8, column: 2, args: [{ text: "q", constant: false }] },
+      { callee: "s.db.Query[T]", kind: "method", name: "Query", receiver: "s.db", line: 8, column: 2, args: [{ kind: "identifier", text: "q", constant: false }] },
     ]);
   });
 
@@ -505,5 +538,127 @@ describe("getAssignments (A-244, A-245)", () => {
   it("reads a keyed element that carries a comment", () => {
     const found = json(getAssignments(go("var c = Config{A: 1 /* one */, B: /* two */ 2, // three", "}")));
     expect(found.filter((e) => e.kind === "field").map((e) => [e.name, e.value.text])).toEqual([["A", "1"], ["B", "2"]]);
+  });
+});
+
+describe("calls argument kind (A-249)", () => {
+  it("gives a spread argument the kind other, keeping its `...`", () => {
+    const source = go("func f() {", "\trun(xs...)", '\trun([]string{"a"}...)', "\trun(x, ys...)", "}");
+    expect(json(calls(source, "run").map((c) => c.args.map((a) => [a.kind, a.text])))).toEqual([
+      [["other", "xs..."]],
+      [["other", '[]string{"a"}...']],
+      [["identifier", "x"], ["other", "ys..."]],
+    ]);
+  });
+
+  it("does not change constant or value when it reads the kind", () => {
+    const source = go('const prefix = "/api"', "func f() {", '\trun(prefix + "/v1", prefix, (x), nil, true, f(), 1.5)', "}");
+    expect(json(calls(source, "run")[0]!.args)).toEqual([
+      { kind: "string", text: 'prefix + "/v1"', constant: true },
+      { kind: "identifier", text: "prefix", constant: true, value: "/api" },
+      { kind: "identifier", text: "(x)", constant: false },
+      { kind: "null", text: "nil", constant: false },
+      { kind: "boolean", text: "true", constant: false },
+      { kind: "call", text: "f()", constant: false },
+      { kind: "number", text: "1.5", constant: true, value: 1.5 },
+    ]);
+  });
+
+  it("reads the same kind as getAssignments gives the same text", () => {
+    const source = go('const a = "x"', "var v = a + y", "func f() { g(a + y) }");
+    expect(calls(source, "g")[0]!.args[0]!.kind).toBe(getAssignments(source).find((e) => e.name === "v")!.value.kind);
+  });
+});
+
+describe("getCompositeLiterals (A-251)", () => {
+  it("returns the type, the qualified type, the keyed fields and the positional count of each literal", () => {
+    const source = parse(
+      [
+        "package main",
+        "",
+        "import (",
+        '\t"net/http"',
+        '\tt "time"',
+        ")",
+        "",
+        "func main() {",
+        "\ta := &http.Client{}",
+        "\tb := http.Client{Timeout: 5 * t.Second}",
+        '\tc := map[string]int{"a": 1}',
+        '\td := []string{"x", "y"}',
+        "\te := struct{ A int }{A: 1}",
+        "}",
+        "",
+      ].join("\n")
+    );
+    expect(json(getCompositeLiterals(source))).toEqual([
+      { type: "http.Client", qualified: "net/http.Client", fields: [], positional: 0, line: 9, column: 8 },
+      {
+        type: "http.Client",
+        qualified: "net/http.Client",
+        positional: 0,
+        line: 10,
+        column: 7,
+        fields: [{ kind: "field", name: "Timeout", line: 10, column: 19, value: { kind: "other", text: "5 * t.Second", constant: false } }],
+      },
+      {
+        type: "map[string]int",
+        positional: 0,
+        line: 11,
+        column: 7,
+        fields: [{ kind: "key", name: "a", line: 11, column: 22, value: { kind: "number", text: "1", constant: true, value: 1 } }],
+      },
+      { type: "[]string", fields: [], positional: 2, line: 12, column: 7 },
+      {
+        type: "struct{ A int }",
+        positional: 0,
+        line: 13,
+        column: 7,
+        fields: [{ kind: "field", name: "A", line: 13, column: 23, value: { kind: "number", text: "1", constant: true, value: 1 } }],
+      },
+    ]);
+  });
+
+  it("gives an elided literal the element or key type, and no type when the type around it is a name", () => {
+    const source = go(
+      'import "net/http"',
+      "",
+      "type Users []T",
+      "",
+      "func f() {",
+      "\ta := [][]*T{{{A: 1}}}",
+      "\tb := map[T]http.Client{{A: 1}: {}}",
+      "\tc := Users{{A: 1}}",
+      "}"
+    );
+    expect(getCompositeLiterals(source).map((l) => `${l.type ?? "-"} ${l.qualified ?? "-"} ${l.line}:${l.column}`)).toEqual([
+      "[][]*T - 8:7",
+      "[]*T - 8:14",
+      "T - 8:15",
+      "map[T]http.Client - 9:7",
+      "T - 9:25",
+      "http.Client net/http.Client 9:33",
+      "Users - 10:7",
+      "- - 10:13",
+    ]);
+  });
+
+  it("lists a literal before the ones inside it, and keeps a nested literal as the value of its field", () => {
+    const source = go("var x = Outer{In: Inner{N: 1}, f: func() { _ = Deep{} }}");
+    const found = json(getCompositeLiterals(source));
+    expect(found.map((l) => l.type)).toEqual(["Outer", "Inner", "Deep"]);
+    expect(found[0]!.fields[0]!.value).toEqual({ kind: "other", text: "Inner{N: 1}", constant: false });
+  });
+
+  it("counts positional elements next to keyed ones and takes a string or an expression key as key", () => {
+    const source = go('var x = map[string]int{"a b": 1, k: 2, 3 + 4: 5}', "var y = T{1, 2}");
+    const [map, positional] = json(getCompositeLiterals(source));
+    expect(map!.fields.map((f) => [f.kind, f.name])).toEqual([["key", "a b"], ["field", "k"], ["key", "3 + 4"]]);
+    expect(positional).toMatchObject({ type: "T", positional: 2, fields: [] });
+  });
+
+  it("resolves a bare type through a single dot import, as a callee", () => {
+    const source = go('import . "net/http"', "var c = Client{}", "type Client2 struct{}", "var d = Client2{}");
+    expect(getCompositeLiterals(source).map((l) => l.qualified ?? "-")).toEqual(["net/http.Client", "-"]);
   });
 });

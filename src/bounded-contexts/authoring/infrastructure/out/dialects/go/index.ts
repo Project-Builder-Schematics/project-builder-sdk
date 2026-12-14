@@ -5,7 +5,18 @@ import { goOps, type GoOps } from "./pack.ts";
 export * as astLibrary from "web-tree-sitter";
 export { isValidGo, language, withTree } from "./ast.ts";
 export type { GoDocument };
-export type { AssignmentEntry, AssignmentValue, CallEntry } from "./queries.ts";
+export type {
+  AssignmentEntry,
+  AssignmentValue,
+  CallEntry,
+  CompositeFieldEntry,
+  CompositeLiteralEntry,
+  DeclarationEntry,
+  LocalType,
+  ReadValue,
+  ValueKind,
+} from "./queries.ts";
+export type { StatementOptions, StatementPosition } from "./ops.ts";
 
 const goDialect = withOps(defineDialect({ extensions: [".go"], ast: { parse, print }, ops: {} }), goOps);
 
@@ -14,18 +25,22 @@ const goDialect = withOps(defineDialect({ extensions: [".go"], ast: { parse, pri
  * not valid Go syntax, or has no package clause, fails the factory; a compile error such as an
  * unknown type or an unused import does not, since the dialect has no compiler.
  *
- * Four queries read the file and leave it as it is: `calls(callee?)` every call and every
+ * Five queries read the file and leave it as it is: `calls(callee?)` every call and every
  * conversion written like one, with its `kind`, `name`, `receiver` and, when an import binds it,
  * `qualified` (read `qualified ?? callee` for one name per call); `getAssignments()` every value
- * bound to a name, a field or a key; `getImports()` every import; and `getDeclarations()` every
- * struct, interface, function and method declared at the top level.
+ * bound to a name, a field or a key; `getCompositeLiterals()` every composite literal with its type
+ * and keyed fields; `getImports()` every import; and `getDeclarations()` every struct, interface,
+ * function, method, defined type and alias, and the types declared inside functions. Each argument
+ * of `calls` has a `kind` read from its syntax.
  *
- * Five ops edit it, write gofmt's layout, and leave the file as it is when the code is already
+ * Six ops edit it, write gofmt's layout, and leave the file as it is when the code is already
  * there: `addImport(path, { name? })` adds an import in its sorted group, `addStructField(typeName,
  * name, type, { tag? })` appends a field and realigns its section, `addFunction(source)` appends a
  * function, `addMethod(typeName, source)` adds a method after the type's other methods, and
- * `addType(source)` appends one type declaration. An invalid argument, or a function, method or
- * type of the same name with another text, rejects before the file is touched. `.modify(fn)` hands `fn` the live `GoDocument`; query its `text` with
+ * `addType(source)` appends one type declaration, and `addStatement(funcOrMethod, source, { position? })`
+ * writes statements at the start, the end or before the final return of one function or method. An
+ * invalid argument, or a function, method or type of the same name with another text, rejects before
+ * the file is touched. `.modify(fn)` hands `fn` the live `GoDocument`; query its `text` with
  * `withTree`, or parse it with `astLibrary` (`web-tree-sitter`) and `language`, for anything the
  * ops and queries do not cover.
  *
