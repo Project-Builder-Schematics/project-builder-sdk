@@ -758,6 +758,61 @@
   .value?: string | number | undefined
   .name?: string | undefined
 ./python withTree function: <T>(text: string, fn: (root: Node) => T) => T
+./php astLibrary namespace: typeof import("web-tree-sitter")
+./php ConstructorParameterOptions interface: ConstructorParameterOptions
+  .visibility?: "public" | "protected" | "private" | undefined
+  .readonly?: boolean | undefined
+  .from?: string | undefined
+./php find function: (path: string) => Handle<"found", PhpDocument, PhpOps>
+./php FromOptions interface: FromOptions
+  .from?: string | undefined
+./php glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", PhpDocument, PhpOps>[]>
+./php isValidPhp function: (text: string) => boolean
+./php language const: Language
+./php PhpCallEntry type: { callee: string; line: number; column: number; args: PhpReadValue[]; }
+  .callee: string
+  .line: number
+  .column: number
+  .args: PhpReadValue[]
+./php PhpDocument interface: PhpDocument
+  .text: string
+./php PhpMemberEntry type: { name: string; kind: "constant" | "property" | "method" | "case"; type?: string; modifiers: string[]; attributes: string[]; line: number; column: number; }
+  .name: string
+  .kind: "constant" | "property" | "method" | "case"
+  .type?: string | undefined
+  .modifiers: string[]
+  .attributes: string[]
+  .line: number
+  .column: number
+./php PhpReadValue type: { text: string; constant: boolean; value?: string | number; name?: string; }
+  .text: string
+  .constant: boolean
+  .value?: string | number | undefined
+  .name?: string | undefined
+./php PhpTypeEntry type: { name: string; namespace: string; kind: "class" | "interface" | "trait" | "enum"; modifiers: string[]; attributes: string[]; extends: string[]; implements: string[]; traits: string[]; members: PhpMemberEntry[]; line: number; column: number; }
+  .name: string
+  .namespace: string
+  .kind: "class" | "interface" | "trait" | "enum"
+  .modifiers: string[]
+  .attributes: string[]
+  .extends: string[]
+  .implements: string[]
+  .traits: string[]
+  .members: PhpMemberEntry[]
+  .line: number
+  .column: number
+./php PhpUseEntry type: { name: string; alias?: string; kind: "class" | "function" | "const"; namespace: string; line: number; column: number; }
+  .name: string
+  .alias?: string | undefined
+  .kind: "function" | "class" | "const"
+  .namespace: string
+  .line: number
+  .column: number
+./php UseOptions interface: UseOptions
+  .function?: boolean | undefined
+  .const?: boolean | undefined
+  .alias?: string | undefined
+./php withTree function: <T>(text: string, fn: (root: Node) => T) => T
 reachable AngularOps@index type: { addComponentImport: InsertOp; addComponentProvider: InsertOp; addRootProvider: InsertOp; addRoute: (ast: SourceFile, route: RouteSpec) => void; addLazyRoute: (ast: SourceFile, route: LazyRouteSpec) => void; addInjection: (ast: SourceFile, name: string, token: ArrayElement, options?: InjectionOptions) => void; addInput: (ast: SourceFile, name: string, options?: InputOptions) => void; addModel: (ast: SourceFile, name: string, options?: InputOptions) => void; addOutput: (ast: SourceFile, name: string, options?: OutputOptions) => void; addSignal: (ast: SourceFile, name: string, initial: string, options?: StateOptions) => void; addComputed: (ast: SourceFile, name: string, expression: string, options?: StateOptions) => void; addNgModuleImport: InsertOp; addDeclaration: InsertOp; addNgModuleProvider: InsertOp; addNgModuleExport: InsertOp; addBootstrap: InsertOp; getMetadata: Query<SourceFile, [], ReturnType<typeof getMetadata>>; getRootProviders: Query<SourceFile, [], ReturnType<typeof getRootProviders>>; getRoutes: Query<SourceFile, [], ReturnType<typeof getRoutes>>; getMembers: Query<SourceFile, [], ReturnType<typeof getMembers>>; }
   .addComponentImport: InsertOp
   .addComponentProvider: InsertOp
@@ -866,6 +921,10 @@ reachable ConformanceReport@run-package interface: ConformanceReport
   .dialect: string
   .version: string
   .failures: ConformanceFailure[]
+reachable ConstructorParameterOptions@ops interface: ConstructorParameterOptions
+  .visibility?: "public" | "protected" | "private" | undefined
+  .readonly?: boolean | undefined
+  .from?: string | undefined
 reachable ContentState@classify-content type: "absent" | "empty" | "present"
 reachable CreateFromTemplateFileOptions@index interface: CreateFromTemplateFileOptions
   .templateFile: string
@@ -1409,9 +1468,57 @@ reachable PendingDirective@render interface: PendingDirective
   .verb: AuthoringVerb
   .path: string
   .kind?: "rendered" | "copied" | undefined
-reachable PlacedValue@queries type: Omit<ReadProperty, "name"> & { properties?: ReadProperty[]; spread?: boolean; } & { line: number; column: number; }
+reachable PhpCallEntry@queries type: { callee: string; line: number; column: number; args: PhpReadValue[]; }
+  .callee: string
+  .line: number
+  .column: number
+  .args: PhpReadValue[]
+reachable PhpDocument@ast interface: PhpDocument
+  .text: string
+reachable PhpMemberEntry@queries type: { name: string; kind: "constant" | "property" | "method" | "case"; type?: string; modifiers: string[]; attributes: string[]; line: number; column: number; }
+  .name: string
+  .kind: "constant" | "property" | "method" | "case"
+  .type?: string | undefined
+  .modifiers: string[]
+  .attributes: string[]
+  .line: number
+  .column: number
+reachable PhpOps@pack type: { addUse: (ast: PhpDocument, name: string, options?: UseOptions) => void; addBaseType: (ast: PhpDocument, typeName: string, base: string, options?: FromOptions) => void; addInterface: (ast: PhpDocument, typeName: string, iface: string, options?: FromOptions) => void; addMember: (ast: PhpDocument, typeName: string, source: string) => void; addConstructorParameter: (ast: PhpDocument, typeName: string, name: string, type: string, options?: ConstructorParameterOptions) => void; calls: Query<PhpDocument, [callee?: string], ReturnType<typeof calls>>; getUses: Query<PhpDocument, [], ReturnType<typeof getUses>>; getTypes: Query<PhpDocument, [], ReturnType<typeof getTypes>>; }
+  .addUse: (ast: PhpDocument, name: string, options?: UseOptions) => void
+  .addBaseType: (ast: PhpDocument, typeName: string, base: string, options?: FromOptions) => void
+  .addInterface: (ast: PhpDocument, typeName: string, iface: string, options?: FromOptions) => void
+  .addMember: (ast: PhpDocument, typeName: string, source: string) => void
+  .addConstructorParameter: (ast: PhpDocument, typeName: string, name: string, type: string, options?: ConstructorParameterOptions) => void
+  .calls: Query<PhpDocument, [callee?: string | undefined], import("…/queries").PhpCallEntry[]>
+  .getUses: Query<PhpDocument, [], import("…/queries").PhpUseEntry[]>
+  .getTypes: Query<PhpDocument, [], import("…/queries").PhpTypeEntry[]>
+reachable PhpReadValue@queries type: { text: string; constant: boolean; value?: string | number; name?: string; }
   .text: string
   .constant: boolean
+  .value?: string | number | undefined
+  .name?: string | undefined
+reachable PhpTypeEntry@queries type: { name: string; namespace: string; kind: "class" | "interface" | "trait" | "enum"; modifiers: string[]; attributes: string[]; extends: string[]; implements: string[]; traits: string[]; members: PhpMemberEntry[]; line: number; column: number; }
+  .name: string
+  .namespace: string
+  .kind: "class" | "interface" | "trait" | "enum"
+  .modifiers: string[]
+  .attributes: string[]
+  .extends: string[]
+  .implements: string[]
+  .traits: string[]
+  .members: PhpMemberEntry[]
+  .line: number
+  .column: number
+reachable PhpUseEntry@queries type: { name: string; alias?: string; kind: "class" | "function" | "const"; namespace: string; line: number; column: number; }
+  .name: string
+  .alias?: string | undefined
+  .kind: "function" | "class" | "const"
+  .namespace: string
+  .line: number
+  .column: number
+reachable PlacedValue@queries type: Omit<ReadProperty, "name"> & { properties?: ReadProperty[]; spread?: boolean; } & { line: number; column: number; }
+  .constant: boolean
+  .text: string
   .value?: string | number | undefined
   .properties?: ReadProperty[] | undefined
   .spread?: boolean | undefined
@@ -1485,8 +1592,8 @@ reachable ReadTooLargeError@read-error class: ReadTooLargeError
   .stack?: string | undefined
   .cause?: unknown
 reachable ReadValue@queries type: Omit<ReadProperty, "name"> & { properties?: ReadProperty[]; spread?: boolean; }
-  .text: string
   .constant: boolean
+  .text: string
   .value?: string | number | undefined
   .properties?: ReadProperty[] | undefined
   .spread?: boolean | undefined
@@ -1612,7 +1719,7 @@ reachable TemplateRenderError@errors class: TemplateRenderError
   .cause?: unknown
 reachable TypeEntry@queries type: { name: string; kind: "class" | "record" | "struct" | "interface"; modifiers: string[]; attributes: string[]; bases: string[]; parameters: { name: string; type: string; }[]; members: MemberEntry[]; line: number; column: number; }
   .name: string
-  .kind: "class" | "record" | "struct" | "interface"
+  .kind: "class" | "interface" | "record" | "struct"
   .modifiers: string[]
   .attributes: string[]
   .bases: string[]
@@ -1658,6 +1765,10 @@ reachable UnknownSchematicError@invoke-error class: UnknownSchematicError
   .message: string
   .stack?: string | undefined
   .cause?: unknown
+reachable UseOptions@ops interface: UseOptions
+  .function?: boolean | undefined
+  .const?: boolean | undefined
+  .alias?: string | undefined
 reachable UsingEntry@queries type: { namespace: string; alias?: string; global: boolean; static: boolean; line: number; column: number; }
   .namespace: string
   .alias?: string | undefined

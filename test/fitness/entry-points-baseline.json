@@ -79,6 +79,11 @@
       "types": "./dist/dialects/python/index.d.ts",
       "import": "./dist/dialects/python/index.js",
       "default": "./dist/dialects/python/index.js"
+    },
+    "./php": {
+      "types": "./dist/dialects/php/index.d.ts",
+      "import": "./dist/dialects/php/index.js",
+      "default": "./dist/dialects/php/index.js"
     }
   },
   "main": "./dist/index.js",

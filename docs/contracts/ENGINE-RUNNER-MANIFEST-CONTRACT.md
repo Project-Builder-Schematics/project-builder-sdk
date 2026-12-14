@@ -120,6 +120,12 @@ If any of these has changed on your side, tell us — several of them are load-b
 > following it; that is defence in depth, and the engine's `copyIn` read gate (no-follow plus the
 > link fence) stays the authority at commit time.
 
+> **SDK note, 2026-12-14 (the PHP grammar is listed).** The manifest carries **40 records**: the
+> 36 closure files, the C# and Python grammars,
+> `dist/bounded-contexts/authoring/infrastructure/out/dialects/php/tree-sitter-php.wasm` and
+> `package.json`. The `php` dialect reads its grammar by path, as the `csharp` dialect does, so the
+> generator appends it from `DIST_ASSETS`. The record shape, ordering and algorithm are unchanged.
+
 > **SDK note, 2026-12-14 (the Python grammar is listed).** The manifest carries one more record,
 > `dist/bounded-contexts/authoring/infrastructure/out/dialects/python/tree-sitter-python.wasm`, which
 > the `python` dialect reads by path as the `csharp` dialect reads its grammar. The generator appends

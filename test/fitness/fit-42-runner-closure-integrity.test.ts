@@ -143,17 +143,18 @@ describe("FIT-42 S-000 — the build emits a runner manifest", () => {
     expect(manifest.algorithm).toBe("sha256");
   });
 
-  it("REQ-RME-01.1: the manifest carries 39 file records — the 36 closure files, the C# and Python grammars and package.json", () => {
-    expect(manifest.files.length).toBe(39);
+  it("REQ-RME-01.1: the manifest carries 40 file records — the 36 closure files, the C#, Python and PHP grammars and package.json", () => {
+    expect(manifest.files.length).toBe(40);
   });
 
-  it("R-3/R-7: the grammars the csharp and python dialects load at run time are listed with the digests of the vendored files", () => {
+  it("R-3/R-7: the grammars the csharp, python and php dialects load at run time are listed with the digests of the vendored files", () => {
     for (const asset of DIST_ASSETS) {
       const record = manifest.files.find((entry) => entry.path === `dist/${asset}`);
       expect(record?.sha256).toBe(sha256Bytes(readFileSync(join(PROJECT_ROOT, "src", asset))));
     }
     expect(DIST_ASSETS).toContain("bounded-contexts/authoring/infrastructure/out/dialects/csharp/tree-sitter-c_sharp.wasm");
     expect(DIST_ASSETS).toContain("bounded-contexts/authoring/infrastructure/out/dialects/python/tree-sitter-python.wasm");
+    expect(DIST_ASSETS).toContain("bounded-contexts/authoring/infrastructure/out/dialects/php/tree-sitter-php.wasm");
   });
 
   it("REQ-RME-01.1: `entry` names the runner and appears exactly once among the file records", () => {
@@ -186,7 +187,7 @@ describe("FIT-42 S-000 — the build emits a runner manifest", () => {
     });
     expect(result.status).toBe(0);
     const [first, second, ...rest] = result.stdout.trimEnd().split("\n");
-    expect(first).toBe("runner-manifest: 39 files -> dist/runner-manifest.json");
+    expect(first).toBe("runner-manifest: 40 files -> dist/runner-manifest.json");
     expect(second).toMatch(/^runner-manifest-sha256: [\da-f]{64}$/);
     expect(rest).toEqual([]);
   }, 30_000);
@@ -324,10 +325,10 @@ describe("FIT-42 S-002 — the manifest's shape, exclusions, hygiene and orderin
     expect(offenders).toEqual([]);
   });
 
-  it("REQ-RME-01.2: exactly one record is package.json and the other 38 start with dist/", () => {
+  it("REQ-RME-01.2: exactly one record is package.json and the other 39 start with dist/", () => {
     const paths = manifest.files.map((record) => record.path);
     expect(paths.filter((path) => path === "package.json").length).toBe(1);
-    expect(paths.filter((path) => path.startsWith("dist/")).length).toBe(38);
+    expect(paths.filter((path) => path.startsWith("dist/")).length).toBe(39);
   });
 
   it("REQ-RME-03.1: no record matches an excluded tree, a .d.ts, or the manifest itself", () => {

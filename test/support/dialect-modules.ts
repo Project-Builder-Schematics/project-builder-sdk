@@ -9,6 +9,7 @@ import * as csharp from "../../src/dialects/csharp/index.ts";
 import * as python from "../../src/dialects/python/index.ts";
 import * as aspnet from "../../src/dialects/aspnet/index.ts";
 import * as msbuild from "../../src/dialects/msbuild/index.ts";
+import * as php from "../../src/dialects/php/index.ts";
 import * as expectedAstLibrary from "ts-morph";
 import * as jsoncParser from "jsonc-parser";
 import * as yamlLibrary from "yaml";
@@ -26,6 +27,7 @@ import * as cssAst from "../../src/bounded-contexts/authoring/infrastructure/out
 import * as csharpAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/csharp/ast.ts";
 import * as pythonAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.ts";
 import * as msbuildAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/msbuild/ast.ts";
+import * as phpAst from "../../src/bounded-contexts/authoring/infrastructure/out/dialects/php/ast.ts";
 
 // TypeScript-syntax adversarial samples: the kit's mandatory set is format-neutral, so these
 // stay covered here for both ts-morph dialects.
@@ -215,6 +217,25 @@ export const DIALECT_MODULES = [
         if (tree === null || tree.rootNode.hasError) throw new Error("library does not recognize the adapter AST");
         const value = tree.rootNode.descendantsOfType("true")[0]!;
         doc.text = `${doc.text.slice(0, value.startIndex)}False${doc.text.slice(value.endIndex)}`;
+        tree.delete();
+      },
+    },
+  },
+  {
+    entrypoint: "src/dialects/php/index.ts", specifier: "web-tree-sitter",
+    adapter: new URL("../../src/bounded-contexts/authoring/infrastructure/out/dialects/php/ast.ts", import.meta.url),
+    module: php, expectedAstLibrary: webTreeSitter,
+    dialect: defineDialect({ extensions: [".php"], ast: phpAst, ops: {} }),
+    samples: ["<?php\n\nnamespace Shop;\n\nfinal class Orders implements OrderStore\n{\n}\n"],
+    libraryExercise: {
+      path: "library.php", seed: "<?php\nclass A\n{\n}\n", expect: "<?php\nfinal class A\n{\n}\n",
+      modify(ast: unknown, library: typeof webTreeSitter) {
+        const doc = ast as php.PhpDocument;
+        const parser = new library.Parser();
+        parser.setLanguage(php.language);
+        const tree = parser.parse(doc.text)!;
+        const declaration = tree.rootNode.descendantsOfType("class_declaration")[0]!;
+        doc.text = `${doc.text.slice(0, declaration.startIndex)}final ${doc.text.slice(declaration.startIndex)}`;
         tree.delete();
       },
     },
