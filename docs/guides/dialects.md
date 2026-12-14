@@ -5,7 +5,7 @@ this JSX element" — **dialects** provide structured, AST-aware operations for 
 type: see [authoring a dialect](./authoring-a-dialect.md) for the full story. The SDK
 ships these: `@pbuilder/sdk/typescript`, `@pbuilder/sdk/react`, `@pbuilder/sdk/nestjs`,
 `@pbuilder/sdk/angular`, `@pbuilder/sdk/json`, `@pbuilder/sdk/yaml`, `@pbuilder/sdk/css`,
-`@pbuilder/sdk/csharp`, `@pbuilder/sdk/aspnet`, `@pbuilder/sdk/msbuild`, and `@pbuilder/sdk/python`.
+`@pbuilder/sdk/csharp`, `@pbuilder/sdk/aspnet`, `@pbuilder/sdk/msbuild`, `@pbuilder/sdk/python`, and `@pbuilder/sdk/php`.
 
 A dialect's entry point is its own `find(path)`: it opens a **coalescing, awaitable
 handle**. Every op you chain mutates the same live AST, and the handle serializes to
@@ -243,6 +243,33 @@ const insecure = (await python.find("app/client.py").calls("requests.get")).filt
 [web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/master/lib/binding_web) and the
 Python `language`, with `withTree(text, fn)` and `isValidPython(text)`. See
 [reading Python with queries](./python-queries.md).
+
+### `@pbuilder/sdk/php`
+
+Reads and edits `.php` files, templates with HTML included. An evaluator checks a PHP codebase
+with its queries, and a generator adds use statements, parents, interfaces, members and promoted
+constructor parameters. An op that takes a type name can import it with `from`; everything else
+keeps its bytes.
+
+```ts
+import * as php from "@pbuilder/sdk/php";
+
+const weakHashes = await php.find("src/Security.php").calls("md5");
+
+await php
+  .find("src/Infra/SqlOrders.php")
+  .addInterface("SqlOrders", "OrderStore", { from: "Shop\\Ports" })
+  .addConstructorParameter("SqlOrders", "db", "PDO");
+```
+
+Named ops: `addUse`, `addBaseType`, `addInterface`, `addMember`, `addConstructorParameter`.
+
+The queries `calls(callee)`, `getUses()` and `getTypes()` return calls with their arguments, the
+names each use statement imports with its namespace, and each class, interface, trait and enum
+with its attributes, parents, traits and members. `.modify(fn)` exposes
+[web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/master/lib/binding_web) and the
+PHP `language`. See [the PHP dialect guide](./php-dialect.md) and
+[reading PHP with queries](./php-queries.md).
 
 ### `@pbuilder/sdk/nestjs`
 

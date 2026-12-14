@@ -6,6 +6,30 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.40.0
+
+### The PHP dialect reads and edits PHP code
+
+- **Added**: `@pbuilder/sdk/php`, a dialect for `.php` files (A-190 to A-203). It parses with the
+  `php` grammar of tree-sitter-php 0.24.2, which reads the text outside `<?php ... ?>` tags as PHP
+  does, so a template that ends with HTML is valid. A file the grammar cannot parse fails the
+  factory. The grammar is looser than PHP's own parser, so code PHP refuses, such as a class with
+  two parents, can still parse; run `php -l` for PHP's own verdict.
+- **Added**: three queries for evaluators. `calls(callee?)` returns every function call, method
+  call, static call and `new` with its arguments as read values; `getUses()` returns every name the
+  use statements import, with its kind, alias and namespace; `getTypes()` returns every class,
+  interface, trait and enum with its attributes, parents, traits and members, promoted constructor
+  properties included.
+- **Added**: five ops for generators. `addUse` imports a class, function or constant once;
+  `addBaseType` sets the parent of a class or adds one to an interface; `addInterface` appends to
+  the `implements` list of a class or an enum; `addMember` appends one member; and
+  `addConstructorParameter` appends a promoted `private readonly` parameter, adding the constructor
+  when the class has none. An op that takes a type name imports it with `from`.
+- **Added**: `withTree(text, fn)`, `isValidPhp(text)`, `language` and `astLibrary`
+  (`web-tree-sitter`) for what the ops and queries do not cover.
+- **Changed**: the runner manifest lists the PHP grammar, so it carries 40 records.
+- **Changed**: the architecture pin moves to v0.26.140.
+
 ## 0.39.0
 
 ### The Python dialect reads and edits Python code

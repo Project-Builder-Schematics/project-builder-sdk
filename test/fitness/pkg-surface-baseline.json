@@ -80,6 +80,11 @@
       "types": "./dist/dialects/python/index.d.ts",
       "import": "./dist/dialects/python/index.js",
       "default": "./dist/dialects/python/index.js"
+    },
+    "./php": {
+      "types": "./dist/dialects/php/index.d.ts",
+      "import": "./dist/dialects/php/index.js",
+      "default": "./dist/dialects/php/index.js"
     }
   },
   "dependencies": {
@@ -293,6 +298,22 @@
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/nestjs/ops.js",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/nestjs/queries.d.ts",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/nestjs/queries.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/ast.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/ast.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/index.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/index.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/names.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/names.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/ops.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/ops.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/pack.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/pack.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/queries.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/queries.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/syntax.d.ts",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/syntax.js",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/tree-sitter-php.LICENSE",
+    "dist/bounded-contexts/authoring/infrastructure/out/dialects/php/tree-sitter-php.wasm",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.d.ts",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/ast.js",
     "dist/bounded-contexts/authoring/infrastructure/out/dialects/python/index.d.ts",
@@ -416,6 +437,8 @@
     "dist/dialects/msbuild/index.js",
     "dist/dialects/nestjs/index.d.ts",
     "dist/dialects/nestjs/index.js",
+    "dist/dialects/php/index.d.ts",
+    "dist/dialects/php/index.js",
     "dist/dialects/python/index.d.ts",
     "dist/dialects/python/index.js",
     "dist/dialects/react/index.d.ts",
