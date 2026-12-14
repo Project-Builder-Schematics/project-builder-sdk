@@ -18,7 +18,7 @@ Objective: widen `@pbuilder/sdk/go` with batch P2. Rules first in architecture (
 | T0 | S5 | parent, inline | done: stopped, no release supports it (see L2) | |
 | T1 | S1-S4 rules | delegated writer (context backstop) | done: A-249..A-252 designed; A-212/A-213/A-247/A-248 calls scenarios moved back to designed; rules:check, narrative:check, bun test 101/0, gofmt clean; pushed with Daniel's OK | architecture cd194d8 |
 | T2 | S1-S4 SDK, guides | delegated writer (context backstop) | done: rules:implemented 1113/0 against the local retag, Go unit tests 249/0, typecheck 0, full suite with only the known failures | a83d4f69, ec4919bf, 35de9249 |
-| T3 | S6 retag, version, PRs, docs EN+ES | parent; docs writer delegated | in progress: retag a75697f (v0.26.148) local, release 0.47.0 committed, docs committed on docs/go-dialect-p2 | e1fb4e96 |
+| T3 | S6 retag, version, PRs, docs EN+ES | parent; docs writer delegated | done: architecture a75697f (v0.26.148); SDK #388 merged d3c8230a (0.47.0); docs #102 merged ea65d966 | e1fb4e96 |
 
 ## Log
 
@@ -38,3 +38,4 @@ Objective: widen `@pbuilder/sdk/go` with batch P2. Rules first in architecture (
   - Also fixed: the getCompositeLiterals example now imports `time` (R2-004, guide and docs site, with lines re-run through the SDK); the guide no longer names `interpolated` for argument kinds (R2-003); this tracker was refreshed (R2-001).
   - R3-004: generic and array literals (`pkg.List[int]{}`, `Set[T]{}`, `[3]int{...}`, `[...]int{...}`) were probed and read without a throw.
   - Follow-ups: R3-002 (`a(); return nil` on one line puts a beforeReturn insertion before `a()` and breaks idempotence) and R3-003 (a block comment on the row of the closing brace makes `end` write after the brace). Both inputs are outside gofmt's layout, which A-207 assumes. R2-002 (`readers` naming) was skipped as a suggestion.
+- L8 (2026-12-15): SDK #388 CI was all green (Test/typecheck/build, Architecture rules, CodeQL, Analyze). Merged as d3c8230a, and docs #102 as ea65d966, with Daniel's direct confirmation. No npm publish. P2 is closed; waiting for the next order.
