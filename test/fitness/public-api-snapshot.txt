@@ -831,9 +831,9 @@
   .name?: string | undefined
   .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
   .resolved?: PhpResolvedValue | undefined
-./php PhpCallEntry type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
+./php PhpCallEntry type: { callee: string; kind: "function" | "method" | "new" | "static" | "shell"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
   .callee: string
-  .kind: "function" | "method" | "new" | "static"
+  .kind: "function" | "method" | "new" | "static" | "shell"
   .name: string
   .receiver?: string | undefined
   .qualified?: string | undefined
@@ -1722,9 +1722,9 @@ reachable PhpCallArgument@queries type: PhpReadValue & { kind: PhpAssignedValue[
   .name?: string | undefined
   .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
   .resolved?: PhpResolvedValue | undefined
-reachable PhpCallEntry@queries type: { callee: string; kind: "function" | "method" | "new" | "static"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
+reachable PhpCallEntry@queries type: { callee: string; kind: "function" | "method" | "new" | "static" | "shell"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
   .callee: string
-  .kind: "function" | "method" | "new" | "static"
+  .kind: "function" | "method" | "new" | "static" | "shell"
   .name: string
   .receiver?: string | undefined
   .qualified?: string | undefined

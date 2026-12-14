@@ -6,6 +6,19 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.52.0
+
+### The PHP dialect lists the backtick operator as a call to `shell_exec`
+
+- **Changed**: `calls()` gives each backtick command, such as `` `ls $dir` ``, an entry with the
+  callee and name `shell_exec` and the new kind `shell`, since PHP runs it as `shell_exec()`.
+  `calls("shell_exec")` returns it beside the written calls. Its one argument is the command, read
+  like a double-quoted string: `string` with its `value`, or `interpolated`. Code that switches
+  over every value of `kind` needs a case for `shell` (A-265).
+- **Changed**: a backtick used as a value, in `getAssignments()` or as an argument, has the kind
+  `call` instead of `other` (A-231, A-235).
+- **Changed**: the architecture pin moves to v0.26.153.
+
 ## 0.51.0
 
 ### The PHP dialect traces variable arguments, resolves more constants and refuses five compile errors

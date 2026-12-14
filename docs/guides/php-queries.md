@@ -151,7 +151,12 @@ file. A function that takes the variable by reference, such as `preg_match($p, $
 writes it without the dialect seeing it.
 
 - `kind` is `function` for a function call, `method` for a call through `->` or `?->`, `static`
-  for a call through `::` and `new` for an object creation.
+  for a call through `::`, `new` for an object creation and `shell` for the backtick operator.
+  PHP runs `` `ls $dir` `` as it runs `shell_exec("ls $dir")`, so a backtick is an entry with the
+  callee and the name `shell_exec`, and `calls("shell_exec")` returns it beside the written calls.
+  Its one argument is the command, read like a double-quoted string: a `string` with its `value`
+  when it holds no variable, `interpolated` otherwise. A backtick used as a value, in an assignment
+  or as an argument, has the kind `call`.
 - `name` is what is called: the last segment of a function name or of the class of a `new`,
   without a leading `\`; the member name of a method or static call; and `class` for an anonymous
   class. When the function or member is dynamic, `name` is the expression's text, such as `$f` in
