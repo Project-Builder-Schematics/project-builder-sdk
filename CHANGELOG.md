@@ -6,7 +6,7 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## Next release
+## 0.43.0
 
 ### The Python dialect gains getAssignments, addFunction and richer calls
 
@@ -19,8 +19,9 @@ for them, not a summary claiming no migration is needed.
 - **Added**: each entry of `calls()` gains the optional fields `kind` (`function` or `method`),
   `name` and `receiver` (A-218), and `qualified`, the callee with the import that binds its first
   name resolved (A-219). The fields are left out when they do not apply, and the fields an entry
-  had stay as they were, so `callee`, `line`, `column` and `args` are unchanged. A test that compares a whole
-  entry with `toEqual` now needs the new fields.
+  had stay as they were, so `callee`, `line`, `column` and `args` are unchanged. A test that
+  compares a whole entry with `toEqual` now needs the new fields.
+- **Changed**: the architecture pin moves to v0.26.144.
 
 ## 0.42.0
 
