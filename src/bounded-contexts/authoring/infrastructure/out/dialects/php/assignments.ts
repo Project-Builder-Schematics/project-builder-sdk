@@ -37,7 +37,7 @@ function joined(node: Node): string | undefined {
 }
 
 /** The value kind by syntax alone: a named constant is never resolved (A-231). */
-function classify(node: Node): PhpAssignedValue {
+export function classify(node: Node): PhpAssignedValue {
   const text = node.text;
   switch (node.type) {
     case "string":

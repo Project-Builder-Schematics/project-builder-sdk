@@ -1,8 +1,11 @@
 import type { Node } from "web-tree-sitter";
+import { classify, type PhpAssignedValue } from "./assignments.ts";
 import { withTree, type PhpDocument } from "./ast.ts";
 import { TYPE_DECLARATIONS, statements, topLevelTypes, variableName } from "./syntax.ts";
 
 export type PhpReadValue = { text: string; constant: boolean; value?: string | number; name?: string };
+/** An argument of a call: its read value plus the kind of its expression (A-235). */
+export type PhpCallArgument = PhpReadValue & { kind: PhpAssignedValue["kind"] };
 export type PhpCallEntry = {
   callee: string;
   kind: "function" | "method" | "new" | "static";
@@ -11,7 +14,7 @@ export type PhpCallEntry = {
   qualified?: string;
   line: number;
   column: number;
-  args: PhpReadValue[];
+  args: PhpCallArgument[];
 };
 export type PhpUseEntry = { name: string; alias?: string; kind: "class" | "function" | "const"; namespace: string; line: number; column: number };
 export type PhpMemberEntry = {
@@ -239,13 +242,14 @@ function qualifier(root: Node): (call: Node, subject: Node, role: "function" | "
 }
 
 /** The read value of each argument, plus `name` for a named one; a spread argument is not constant. */
-export function argumentsOf(node: Node, read: Reader): PhpReadValue[] {
+export function argumentsOf(node: Node, read: Reader): PhpCallArgument[] {
   return (argumentList(node)?.namedChildren ?? [])
     .filter((argument) => argument.type === "argument")
     .map((argument) => {
       const name = argument.childForFieldName("name");
       const value = argument.namedChildren.filter((child) => child.id !== name?.id && child.type !== "comment").at(-1)!;
-      return { ...(name !== null && { name: name.text }), ...read(value) };
+      const kind = value.type === "variadic_unpacking" ? "other" : classify(value).kind;
+      return { ...(name !== null && { name: name.text }), ...read(value), kind };
     });
 }
 
