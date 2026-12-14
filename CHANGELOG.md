@@ -6,6 +6,26 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.42.0
+
+### The Go dialect reads assignments, resolves calls and appends types
+
+- **Added**: `getAssignments()` returns every value the file binds to a name, a field or a key:
+  `var` and `const` declarations, `:=` and `=`, keyed fields of composite literals and map literal
+  keys (A-244). Each entry has `kind`, `target`, `name`, `value`, `line` and `column`, and the value
+  is read by its syntax, so `fmt.Sprintf(...)` is a `call` and a `+` with a non-constant side is a
+  `concatenation` (A-245).
+- **Added**: every `calls()` entry has `kind` (`function`, `method` or `conversion`) and `name`, and a
+  method has `receiver` (A-248). `qualified` resolves the callee through the file's imports, so
+  `osexec.Command` reads as `os/exec.Command`; read `call.qualified ?? call.callee` for one name per
+  call (A-247). `callee`, `line`, `column` and `args` are unchanged. A test that compares a whole
+  entry with `toEqual` now needs the new fields.
+- **Added**: `addType(source)` appends one type declaration at the end of the file, and leaves the
+  file as it is when the same declaration is already there (A-246).
+- **Added**: the `CallEntry`, `AssignmentEntry` and `AssignmentValue` types are exported from
+  `@pbuilder/sdk/go`.
+- **Changed**: the architecture pin moves to v0.26.142.
+
 ## 0.41.0
 
 ### The Go dialect reads and edits Go code
