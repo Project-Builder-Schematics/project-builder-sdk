@@ -333,6 +333,7 @@ describe("calls qualified (A-219)", () => {
     ["from .m import g\ng()\n"],
     ["from . import g\ng()\n"],
     ["from m import *\ng()\n"],
+    ["from os import *\nlen(x)\nstr(b)\nsystem(c)\n"],
     ["import os\nget_db().commit()\n"],
     ["eval(s)\nlen(s)\nh.update(d)\n"],
   ])("leaves it out: %j", (source) => {
