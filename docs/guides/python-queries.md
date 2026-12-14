@@ -81,7 +81,8 @@ h = hashlib.new(ALG)
 ```ts
 await python.find("app.py").calls("hashlib.new");
 // -> [{ callee: "hashlib.new", line: 2, column: 5,
-//       args: [{ text: "ALG", constant: true, value: "md5", kind: "identifier" }] }]
+//       args: [{ text: "ALG", constant: true, value: "md5", kind: "identifier",
+//                resolved: { text: '"md5"', constant: true, value: "md5", kind: "string", line: 1, column: 1 } }] }]
 ```
 
 ## `calls(callee?)`
@@ -91,7 +92,8 @@ Every call whose callee, as written, is `callee`, such as `hashlib.md5`, `subpro
 included. Python creates an object by calling its class, so `User(name="a")` is a call too.
 
 Returns `[{ callee, line, column, args, kind?, name?, receiver?, qualified? }]`. `args` holds a read
-value for each argument, in order, with `name` on a keyword argument. An unpacked argument,
+value for each argument, in order, with `name` on a keyword argument and, for a variable that its
+scope settles, `resolved`. An unpacked argument,
 `*args` or `**options`, is reported with its stars and is never constant. `line` and `column`
 place the start of the call. A call written inside another call is an entry of its own.
 
@@ -109,7 +111,56 @@ const built = (await file.calls("subprocess.run")).filter((call) =>
 );
 ```
 
-The last four fields are optional and are left out, never `null`, when they do not apply.
+### `resolved`: the value a variable argument holds
+
+An argument that is a plain name, such as `q` in `execute(q)` or `execute(sql=q)`, also has
+`resolved` when the same scope settles what the name holds at the call:
+`{ text, constant, value?, kind, line, column }`. `text`, `constant` and `value` are the read value
+of the right side of the last plain `=` to the name before the call, `kind` is the kind of that
+right side as above, and `line` and `column` place the name the assignment writes. The argument's
+own fields do not change, and the field is left out, never `null`, when the scope does not settle
+the name.
+
+```python
+def find(db, id):
+    q = f"SELECT * FROM users WHERE id = {id}"
+    db.execute(q)
+```
+
+```ts
+await python.find("app.py").calls("db.execute");
+// -> [{ callee: "db.execute", line: 3, column: 5, args: [
+//        { text: "q", constant: false, kind: "identifier",
+//          resolved: { text: 'f"SELECT * FROM users WHERE id = {id}"', constant: false,
+//                      kind: "interpolated", line: 2, column: 5 } }],
+//        kind: "method", name: "execute", receiver: "db" }]
+```
+
+The scope is the innermost `def`, `lambda` or class body that holds the call, or the module. The
+assignment must be a statement of that body. Python has no block scope, so an assignment inside an
+`if`, `for`, `while`, `with`, `try` or `match` never counts, not even for a call in that same
+block. A destructuring gives each name what `getAssignments()` pairs it with: `a, b = 1, "x"` gives
+`a` the `1` and `b` the `"x"`, and `sql, args = build()` gives each the whole call. When the right
+side is itself a name, `resolved` holds that name and does not follow it.
+
+`resolved` is left out when anything else could have changed the name:
+
+- another write to the name comes between the assignment and the call, in the body or in any
+  block of it: an assignment in a block, an augmented assignment, `(q := ...)`, `del`, a `for`
+  or `with ... as` target, an `except ... as`, an import, a `case` capture, a `type` statement, or
+  a `def` or `class` of that name;
+- a loop that holds the call writes the name, before or after the call;
+- the scope, or a function nested in it, declares the name `global` or `nonlocal`.
+
+It is also left out for a name the innermost scope does not assign: a parameter the body never
+assigns, a module variable read inside a function, a class variable read inside a method, and a
+name a nested function, a `lambda` or a comprehension reads from the scope around it. A call
+inside a comprehension or a generator expression never has `resolved`. A starred target
+(`a, *b = f()`), a name inside a nested tuple, `_` and a name in parentheses have none either.
+The trace stays in one file and takes one step, and a call that changes the value without
+binding the name again, such as `q.append(x)`, is not a write.
+
+The last four fields of an entry are optional and are left out, never `null`, when they do not apply.
 
 - `kind` is `function` when the callee is a bare name, such as `f()` or `User()`, and `method`
   when it is an attribute, such as `db.execute()`. Python has no `new` and no `static` call

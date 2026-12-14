@@ -6,6 +6,21 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.50.0
+
+### Python `calls()` gives a variable argument the value it holds
+
+- **Added**: an element of `args` in a `calls()` entry whose value is a plain name gains an optional
+  `resolved: { text, constant, value?, kind, line, column }`: the read value and the kind of the
+  right side of the last plain `=` to the name before the call, in the innermost `def`, class body
+  or module, and the place of the name it writes. It is left out when an `if`, a loop, a
+  `global` or `nonlocal` declaration or any other write to the name could have changed it, and for a
+  name read from another function, a lambda or a comprehension. The other fields of an argument are unchanged
+  (A-229).
+- **Changed**: a consumer that compares whole `calls()` arguments with `toEqual` sees `resolved` on
+  a name whose value the scope settles, such as a module constant read at module level.
+- **Changed**: the architecture pin moves to v0.26.151.
+
 ## 0.49.0
 
 ### A Go call argument tells the value its variable holds
