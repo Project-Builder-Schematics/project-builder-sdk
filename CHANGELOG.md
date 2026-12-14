@@ -8,11 +8,14 @@ for them, not a summary claiming no migration is needed.
 
 ## Next release
 
-### The Python dialect gains getAssignments and richer calls
+### The Python dialect gains getAssignments, addFunction and richer calls
 
 - **Added**: the query `getAssignments()` returns every assignment of a variable, an attribute or
   a string key, with `{ kind, target, name, value, line, column }` and the kind of the value
   (A-216).
+- **Added**: the op `addFunction(source)` appends one top-level function after one blank line. An
+  identical function already in the module changes nothing, and one of the same name with another
+  text rejects (A-217).
 - **Added**: each entry of `calls()` gains the optional fields `kind` (`function` or `method`),
   `name` and `receiver` (A-218), and `qualified`, the callee with the import that binds its first
   name resolved (A-219). The fields are left out when they do not apply, and the fields an entry

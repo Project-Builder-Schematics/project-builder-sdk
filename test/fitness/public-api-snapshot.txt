@@ -1616,10 +1616,11 @@ reachable ProjectReferenceEntry@queries type: { path: string; conditional: boole
   .column: number
 reachable PythonDocument@ast interface: PythonDocument
   .text: string
-reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<PythonDocument, [], ReturnType<typeof getAssignments>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
+reachable PythonOps@pack type: { addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void; addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void; addMember: (ast: PythonDocument, className: string, source: string) => void; addFunction: (ast: PythonDocument, source: string) => void; calls: Query<PythonDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<PythonDocument, [], ReturnType<typeof getAssignments>>; getImports: Query<PythonDocument, [], ReturnType<typeof getImports>>; getDefinitions: Query<PythonDocument, [], ReturnType<typeof getDefinitions>>; }
   .addImport: (ast: PythonDocument, module: string, options?: ImportOptions) => void
   .addBaseClass: (ast: PythonDocument, className: string, base: string, options?: BaseClassOptions) => void
   .addMember: (ast: PythonDocument, className: string, source: string) => void
+  .addFunction: (ast: PythonDocument, source: string) => void
   .calls: Query<PythonDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .getAssignments: Query<PythonDocument, [], import("…/queries").AssignmentEntry[]>
   .getImports: Query<PythonDocument, [], import("…/queries").ImportEntry[]>

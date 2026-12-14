@@ -1,8 +1,8 @@
 # The Python dialect
 
 `@pbuilder/sdk/python` reads and edits `.py` files. Four queries read calls, assignments,
-imports and definitions for evaluators that check Python code, and three named ops add imports,
-base classes and class members for schematics that generate it. In Python, indentation is syntax, so an op
+imports and definitions for evaluators that check Python code, and four named ops add imports,
+base classes, class members and functions for schematics that generate it. In Python, indentation is syntax, so an op
 writes each new line at the indentation its block already uses and refuses any edit that would
 leave the file invalid.
 
@@ -53,6 +53,9 @@ refused as invalid.
   `..`, is allowed only where the op writes `from module import name`.
 - A `base` parses as exactly one base class: a name, a dotted name or a subscript of one, such as
   `models.Model` or `Generic[T]`.
+- A function `source` parses as exactly one function definition at the top level, async or
+  decorated. A class, an assignment, several statements and a source whose first line is indented
+  are refused.
 - A member `source` is written as given and trusted as factory code, but it must parse as exactly
   one function, class or assignment. A decorated function or class counts as one.
 
@@ -107,6 +110,19 @@ file as it is. A different member is never replaced.
 
 A body written on the class line, as in `class A: pass`, is first moved to its own line, at the
 indentation the file uses.
+
+### `addFunction(source)`
+
+Appends one function to the end of the module, after one blank line, and keeps the final newline of
+the file. A function of the module with the same name and the same text, ignoring whitespace,
+leaves the file as it is. One with the same name and another text rejects, although Python would
+let the second definition replace the first. A method, and a function nested in another function
+or block, is not a function of the module, so it does not count.
+
+```ts
+await python.find("app/util.py").addFunction("def double(n):\n    return n * 2");
+// util.py now ends with: a blank line, then def double(n): ...
+```
 
 ## Format preservation
 

@@ -221,7 +221,7 @@ See [the MSBuild dialect guide](./msbuild-dialect.md).
 
 ### `@pbuilder/sdk/python`
 
-Named ops: `addImport`, `addBaseClass`, `addMember`. Each new line takes the indentation of its
+Named ops: `addImport`, `addBaseClass`, `addMember`, `addFunction`. Each new line takes the indentation of its
 block, and an edit that would leave the file invalid Python rejects. See
 [the Python dialect guide](./python-dialect.md).
 
