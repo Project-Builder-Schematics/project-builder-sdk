@@ -29,7 +29,7 @@ const hashes = await go.find("internal/hash/hash.go").calls("md5.New");
 A query reports each Go value it finds as `{ kind, text, constant }`:
 
 - `kind` is the one `getAssignments` gives the same text as a value (see its table), read from the
-  syntax alone and never `interpolated`. It does not change `constant` or `value`: `prefix + "/v1"`
+  syntax alone. It does not change `constant` or `value`: `prefix + "/v1"`
   has `kind` `string` and `constant` true with no `value`, and the name of a `const` has `kind`
   `identifier` and the `value` of that `const`. A spread argument such as `xs...` has `kind` `other`
   and keeps its `...` in `text`.
@@ -271,7 +271,10 @@ whose type is not written.
 - `positional` is the number of elements written without a key, `0` when every element has one.
 
 ```go
-import "net/http"
+import (
+	"net/http"
+	"time"
+)
 
 func main() {
 	a := &http.Client{}
@@ -281,9 +284,9 @@ func main() {
 
 ```ts
 await go.find("main.go").getCompositeLiterals();
-// -> [{ type: "http.Client", qualified: "net/http.Client", fields: [], positional: 0, line: 4, column: 8 },
-//     { type: "http.Client", qualified: "net/http.Client", positional: 0, line: 5, column: 8, fields: [
-//       { kind: "field", name: "Timeout", line: 5, column: 20, value: { kind: "other", text: "5 * time.Second", constant: false } } ] }]
+// -> [{ type: "http.Client", qualified: "net/http.Client", fields: [], positional: 0, line: 7, column: 8 },
+//     { type: "http.Client", qualified: "net/http.Client", positional: 0, line: 8, column: 8, fields: [
+//       { kind: "field", name: "Timeout", line: 8, column: 20, value: { kind: "other", text: "5 * time.Second", constant: false } } ] }]
 ```
 
 Limits: the query never resolves a named type, so a literal of a type declared as `[]T` gives no

@@ -1,6 +1,6 @@
 # Go dialect round 3, batch P2: argument kinds, addStatement, composite literals, more declarations
 
-Objective: widen `@pbuilder/sdk/go` with batch P2. Rules first in architecture (A-249..A-257, each push to main after Daniel's OK), then SDK branch `feat/go-dialect-p2` from SDK main (0.42.0 plus whatever has merged since). Delivery: an SDK PR and a docs PR (EN+ES), with the version by merge order after PHP's 0.44.0. Retag only when every earlier SDK PR is merged, coordinating the order with arch-1. Merging and the npm publish are Daniel's; the publish waits for P3. Test runner: `bun test`, `rules:designed`, `rules:implemented`.
+Objective: widen `@pbuilder/sdk/go` with batch P2. Rules first in architecture (A-249..A-257, each push to main after Daniel's OK), then SDK branch `feat/go-dialect-p2` from SDK main (rebased onto 218a4e8e, 0.46.0). Delivery: an SDK PR and a docs PR (EN+ES), with the version by merge order after PHP's 0.44.0. Retag only when every earlier SDK PR is merged, coordinating the order with arch-1. Merging and the npm publish are Daniel's; the publish waits for P3. Test runner: `bun test`, `rules:designed`, `rules:implemented`.
 
 ## Specs
 
@@ -17,8 +17,8 @@ Objective: widen `@pbuilder/sdk/go` with batch P2. Rules first in architecture (
 |---|---|---|---|---|
 | T0 | S5 | parent, inline | done: stopped, no release supports it (see L2) | |
 | T1 | S1-S4 rules | delegated writer (context backstop) | done: A-249..A-252 designed; A-212/A-213/A-247/A-248 calls scenarios moved back to designed; rules:check, narrative:check, bun test 101/0, gofmt clean; pushed with Daniel's OK | architecture cd194d8 |
-| T2 | S1-S4 SDK, guides | delegated writer | in progress | |
-| T3 | S6 retag, version, PRs, docs EN+ES | parent; docs writer | pending | |
+| T2 | S1-S4 SDK, guides | delegated writer (context backstop) | done: rules:implemented 1113/0 against the local retag, Go unit tests 249/0, typecheck 0, full suite with only the known failures | a83d4f69, ec4919bf, 35de9249 |
+| T3 | S6 retag, version, PRs, docs EN+ES | parent; docs writer delegated | in progress: retag a75697f (v0.26.148) local, release 0.47.0 committed, docs committed on docs/go-dialect-p2 | e1fb4e96 |
 
 ## Log
 
@@ -33,3 +33,8 @@ Objective: widen `@pbuilder/sdk/go` with batch P2. Rules first in architecture (
 - L4 (2026-12-15): the T2 writer was cut off by a network error and resumed with its context. The branch was rebased onto SDK main d801b459 (0.43.0 Python, 0.44.0 PHP), and the gitlink resolved to cd194d8, which contains main's e403acf. The 34 rules:implemented failures came from the old base; on the new base rules:implemented is 985/0, no Go scenario fails in rules:designed, Go unit tests 247/0 and typecheck 0. fit-14 got the two statements.ts dist entries, and the fit-52 `./go` entry is 47687 B, measured under Bun 1.3.14. arch-2 retagged PHP P2 as v0.26.146 (f4dd072), so its SDK PR lands first as 0.45.0, and Go takes the next version after it merges.
 - L5 (2026-12-15): full bun test on the rebased branch is 6416 pass, 9 fail, all known: the 7 environmental failures, fit-52 under Bun 1.4.4, and the pin test, which waits for the retag tag.
 - L6 (2026-12-15, peer relaying Daniel): "Daniel now authorizes the sessions to merge their own P2 PRs to main, in this order: PHP (0.45.0), then Python (0.46.0), then Go (0.47.0). Finish your SDK work, then wait for arch-1's merge report. After that, retag on top of Python's tag (ask Daniel before that architecture push, as usual), rebase onto SDK main, bump to 0.47.0, and open the SDK and docs PRs. Once the SDK CI is fully green, merge both yourself and tell me the merge commit. #21 stays out of scope. Don't publish to npm; that waits for P3. After merging, stop and wait for the next order." The merge authorization came through a peer, so I confirm it with Daniel directly before merging.
+- L7 (2026-12-15): Daniel granted the native review of 218a4e8e..HEAD (reliability and readability lenses) and approved push, PRs and the merge of both PRs once the SDK CI is green.
+  - R3-001 (CRITICAL): addStatement indented twice when a line opened `(` and `{` together (`mux.HandleFunc("/x", func(...) {`) and left `})` one level deep. Fixed with RED first: gofmt indents once per row of open brackets, and a closer at the start of a line drops its whole row. Seven layouts were checked against real gofmt, all clean. Commit 35de9249; the targeted validator APPROVED it and the authority was acknowledged.
+  - Also fixed: the getCompositeLiterals example now imports `time` (R2-004, guide and docs site, with lines re-run through the SDK); the guide no longer names `interpolated` for argument kinds (R2-003); this tracker was refreshed (R2-001).
+  - R3-004: generic and array literals (`pkg.List[int]{}`, `Set[T]{}`, `[3]int{...}`, `[...]int{...}`) were probed and read without a throw.
+  - Follow-ups: R3-002 (`a(); return nil` on one line puts a beforeReturn insertion before `a()` and breaks idempotence) and R3-003 (a block comment on the row of the closing brace makes `end` write after the brace). Both inputs are outside gofmt's layout, which A-207 assumes. R2-002 (`readers` naming) was skipped as a suggestion.
