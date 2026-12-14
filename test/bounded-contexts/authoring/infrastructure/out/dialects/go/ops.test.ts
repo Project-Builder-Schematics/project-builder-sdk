@@ -399,3 +399,56 @@ describe("an op on an empty file", () => {
     await expectReject("", (h: any) => h.addImport(""), "`path`");
   });
 });
+
+describe("addType (A-246)", () => {
+  it.each([
+    ["a struct after one blank line", "package a\n\ntype User struct {\n\tID int\n}\n", "type Role struct {\n\tName string\n}", "package a\n\ntype User struct {\n\tID int\n}\n\ntype Role struct {\n\tName string\n}\n"],
+    ["a defined type after a function", "package a\n\nfunc A() {}", "type ID int", "package a\n\nfunc A() {}\n\ntype ID int"],
+    ["an alias", "package a\n\ntype ID int\n", "type Alias = ID", "package a\n\ntype ID int\n\ntype Alias = ID\n"],
+    ["an interface on one line", "package a\n", "type Store interface{ Close() error }", "package a\n\ntype Store interface{ Close() error }\n"],
+    ["a generic type", "package a\n", "type Set[T comparable] map[T]struct{}", "package a\n\ntype Set[T comparable] map[T]struct{}\n"],
+    ["a type with its doc comment", "package a\n", "// ID names a user.\ntype ID int", "package a\n\n// ID names a user.\ntype ID int\n"],
+    ["a type in a CRLF file", "package a\r\n", "type T struct {\n\tA int\n}", "package a\r\n\r\ntype T struct {\r\n\tA int\r\n}\r\n"],
+  ])("appends %s", async (_, before, source, after) => {
+    await expectFile(before, (h) => h.addType(source), after);
+  });
+
+  it.each([
+    ["the same text with other whitespace", "package a\n\ntype ID int\n", "type  ID  int"],
+    ["the same type inside a group", "package a\n\ntype (\nID int\n)\n", "type ID int"],
+  ])("leaves the file as it is for %s", async (_, before, source) => {
+    await expectFile(before, (h) => h.addType(source), before);
+  });
+
+  it.each([
+    ["a group of one type", "type (\n\tA int\n)"],
+    ["two types", "type A int\ntype B int"],
+    ["a function", "func C() {}"],
+    ["a variable", "var x = 1"],
+    ["an unfinished struct", "type T struct {"],
+    ["a type missing a comma in a multi-line literal", "type T struct {\n\tA int `a:\"b\"`\n\tB func(\n\t\ta int\n\t)\n}"],
+    ["an empty source", ""],
+  ])("rejects %s, naming the source, and leaves the file as it is", async (_, source) => {
+    await expectReject("package a\n\ntype ID int\n", (h) => h.addType(source), "`source` must be exactly one type declaration");
+  });
+
+  it("rejects a source that is not a string", async () => {
+    await expectReject("package a\n", (h: any) => h.addType(1), "`source` must be a string");
+  });
+
+  it.each([
+    ["a type", "package a\n\ntype ID int\n"],
+    ["a type in a group", "package a\n\ntype (\nID int\n)\n"],
+    ["an alias", "package a\n\ntype ID = int\n"],
+  ])("rejects another text for the name of %s", async (_, before) => {
+    await expectReject(before, (h) => h.addType("type ID string"), "addType");
+  });
+
+  it("does not compare a function, a variable or a constant of the same name", async () => {
+    await expectFile("package a\n\nfunc ID() {}\n", (h) => h.addType("type ID int"), "package a\n\nfunc ID() {}\n\ntype ID int\n");
+  });
+
+  it("checks the source before the empty file", async () => {
+    await expectReject("", (h) => h.addType("func C() {}"), "`source`");
+  });
+});

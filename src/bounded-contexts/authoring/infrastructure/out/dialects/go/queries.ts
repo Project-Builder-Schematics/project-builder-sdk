@@ -2,7 +2,32 @@ import type { Node } from "web-tree-sitter";
 import { withTree, type GoDocument } from "./ast.ts";
 
 export type ReadValue = { text: string; constant: boolean; value?: string | number };
-export type CallEntry = { callee: string; line: number; column: number; args: ReadValue[] };
+export type CallEntry = {
+  callee: string;
+  kind: "function" | "method" | "conversion";
+  name: string;
+  /** The text before the last `.` of a method's callee. */
+  receiver?: string;
+  /** The import path and member a callee resolves to through the file's imports, such as `os/exec.Command`. */
+  qualified?: string;
+  line: number;
+  column: number;
+  args: ReadValue[];
+};
+export type AssignmentValue = {
+  kind: "string" | "number" | "boolean" | "null" | "concatenation" | "call" | "identifier" | "other";
+  text: string;
+  /** The decoded constant, present only when `kind` is `string`. */
+  string?: string;
+};
+export type AssignmentEntry = {
+  kind: "variable" | "constant" | "field" | "key";
+  target: string;
+  name: string;
+  value: AssignmentValue;
+  line: number;
+  column: number;
+};
 export type ImportEntry = { path: string; name?: string; line: number; column: number };
 export type ParameterEntry = { name?: string; type: string };
 export type FieldEntry = { name: string; type: string; tag?: string; embedded: boolean; line: number; column: number };
@@ -21,7 +46,12 @@ export type DeclarationEntry =
       column: number;
     };
 
-type Reader = (node: Node) => ReadValue;
+interface Reader {
+  read: (node: Node) => ReadValue;
+  isConstant: (node: Node) => boolean;
+  /** The string a constant string expression folds to, or undefined when it is not one. */
+  fold: (node: Node) => string | undefined;
+}
 
 const ESCAPES: Record<string, string> = { a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", "\\": "\\", "'": "'", '"': '"' };
 
@@ -89,6 +119,8 @@ function constants(root: Node): Map<string, Node> {
   return found;
 }
 
+const firstNamed = (node: Node) => node.namedChildren.find((child) => child.type !== "comment");
+
 function reader(root: Node): Reader {
   const consts = constants(root);
 
@@ -117,22 +149,194 @@ function reader(root: Node): Reader {
     }
   }
 
-  return (node) => {
-    const value = literalValue(resolve(node));
-    return { text: node.text, constant: isConstant(node, new Set()), ...(value !== undefined && { value }) };
+  function fold(node: Node, seen: Set<number> = new Set()): string | undefined {
+    const value = resolve(node);
+    if (seen.has(value.id)) return undefined;
+    seen.add(value.id);
+    try {
+      if (value.type === "parenthesized_expression") return fold(firstNamed(value)!, seen);
+      if (value.type === "binary_expression" && value.childForFieldName("operator")?.text === "+") {
+        const left = fold(value.childForFieldName("left")!, seen);
+        const right = left === undefined ? undefined : fold(value.childForFieldName("right")!, seen);
+        return right === undefined ? undefined : left + right;
+      }
+      return stringValue(value);
+    } finally {
+      seen.delete(value.id);
+    }
+  }
+
+  return {
+    read(node) {
+      const value = literalValue(resolve(node));
+      return { text: node.text, constant: isConstant(node, new Set()), ...(value !== undefined && { value }) };
+    },
+    isConstant: (node) => isConstant(node, new Set()),
+    fold: (node) => fold(node),
   };
+}
+
+const PREDECLARED = new Set("append cap clear close complex copy delete imag len make max min new panic print println real recover".split(" "));
+const TYPE_LITERALS = new Set(["array_type", "slice_type", "map_type", "channel_type", "function_type", "struct_type", "interface_type", "parenthesized_type", "pointer_type"]);
+
+/** What an import binds: its alias, or the last element of its path without a final `/vN`; `_` and `.` bind no name. */
+function boundName(path: string, alias: string | undefined): string | undefined {
+  if (alias !== undefined) return alias === "_" || alias === "." ? undefined : alias;
+  const elements = path.split("/");
+  if (elements.length > 1 && /^v\d+$/.test(elements.at(-1)!)) elements.pop();
+  return elements.at(-1);
+}
+
+interface Scope {
+  imports: Map<string, string>;
+  dot: string[];
+  declared: Set<string>;
+}
+
+function scopeOf(root: Node): Scope {
+  const imports = new Map<string, string>();
+  const dot: string[] = [];
+  for (const spec of root.descendantsOfType("import_spec")) {
+    const path = stringValue(spec!.childForFieldName("path")!) ?? "";
+    const alias = spec!.childForFieldName("name")?.text;
+    if (alias === ".") dot.push(path);
+    const name = boundName(path, alias);
+    if (name !== undefined && !imports.has(name)) imports.set(name, path);
+  }
+  const declared = new Set<string>();
+  for (const node of root.namedChildren) {
+    if (node.type === "function_declaration") declared.add(node.childForFieldName("name")!.text);
+    else if (node.type === "type_declaration") node.descendantsOfType(["type_spec", "type_alias"]).forEach((spec) => declared.add(spec!.childForFieldName("name")!.text));
+    else if (node.type === "var_declaration" || node.type === "const_declaration") {
+      node.descendantsOfType(["var_spec", "const_spec"]).forEach((spec) => spec!.childrenForFieldName("name").filter((name) => name.isNamed).forEach((name) => declared.add(name.text)));
+    }
+  }
+  return { imports, dot, declared };
+}
+
+/** The callee without its type arguments, so `New[int]` reads as `New`. */
+function withoutTypeArguments(callee: Node): Node {
+  let node = callee;
+  for (;;) {
+    if (node.type === "index_expression") node = node.childForFieldName("operand")!;
+    else if (node.type === "generic_type") node = node.childForFieldName("type")!;
+    else return node;
+  }
+}
+
+/** The kind, name and receiver of a call, and the import path and member it resolves to (A-247, A-248). */
+function describeCallee(callee: Node, scope: Scope): Pick<CallEntry, "kind" | "name" | "receiver" | "qualified"> {
+  const head = withoutTypeArguments(callee);
+  const inner = head.type === "parenthesized_expression" ? firstNamed(head) : undefined;
+  if (TYPE_LITERALS.has(head.type) || (inner?.type === "unary_expression" && inner.childForFieldName("operator")?.text === "*")) {
+    return { kind: "conversion", name: callee.text };
+  }
+  const member = head.type === "selector_expression" ? head.childForFieldName("field")! : head.type === "qualified_type" ? head.childForFieldName("name")! : undefined;
+  const operand = head.type === "selector_expression" ? head.childForFieldName("operand")! : head.type === "qualified_type" ? head.childForFieldName("package")! : undefined;
+  if (member === undefined || operand === undefined) {
+    const name = head.text;
+    const path = head.type === "identifier" || head.type === "type_identifier" ? scope.dot[0] : undefined;
+    const bare = scope.dot.length === 1 && path !== undefined && !scope.declared.has(name) && !PREDECLARED.has(name);
+    return { kind: "function", name, ...(bare && { qualified: `${path}.${name}` }) };
+  }
+  const path = operand.type === "identifier" || operand.type === "package_identifier" ? scope.imports.get(operand.text) : undefined;
+  if (path !== undefined) return { kind: "function", name: member.text, qualified: `${path}.${member.text}` };
+  return { kind: "method", name: member.text, receiver: operand.text };
 }
 
 /** Every call and every conversion written like one whose callee is written as `callee`, or every one when omitted (A-213). */
 export function calls(ast: GoDocument, callee?: string): CallEntry[] {
   return withTree(ast.text, (root) => {
-    const read = reader(root);
+    const { read } = reader(root);
+    const scope = scopeOf(root);
     return root.descendantsOfType(["call_expression", "type_conversion_expression"]).flatMap((node) => {
       const isCall = node!.type === "call_expression";
-      const found = node!.childForFieldName(isCall ? "function" : "type")!.text;
+      const calleeNode = node!.childForFieldName(isCall ? "function" : "type")!;
+      const found = calleeNode.text;
       if (callee !== undefined && found !== callee) return [];
       const args = isCall ? (node!.childForFieldName("arguments")?.namedChildren ?? []) : [node!.childForFieldName("operand")!];
-      return [{ callee: found, ...placeOf(node!), args: args.filter((arg) => arg.type !== "comment").map(read) }];
+      return [{ callee: found, ...describeCallee(calleeNode, scope), ...placeOf(node!), args: args.filter((arg) => arg.type !== "comment").map(read) }];
+    });
+  });
+}
+
+const NUMBER_LITERALS = new Set(["int_literal", "float_literal", "imaginary_literal", "rune_literal"]);
+
+function isName(node: Node): boolean {
+  if (node.type === "identifier" || node.type === "iota") return true;
+  return node.type === "selector_expression" && isName(node.childForFieldName("operand")!);
+}
+
+/** The value of an assignment, by its syntax alone (A-245). */
+function valueOf(node: Node, { isConstant, fold }: Reader): AssignmentValue {
+  const text = node.text;
+  let value = node;
+  while (value.type === "parenthesized_expression") value = firstNamed(value)!;
+  if (value.type === "interpreted_string_literal" || value.type === "raw_string_literal") return { kind: "string", text, string: fold(value)! };
+  if (NUMBER_LITERALS.has(value.type)) return { kind: "number", text };
+  if (value.type === "true" || value.type === "false") return { kind: "boolean", text };
+  if (value.type === "nil") return { kind: "null", text };
+  if (value.type === "call_expression" || value.type === "type_conversion_expression") return { kind: "call", text };
+  if (isName(value)) return { kind: "identifier", text };
+  if (value.type === "binary_expression" && value.childForFieldName("operator")?.text === "+") {
+    const folded = fold(value);
+    if (folded !== undefined) return { kind: "string", text, string: folded };
+    return { kind: isConstant(value) ? "other" : "concatenation", text };
+  }
+  return { kind: "other", text };
+}
+
+/** The last identifier of what receives a value: the field of a selector, the base of an index or a dereference. */
+function lastIdentifier(target: Node): string {
+  switch (target.type) {
+    case "selector_expression":
+      return target.childForFieldName("field")!.text;
+    case "index_expression":
+    case "unary_expression":
+      return lastIdentifier(target.childForFieldName("operand")!);
+    case "parenthesized_expression":
+      return lastIdentifier(firstNamed(target)!);
+    default:
+      return target.text;
+  }
+}
+
+function assignmentTarget(target: Node): { kind: AssignmentEntry["kind"]; name: string } {
+  if (target.type === "selector_expression") return { kind: "field", name: lastIdentifier(target) };
+  if (target.type === "index_expression") {
+    const decoded = stringValue(target.childForFieldName("index")!);
+    if (decoded !== undefined) return { kind: "key", name: decoded };
+  }
+  return { kind: "variable", name: lastIdentifier(target) };
+}
+
+/** Every value the file binds to a name, a field or a key (A-244). */
+export function getAssignments(ast: GoDocument): AssignmentEntry[] {
+  return withTree(ast.text, (root) => {
+    const readers = reader(root);
+    const entry = (kind: AssignmentEntry["kind"], target: Node, name: string, value: Node): AssignmentEntry => ({
+      kind,
+      target: target.text,
+      name,
+      value: valueOf(value, readers),
+      ...placeOf(target),
+    });
+    return root.descendantsOfType(["var_spec", "const_spec", "short_var_declaration", "assignment_statement", "keyed_element"]).flatMap((node): AssignmentEntry[] => {
+      if (node!.type === "keyed_element") {
+        const key = firstNamed(node!.namedChildren[0]!)!;
+        const value = firstNamed(node!.namedChildren.at(-1)!)!;
+        return [entry(key.type === "identifier" ? "field" : "key", key, stringValue(key) ?? key.text, value)];
+      }
+      const isSpec = node!.type === "var_spec" || node!.type === "const_spec";
+      if (node!.type === "assignment_statement" && node!.childForFieldName("operator")?.text !== "=") return [];
+      const targets = isSpec ? node!.childrenForFieldName("name").filter((name) => name.isNamed) : (node!.childForFieldName("left")?.namedChildren ?? []);
+      const values = (isSpec ? node!.childForFieldName("value") : node!.childForFieldName("right"))?.namedChildren.filter((child) => child.type !== "comment") ?? [];
+      if (values.length === 0 || (values.length !== targets.length && values.length !== 1)) return [];
+      return targets.flatMap((target, index) => {
+        if (target.type === "comment" || target.text === "_") return [];
+        const found = isSpec ? { kind: node!.type === "const_spec" ? ("constant" as const) : ("variable" as const), name: target.text } : assignmentTarget(target);
+        return [entry(found.kind, target, found.name, values[values.length === 1 ? 0 : index]!)];
+      });
     });
   });
 }

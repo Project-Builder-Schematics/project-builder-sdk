@@ -209,3 +209,34 @@ export function addMethod(doc: GoDocument, typeName: string, source: string): vo
   });
   if (edited !== undefined) doc.text = edited;
 }
+
+/** The one type declaration of one type that `source` holds, which may have comments around it; anything else rejects. */
+function parseType(op: string, source: unknown): { name: string; text: string } {
+  assertString(op, "source", source);
+  const code = source.trim();
+  const single = withTree(`package p\n\n${code}\n`, (root) => {
+    if (root.hasError) return undefined;
+    const rest = root.namedChildren.filter((child) => child.type !== "package_clause" && child.type !== "comment");
+    const declaration = rest.length === 1 && rest[0]!.type === "type_declaration" ? rest[0]! : undefined;
+    const specs = declaration?.namedChildren.filter((child) => child.type === "type_spec" || child.type === "type_alias") ?? [];
+    if (declaration === undefined || specs.length !== 1 || declaration.children.some((child) => child.type === "(")) return undefined;
+    return { name: specs[0]!.childForFieldName("name")!.text, text: specs[0]!.text };
+  });
+  if (single === undefined || !isValidGo(`package p\n\n${code}\n`)) throw dialectError(`${op} — \`source\` must be exactly one type declaration of one type`);
+  return single;
+}
+
+export function addType(doc: GoDocument, source: string): void {
+  const op = "addType";
+  const { name, text: declared } = parseType(op, source);
+  assertNotEmpty(op, doc);
+  const same = withTree(doc.text, (root) =>
+    topLevel(root, "type_declaration")
+      .flatMap((declaration) => declaration.namedChildren.filter((spec) => spec.type === "type_spec" || spec.type === "type_alias"))
+      .filter((spec) => spec.childForFieldName("name")!.text === name)
+      .map((spec) => compact(spec.text))
+  );
+  if (same.includes(compact(declared))) return;
+  if (same.length > 0) throw dialectError(`${op}(${JSON.stringify(name)}) — the file already declares a type \`${name}\` with another text`);
+  doc.text = appendAtEnd(doc.text, inFileEol(doc.text, source.trim()));
+}
