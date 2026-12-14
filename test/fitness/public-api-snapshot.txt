@@ -641,14 +641,6 @@
 ./css getDeclaration function: (root: Root, target: CssTarget, property: string) => { value: string; important: boolean; } | undefined
 ./css getRules function: (root: Root) => CssRule[]
 ./css glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", Root, CssOps>[]>
-./go astLibrary namespace: typeof import("web-tree-sitter")
-./go find function: (path: string) => Handle<"found", GoDocument, GoOps>
-./go glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", GoDocument, GoOps>[]>
-./go GoDocument interface: GoDocument
-  .text: string
-./go isValidGo function: (text: string) => boolean
-./go language const: Language
-./go withTree function: <T>(text: string, fn: (root: Node) => T) => T
 ./csharp astLibrary namespace: typeof import("web-tree-sitter")
 ./csharp CsharpDocument interface: CsharpDocument
   .text: string
@@ -821,6 +813,14 @@
   .const?: boolean | undefined
   .alias?: string | undefined
 ./php withTree function: <T>(text: string, fn: (root: Node) => T) => T
+./go astLibrary namespace: typeof import("web-tree-sitter")
+./go find function: (path: string) => Handle<"found", GoDocument, GoOps>
+./go glob function: (pattern: string, options?: GlobOptions) => Promise<Handle<"found", GoDocument, GoOps>[]>
+./go GoDocument interface: GoDocument
+  .text: string
+./go isValidGo function: (text: string) => boolean
+./go language const: Language
+./go withTree function: <T>(text: string, fn: (root: Node) => T) => T
 reachable AngularOps@index type: { addComponentImport: InsertOp; addComponentProvider: InsertOp; addRootProvider: InsertOp; addRoute: (ast: SourceFile, route: RouteSpec) => void; addLazyRoute: (ast: SourceFile, route: LazyRouteSpec) => void; addInjection: (ast: SourceFile, name: string, token: ArrayElement, options?: InjectionOptions) => void; addInput: (ast: SourceFile, name: string, options?: InputOptions) => void; addModel: (ast: SourceFile, name: string, options?: InputOptions) => void; addOutput: (ast: SourceFile, name: string, options?: OutputOptions) => void; addSignal: (ast: SourceFile, name: string, initial: string, options?: StateOptions) => void; addComputed: (ast: SourceFile, name: string, expression: string, options?: StateOptions) => void; addNgModuleImport: InsertOp; addDeclaration: InsertOp; addNgModuleProvider: InsertOp; addNgModuleExport: InsertOp; addBootstrap: InsertOp; getMetadata: Query<SourceFile, [], ReturnType<typeof getMetadata>>; getRootProviders: Query<SourceFile, [], ReturnType<typeof getRootProviders>>; getRoutes: Query<SourceFile, [], ReturnType<typeof getRoutes>>; getMembers: Query<SourceFile, [], ReturnType<typeof getMembers>>; }
   .addComponentImport: InsertOp
   .addComponentProvider: InsertOp
@@ -975,7 +975,7 @@ reachable CssTarget@ops interface: CssTarget
   .atRule?: string | undefined
   .params?: string | undefined
 reachable DeclarationEntry@queries type: { kind: "struct"; name: string; fields: FieldEntry[]; line: number; column: number; } | { kind: "interface"; name: string; methods: MethodSpecEntry[]; embeds: string[]; line: number; column: number; } | { kind: "func"; name: string; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; } | { kind: "method"; name: string; receiver: { name?: string; type: string; pointer: boolean; }; parameters: ParameterEntry[]; results: ParameterEntry[]; line: number; column: number; }
-  .kind: "struct" | "interface" | "method" | "func"
+  .kind: "method" | "interface" | "func" | "struct"
   .name: string
   .line: number
   .column: number
@@ -1760,7 +1760,7 @@ reachable TemplateRenderError@errors class: TemplateRenderError
   .cause?: unknown
 reachable TypeEntry@queries type: { name: string; kind: "class" | "record" | "struct" | "interface"; modifiers: string[]; attributes: string[]; bases: string[]; parameters: { name: string; type: string; }[]; members: MemberEntry[]; line: number; column: number; }
   .name: string
-  .kind: "class" | "interface" | "record" | "struct"
+  .kind: "class" | "interface" | "struct" | "record"
   .modifiers: string[]
   .attributes: string[]
   .bases: string[]
