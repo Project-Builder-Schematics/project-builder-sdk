@@ -6,6 +6,21 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.53.0
+
+### The Python dialect reads the key and value pairs of dict literals
+
+- **Added**: `getDictEntries()` on the Python dialect (A-260, A-261, A-262). It returns one entry
+  for each `key: value` pair of every dict literal of the file, so a secrets evaluator can see
+  `{"password": "..."}` without walking the syntax tree. Each entry carries `key`, the read value of
+  the key expression, `value`, the read value of the value plus its `kind` (the value kinds of
+  `getAssignments()`), `line` and `column` of the key, `container`, the position of the dict's
+  opening brace, and `target`, the source text of the name, attribute or string key that receives
+  the dict, present only when the dict is the whole right side of an assignment with one target.
+  A `**spread`, a dict comprehension, a set and a `dict(...)` call give no entry. The new public
+  type is `DictEntry`. Existing queries and ops are unchanged, so no migration is needed.
+- **Changed**: the architecture pin moves to v0.26.154.
+
 ## 0.52.0
 
 ### The PHP dialect lists the backtick operator as a call to `shell_exec`

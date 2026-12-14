@@ -181,9 +181,10 @@ file left as it is.
 
 ## Queries
 
-Four queries read the file and leave it as it is: `calls(callee?)` the calls with their
+Five queries read the file and leave it as it is: `calls(callee?)` the calls with their
 arguments, their kinds, the value a variable argument holds, the call kind, receiver and qualified name, `getAssignments()` the
-assignments of variables, attributes and string keys with the kind of their value, `getImports()`
+assignments of variables, attributes and string keys with the kind of their value, `getDictEntries()`
+the key and value pairs of dict literals with the read value of each, the kind of the value, the place of the dict and its target, `getImports()`
 the imports with their modules, bindings and, for a relative import, its absolute module, and
 `getDefinitions()` the top-level functions and classes with their parameters, class attributes and
 nested definitions. See [reading Python with queries](./python-queries.md) for the

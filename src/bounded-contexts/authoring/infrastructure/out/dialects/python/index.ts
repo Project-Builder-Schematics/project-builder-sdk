@@ -14,6 +14,7 @@ export type {
   CallEntry,
   ClassEntry,
   DefinitionEntry,
+  DictEntry,
   FunctionEntry,
   ImportBinding,
   ImportEntry,
@@ -30,10 +31,11 @@ const pythonDialect = withOps(defineDialect({ extensions: [".py", ".pyi"], ast: 
  * refused with an error the factory can catch; an undefined name or an unresolved import is not
  * checked, since the dialect sees only its file.
  *
- * Four queries read the file and leave it as it is: `calls(callee?)` every call with its
+ * Five queries read the file and leave it as it is: `calls(callee?)` every call with its
  * arguments as read values with their kinds, its kind, name and receiver, and the qualified name an
  * import gives it, `getAssignments()` every assignment of a variable, an attribute or a string key with the
- * kind of its value, `getImports()` every import with its module, relative level and bindings, and
+ * kind of its value, `getDictEntries()` every key and value pair of a dict literal with the read
+ * value of each, the kind of the value, the place of the dict and the target that receives it, `getImports()` every import with its module, relative level and bindings, and
  * the absolute module of a relative one, and `getDefinitions()` every top-level function and class
  * with its decorators and parameters, and each class with its bases, attributes, methods and
  * nested definitions.
