@@ -35,4 +35,11 @@ describe("docs/guides/go-dialect.md", () => {
     expect(hatch).toContain("astLibrary");
     expect(hatch).toContain("language");
   });
+
+  it.each(["### `addImport(path, { name? })`", "### `addStructField(typeName, name, type, { tag? })`", "### `addFunction(source)`", "### `addMethod(typeName, source)`"])(
+    "documents %s under its own heading",
+    (heading) => {
+      expect(() => extractSection(dialect, heading)).not.toThrow();
+    }
+  );
 });

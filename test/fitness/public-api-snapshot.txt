@@ -1057,6 +1057,8 @@ reachable FieldEntry@queries type: { name: string; type: string; tag?: string; e
   .embedded: boolean
   .line: number
   .column: number
+reachable FieldOptions@fields interface: FieldOptions
+  .tag?: string | undefined
 reachable FoundHandle@handle-state interface: FoundHandle
   .remove: () => void
   .path: string
@@ -1086,7 +1088,11 @@ reachable GlobbedHandle@define-dialect type: [LongestKey<MatchingKey<M, P>>] ext
   .extension: (keyof M & string) | LongestKey<MatchingKey<M, P>> | (keyof M & P)
 reachable GoDocument@ast interface: GoDocument
   .text: string
-reachable GoOps@pack type: { calls: Query<GoDocument, [callee?: string], ReturnType<typeof calls>>; getImports: Query<GoDocument, [], ReturnType<typeof getImports>>; getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>; }
+reachable GoOps@pack type: { addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void; addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void; addFunction: (ast: GoDocument, source: string) => void; addMethod: (ast: GoDocument, typeName: string, source: string) => void; calls: Query<GoDocument, [callee?: string], ReturnType<typeof calls>>; getImports: Query<GoDocument, [], ReturnType<typeof getImports>>; getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>; }
+  .addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void
+  .addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void
+  .addFunction: (ast: GoDocument, source: string) => void
+  .addMethod: (ast: GoDocument, typeName: string, source: string) => void
   .calls: Query<GoDocument, [callee?: string | undefined], import("…/queries").CallEntry[]>
   .getImports: Query<GoDocument, [], import("…/queries").ImportEntry[]>
   .getDeclarations: Query<GoDocument, [], import("…/queries").DeclarationEntry[]>

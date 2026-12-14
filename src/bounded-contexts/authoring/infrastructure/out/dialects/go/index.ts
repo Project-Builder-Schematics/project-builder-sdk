@@ -15,18 +15,28 @@ const goDialect = withOps(defineDialect({ extensions: [".go"], ast: { parse, pri
  *
  * Three queries read the file and leave it as it is: `calls(callee?)` every call and every
  * conversion written like one, `getImports()` every import, and `getDeclarations()` every struct,
- * interface, function and method declared at the top level. `.modify(fn)` hands `fn` the live
- * `GoDocument`; query its `text` with `withTree`, or parse it with `astLibrary`
- * (`web-tree-sitter`) and `language`, for anything the queries do not cover.
+ * interface, function and method declared at the top level.
+ *
+ * Four ops edit it, write gofmt's layout, and leave the file as it is when the code is already
+ * there: `addImport(path, { name? })` adds an import in its sorted group, `addStructField(typeName,
+ * name, type, { tag? })` appends a field and realigns its section, `addFunction(source)` appends a
+ * function, and `addMethod(typeName, source)` adds a method after the type's other methods. An
+ * invalid argument, or a function or method of the same name with another text, rejects before
+ * the file is touched. `.modify(fn)` hands `fn` the live `GoDocument`; query its `text` with
+ * `withTree`, or parse it with `astLibrary` (`web-tree-sitter`) and `language`, for anything the
+ * ops and queries do not cover.
  *
  * @example
  * import * as go from "@pbuilder/sdk/go";
  *
- * // main.go: package main\n\nimport "crypto/md5"\n\nfunc main() {\n\th := md5.New()\n}\n
+ * // user.go: package domain\n\ntype User struct {\n\tID int `json:"id"`\n}\n
  * export const run = async () => {
- *   const found = await go.find("main.go").calls("md5.New");
+ *   await go.find("user.go")
+ *     .addImport("time")
+ *     .addStructField("User", "CreatedAt", "time.Time", { tag: 'json:"created_at"' })
+ *     .addMethod("User", "func (u User) Key() string { return fmt.Sprint(u.ID) }");
  * };
- * // -> [{ callee: "md5.New", line: 6, column: 7, args: [] }]
+ * // -> package domain\n\nimport "time"\n\ntype User struct {\n\tID        int       `json:"id"`\n\tCreatedAt time.Time `json:"created_at"`\n}\n\nfunc (u User) Key() string { return fmt.Sprint(u.ID) }\n
  */
 export function find(path: string): Handle<"found", GoDocument, GoOps> {
   return goDialect.find(path);

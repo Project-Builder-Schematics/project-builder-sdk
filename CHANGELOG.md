@@ -8,12 +8,17 @@ for them, not a summary claiming no migration is needed.
 
 ## Next release
 
-- **Added**: `@pbuilder/sdk/go` reads `.go` files (architecture rules A-205 and A-212 to A-215).
+- **Added**: `@pbuilder/sdk/go` reads and edits `.go` files (architecture rules A-205 to A-215).
   `calls(callee?)` returns every call and every conversion written like one, `getImports()` every
   import, and `getDeclarations()` every struct, interface, function and method declared at the top
-  level. The values follow the other dialects' read values. The parser is tree-sitter-go 0.25.0
-  compiled to WebAssembly, listed in the runner manifest, which now carries 41 records. The guides
-  are `docs/guides/go-dialect.md` and `docs/guides/go-queries.md`.
+  level. The values follow the other dialects' read values. Four ops write gofmt's layout:
+  `addImport(path, { name? })`, `addStructField(typeName, name, type, { tag? })` (realigns the
+  fields of its section), `addFunction(source)` and `addMethod(typeName, source)`; each leaves the
+  file as it is when the code is already there. A file also fails the factory when it breaks a rule
+  of Go that the grammar leaves out: automatic semicolons, one leading package clause with the
+  imports first, and a call after `go` and `defer`. The parser is tree-sitter-go 0.25.0 compiled to
+  WebAssembly, listed in the runner manifest, which now carries 41 records. The guides are
+  `docs/guides/go-dialect.md` and `docs/guides/go-queries.md`.
 
 ## 0.40.0
 

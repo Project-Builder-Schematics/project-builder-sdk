@@ -52,14 +52,91 @@ export function withTree<T>(text: string, fn: (root: Node) => T): T {
   }
 }
 
+const LITERALS: ReadonlySet<string> = new Set([
+  "interpreted_string_literal",
+  "raw_string_literal",
+  "rune_literal",
+  "int_literal",
+  "float_literal",
+  "imaginary_literal",
+]);
+const ENDS_STATEMENT: ReadonlySet<string> = new Set(["true", "false", "nil", "iota", "break", "continue", "fallthrough", "return", "++", "--", ")", "]", "}"]);
+
+/**
+ * Where Go's lexer inserts a semicolon: after a token that can end a statement when a line break
+ * follows it, even one inside a comment. tree-sitter-go ignores the rule, so the text is checked
+ * again with those semicolons written out.
+ */
+function semicolonSites(text: string, root: Node): number[] {
+  const sites: number[] = [];
+  const cursor = root.walk();
+  let last: Node | undefined;
+  const settle = (next: Node) => {
+    if (last !== undefined && text.slice(last.endIndex, next.startIndex).includes("\n")) sites.push(last.endIndex);
+    last = undefined;
+  };
+  for (let done = false; !done; ) {
+    const node = cursor.currentNode;
+    const token = LITERALS.has(node.type) || node.childCount === 0;
+    if (token && node.type !== "comment") {
+      settle(node);
+      if (/identifier$|^label_name$/.test(node.type) || LITERALS.has(node.type) || ENDS_STATEMENT.has(node.type)) last = node;
+    }
+    if (!token && cursor.gotoFirstChild()) continue;
+    while (!cursor.gotoNextSibling()) {
+      if (!cursor.gotoParent()) {
+        done = true;
+        break;
+      }
+    }
+  }
+  return sites;
+}
+
+// The grammar parses statements at the top level of a file; Go does not.
+const TOP_LEVEL: ReadonlySet<string> = new Set([
+  "import_declaration",
+  "function_declaration",
+  "method_declaration",
+  "type_declaration",
+  "const_declaration",
+  "var_declaration",
+]);
+
+function hasStructureError(root: Node): boolean {
+  const children = root.namedChildren.filter((child) => child.type !== "comment");
+  if (children[0]?.type !== "package_clause") return true;
+  let past = false;
+  for (const child of children.slice(1)) {
+    if (!TOP_LEVEL.has(child.type)) return true;
+    if (child.type === "import_declaration") {
+      if (past) return true;
+    } else past = true;
+  }
+  return [...root.descendantsOfType("go_statement"), ...root.descendantsOfType("defer_statement")].some(
+    (statement) => statement!.namedChildren.find((child) => child.type !== "comment")?.type !== "call_expression"
+  );
+}
+
 /**
  * True when `text` parses as Go with no ERROR or MISSING node and holds a package clause. An
  * empty file is valid: the conformance kit probes every dialect with one, and it has no code to
- * query or edit.
+ * query or edit. The check also applies what the grammar leaves out: Go's automatic semicolons,
+ * one leading package clause with the imports before every other declaration, and a call after
+ * `go` and `defer`.
  */
 export function isValidGo(text: string): boolean {
   if (text === "") return true;
-  return withTree(text, (root) => !root.hasError && root.namedChildren.some((child) => child.type === "package_clause"));
+  const sites = withTree(text, (root) => (root.hasError || hasStructureError(root) ? undefined : semicolonSites(text, root)));
+  if (sites === undefined) return false;
+  if (sites.length === 0) return true;
+  let written = "";
+  let from = 0;
+  for (const site of sites) {
+    written += `${text.slice(from, site)};`;
+    from = site;
+  }
+  return withTree(written + text.slice(from), (root) => !root.hasError && !hasStructureError(root));
 }
 
 /**
