@@ -42,14 +42,14 @@ describe("A-120: the role fixes the Result as Findings", () => {
 });
 
 describe("A-121: the SDK sets the source of every finding", () => {
-  it("sets the source to the qualified name and keeps findings that share a rule", async () => {
+  it("sets the source to the qualified name and keeps findings that share a rule, sorted by path", async () => {
     const run = () => ({ items: [finding("port-exists", "src/a.ts"), finding("port-exists", "lib/b.ts")] });
     const result = await runFactoryForTest(run, {}, { ...EVALUATION, seed: SEED });
     expect(result.error).toBeUndefined();
     expect(result.result as unknown).toEqual({
       items: [
-        { ...finding("port-exists", "src/a.ts"), source: "app:hex-boundaries" },
         { ...finding("port-exists", "lib/b.ts"), source: "app:hex-boundaries" },
+        { ...finding("port-exists", "src/a.ts"), source: "app:hex-boundaries" },
       ],
     });
   });
@@ -145,7 +145,7 @@ describe("A-124: a finding whose path falls outside the scope is dropped", () =>
     const run = () => ({ items: [finding("in-scope", "src/a.ts"), finding("out-of-scope", "lib/b.ts"), finding("dropped", "src/a.test.ts"), finding("missing")] });
     const result = await runFactoryForTest(run, { include: ["src/**"], exclude: ["**/*.test.ts"] }, { ...EVALUATION, seed: SEED });
     expect(result.error).toBeUndefined();
-    expect((result.result as { items: Array<{ rule: string }> }).items.map((item) => item.rule)).toEqual(["in-scope", "missing"]);
+    expect((result.result as { items: Array<{ rule: string }> }).items.map((item) => item.rule)).toEqual(["missing", "in-scope"]);
   });
 
   it("drops nothing without include and exclude", async () => {

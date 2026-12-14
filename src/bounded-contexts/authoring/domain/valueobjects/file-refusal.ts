@@ -9,6 +9,14 @@ export type FileRefusalCause = "not-utf8" | "unparsable" | "read-ceiling";
  * A refusal that concerns one file: its content is not valid UTF-8 (E-46), a Dialect cannot parse
  * it (A-162) or it is over the read ceiling (E-41). It leaves the Session usable, so a factory can
  * catch it and skip the file.
+ *
+ * @example
+ * try {
+ *   await find("assets/logo.png").read();
+ * } catch (error) {
+ *   if (!isFileRefusal(error)) throw error;
+ *   const { path, cause }: FileRefusal = error;
+ * }
  */
 export type FileRefusal = Error & { readonly path: string; readonly cause: FileRefusalCause };
 

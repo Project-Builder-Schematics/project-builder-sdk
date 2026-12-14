@@ -8,7 +8,7 @@ import type { FoundHandle, WritableHandle } from "../../../domain/entities/handl
 import { renderPendingDirectives } from "../pending-directives/index.ts";
 import type { PendingDirective } from "../pending-directives/render.ts";
 import type { GlobOptions } from "../../../domain/services/define-dialect.ts";
-import { receivedFindings } from "../../../domain/services/evaluation.ts";
+import { receivedFindings, receivedUnchecked } from "../../../domain/services/evaluation.ts";
 
 // Pure factory for WritableHandle. Returned by every write verb.
 function buildWritableHandle(path: string): WritableHandle {
@@ -157,6 +157,7 @@ export async function invoke(name: string, inputs?: { readonly [key: string]: Js
   await context.dialects.settle();
   const result = await context.session.invoke(name, inputs);
   context.receivedFindings.push(...receivedFindings(result));
+  context.receivedUnchecked.push(...receivedUnchecked(result));
   return result;
 }
 

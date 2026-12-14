@@ -326,7 +326,8 @@ describe("dialect handle — .modify() and parse-failure containment (REQ-DG-05)
     expect(caught).toBeInstanceOf(Error);
     const err = caught as Error;
     expect(err.message).toBe('dialect operation failed: could not parse "a.toy"');
-    expect(err.cause).toBeUndefined();
+    // The cause of a file refusal names it; no foreign error is chained (L5).
+    expect(err.cause).toBe("unparsable");
   });
 });
 

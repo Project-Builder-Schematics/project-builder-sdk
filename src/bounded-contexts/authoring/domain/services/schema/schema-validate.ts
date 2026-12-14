@@ -116,9 +116,10 @@ export type ResultCheck = { readonly result: unknown } | { readonly problem: str
  * declaration only `undefined`, no Result, passes. A Result that passes comes back as a copy
  * parsed from its JSON encoding, so what is committed is exactly what was checked. The
  * declaration is a parameter so a Result shape a role imposes can be checked the same way as
- * one read from `schema.json`.
+ * one read from `schema.json`. `ceilinged: false` skips the E-40 ceiling: an evaluation's Findings are
+ * checked against the shape first and cut to the ceiling afterwards (E-48).
  */
-export function checkResult(declared: ResultSchema | undefined, value: unknown): ResultCheck {
+export function checkResult(declared: ResultSchema | undefined, value: unknown, ceilinged = true): ResultCheck {
   if (declared === undefined) {
     return value === undefined ? { result: undefined } : { problem: "the factory declares no Result in schema.json but returned a value" };
   }
@@ -135,7 +136,7 @@ export function checkResult(declared: ResultSchema | undefined, value: unknown):
   const problem = shapeProblem(declared, result, "Result");
   if (problem !== undefined) return { problem };
   const bytes = Buffer.byteLength(encoded, "utf8");
-  return bytes > RESULT_CEILING_BYTES
+  return ceilinged && bytes > RESULT_CEILING_BYTES
     ? { problem: `the JSON encoding of the Result is ${bytes} bytes, past the 1 MiB ceiling (${RESULT_CEILING_BYTES} bytes)` }
     : { result };
 }

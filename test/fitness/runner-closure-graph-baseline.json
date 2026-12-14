@@ -21,10 +21,14 @@
     "bounded-contexts/authoring/domain/services/schema/schema-validate.js",
     "bounded-contexts/authoring/domain/services/type-run.js",
     "bounded-contexts/authoring/domain/valueobjects/authoring-error.js",
+    "bounded-contexts/authoring/domain/valueobjects/file-refusal.js",
     "bounded-contexts/authoring/domain/valueobjects/findings.js",
     "bounded-contexts/authoring/domain/valueobjects/invoke-error.js",
+    "bounded-contexts/authoring/domain/valueobjects/not-utf8-error.js",
+    "bounded-contexts/authoring/domain/valueobjects/parse-error.js",
     "bounded-contexts/authoring/domain/valueobjects/read-error.js",
     "bounded-contexts/authoring/domain/valueobjects/schema-model.js",
+    "bounded-contexts/authoring/domain/valueobjects/unchecked.js",
     "bounded-contexts/authoring/domain/valueobjects/wire.js",
     "bounded-contexts/authoring/infrastructure/out/fs/package-files.js",
     "bounded-contexts/runner-hosting/infrastructure/in/exit-codes.js",
@@ -57,6 +61,11 @@
       "from": "acl/irwire/stdio-engine-client.js",
       "to": "bounded-contexts/authoring/domain/valueobjects/invoke-error.js",
       "specifier": "../../bounded-contexts/authoring/domain/valueobjects/invoke-error.js"
+    },
+    {
+      "from": "acl/irwire/stdio-engine-client.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/not-utf8-error.js",
+      "specifier": "../../bounded-contexts/authoring/domain/valueobjects/not-utf8-error.js"
     },
     {
       "from": "acl/irwire/stdio-engine-client.js",
@@ -170,6 +179,11 @@
     },
     {
       "from": "bounded-contexts/authoring/application/usecases/run-factory/context.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/file-refusal.js",
+      "specifier": "../../../domain/valueobjects/file-refusal.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/application/usecases/run-factory/context.js",
       "to": "bounded-contexts/authoring/domain/valueobjects/findings.js",
       "specifier": "../../../domain/valueobjects/findings.js"
     },
@@ -189,9 +203,34 @@
       "specifier": "../../../domain/valueobjects/authoring-error.js"
     },
     {
+      "from": "bounded-contexts/authoring/application/usecases/run-factory/driving.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/not-utf8-error.js",
+      "specifier": "../../../domain/valueobjects/not-utf8-error.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/application/usecases/run-factory/driving.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/parse-error.js",
+      "specifier": "../../../domain/valueobjects/parse-error.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/application/usecases/run-factory/driving.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/read-error.js",
+      "specifier": "../../../domain/valueobjects/read-error.js"
+    },
+    {
       "from": "bounded-contexts/authoring/domain/aggregates/session/session.js",
       "to": "bounded-contexts/authoring/domain/valueobjects/authoring-error.js",
       "specifier": "../../valueobjects/authoring-error.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/aggregates/session/session.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/file-refusal.js",
+      "specifier": "../../valueobjects/file-refusal.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/aggregates/session/session.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/unchecked.js",
+      "specifier": "../../valueobjects/unchecked.js"
     },
     {
       "from": "bounded-contexts/authoring/domain/services/directive-factory.js",
@@ -202,6 +241,11 @@
       "from": "bounded-contexts/authoring/domain/services/evaluation.js",
       "to": "bounded-contexts/authoring/domain/services/glob-match.js",
       "specifier": "./glob-match.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/services/evaluation.js",
+      "to": "bounded-contexts/authoring/domain/services/schema/schema-validate.js",
+      "specifier": "./schema/schema-validate.js"
     },
     {
       "from": "bounded-contexts/authoring/domain/services/evaluation.js",
@@ -237,6 +281,31 @@
       "from": "bounded-contexts/authoring/domain/valueobjects/authoring-error.js",
       "to": "bounded-contexts/authoring/domain/ports/emit-rejection.js",
       "specifier": "../ports/emit-rejection.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/valueobjects/file-refusal.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/not-utf8-error.js",
+      "specifier": "./not-utf8-error.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/valueobjects/file-refusal.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/parse-error.js",
+      "specifier": "./parse-error.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/valueobjects/file-refusal.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/read-error.js",
+      "specifier": "./read-error.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/valueobjects/unchecked.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/parse-error.js",
+      "specifier": "./parse-error.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/valueobjects/unchecked.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/read-error.js",
+      "specifier": "./read-error.js"
     },
     {
       "from": "bounded-contexts/authoring/domain/valueobjects/wire.js",

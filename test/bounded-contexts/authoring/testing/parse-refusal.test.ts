@@ -6,7 +6,7 @@ import { runFactoryForTest } from "../../../../src/testing/index.ts";
 const seed = { "broken.ts": "const r = /unterminated", "a.ts": "crypto.createHash('md5');\n" };
 
 describe("a file the dialect cannot parse (A-162)", () => {
-  it("lets an evaluation skip the file and report what the other files hold", async () => {
+  it("lets an evaluation skip the file, report what the other files hold, and list the file as unchecked (E-47)", async () => {
     const run = async () => {
       const items = [];
       for (const file of await typescript.glob("**/*.ts")) {
@@ -26,6 +26,7 @@ describe("a file the dialect cannot parse (A-162)", () => {
     expect(error).toBeUndefined();
     expect(result as unknown).toEqual({
       items: [{ rule: "weak-hash", message: "weak hash", severity: "warning", path: "a.ts", source: "default:probe" }],
+      unchecked: [{ path: "broken.ts", cause: "unparsable", message: "could not be parsed" }],
     });
   });
 

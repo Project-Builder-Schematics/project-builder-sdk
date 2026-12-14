@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { AuthoringError, pendingDirectives } from "../../commons/index.ts";
+import { AuthoringError, isFileRefusal, pendingDirectives } from "../../commons/index.ts";
 import { cacheStateOf } from "../../bounded-contexts/authoring/domain/services/define-dialect.ts";
 import { runFactoryForTest, type ChildSchematic, type RunResult } from "../../testing/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
@@ -57,6 +57,9 @@ export interface FactoryRun {
   /** The input the factory body received in the last replay, absent when the body never ran. */
   received?: Record<string, unknown>;
 }
+
+/** Where an evaluation that a refusal ended hands over what it reported (E-47). */
+export const REPORTED_BEFORE_REFUSAL = "@pbuilder/sdk:reported-before-refusal";
 
 /** The world key of the author-defined dialects a scenario built, by name. */
 export const AUTHOR_DIALECTS = "authorDialects";
@@ -120,9 +123,17 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
     run.handles.clear();
     run.pending = undefined;
     run.findings = [];
-    for (const action of run.actions) {
-      await action(run.handles);
+    try {
+      for (const action of run.actions) {
+        await action(run.handles);
+        ran += 1;
+      }
+    } catch (error) {
+      if (!evaluation || !isFileRefusal(error)) throw error;
+      // A factory that throws returns nothing, so an evaluation hands over what it reported (E-47).
+      // The action that ended it ran, and the Run goes on without failing.
       ran += 1;
+      throw Object.assign(error, { [REPORTED_BEFORE_REFUSAL]: run.findings });
     }
     // A pure copy of the Session buffer, so reading it here changes nothing the steps check.
     run.pending = pendingDirectives().map((entry) => `${entry.verb} ${entry.path}`);

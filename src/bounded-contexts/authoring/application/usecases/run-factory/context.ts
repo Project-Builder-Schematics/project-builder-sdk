@@ -18,8 +18,10 @@ import {
   rejectionForResult,
   rejectionForScopeInput,
 } from "../../../domain/services/schema/input-rejection.ts";
-import { handedOnFindings, scopeOf, type InScope } from "../../../domain/services/evaluation.ts";
-import { SCOPE_INPUTS, SOURCED_FINDINGS } from "../../../domain/valueobjects/findings.ts";
+import { fitFindings, handedOnFindings, reportedBefore, scopeOf, uncheckedFiles, type InScope } from "../../../domain/services/evaluation.ts";
+import { isFileRefusal } from "../../../domain/valueobjects/file-refusal.ts";
+import { REPLIED_FINDINGS, SCOPE_INPUTS, SOURCED_FINDINGS } from "../../../domain/valueobjects/findings.ts";
+import type { UncheckedFile } from "../../../domain/valueobjects/unchecked.ts";
 import type { ResultSchema, Schema } from "../../../domain/valueobjects/schema-model.ts";
 import type { RunDialectSettings } from "../../../domain/services/dialect-settings.ts";
 import { hasRequirements, TypeRun, type Requirements } from "../../../domain/services/type-run.ts";
@@ -121,6 +123,8 @@ export interface SessionContext {
   // A-121: the sourced findings invoked children returned during this run; the factory may hand
   // them on with their own `source`.
   receivedFindings: Array<{ [key: string]: unknown }>;
+  // E-47: the unchecked files of the invoked children, which the evaluation carries into its own list.
+  receivedUnchecked: UncheckedFile[];
   factory: DirectiveFactory;
   dialects: DialectRegistry;
   // A-168: the live ASTs this Session's handles hold, bounded by the limit of the schematic.
@@ -303,19 +307,22 @@ function checkReservedNames(pkg: PackageRun): void {
 
 // A-14 / A-121 / A-124: the Result as it leaves the factory. An evaluation's Findings are checked
 // again once sourced and narrowed, since the `source` it adds counts towards the ceiling (E-40).
+// E-47, E-48: they then carry the files the evaluation could not check, and are cut to fit.
 function handOn(
   declared: ResultSchema | undefined,
   returned: unknown,
   source: string | undefined,
   inScope: InScope | undefined,
-  received: ReadonlyArray<{ [key: string]: unknown }>
+  received: ReadonlyArray<{ [key: string]: unknown }>,
+  unchecked: { refused: readonly UncheckedFile[]; carried: readonly UncheckedFile[]; stoppedAt?: string }
 ): unknown {
-  const checked = checkResult(declared, returned);
+  const checked = checkResult(declared, returned, source === undefined);
   if ("problem" in checked) throw rejectionForResult(checked.problem);
   if (source === undefined) return checked.result;
   const handed = handedOnFindings(checked.result as { items: Array<{ [key: string]: unknown }> }, source, inScope, received);
   if ("problem" in handed) throw rejectionForResult(handed.problem);
-  const recheck = checkResult(SOURCED_FINDINGS, handed.result);
+  const fitted = fitFindings(handed.result.items, uncheckedFiles(unchecked.refused, unchecked.carried, handed.result.items, unchecked.stoppedAt));
+  const recheck = checkResult(REPLIED_FINDINGS, fitted);
   if ("problem" in recheck) throw rejectionForResult(recheck.problem);
   return recheck.result;
 }
@@ -443,6 +450,7 @@ export function defineFactory<O, R = void>(
       name,
       typeRun,
       receivedFindings: [],
+      receivedUnchecked: [],
     };
     // ADR-01: no `finally` — success (commit) and failure (discard) are distinct paths.
     // The final flush is INSIDE the try, so a flush-time emit rejection (already an
@@ -457,9 +465,24 @@ export function defineFactory<O, R = void>(
     // one takes the discard path below and nothing is written. A bare factory, or one with no `result` in its schema,
     // declares none and must return nothing; the commit then carries no Result.
     try {
-      const returned = await getSessionAls<SessionContext>().run(ctx, () => fn(input as O));
-      await ctx.dialects.drain();
-      const result = handOn(source === undefined ? schema?.result : SOURCED_FINDINGS, returned, source, inScope, ctx.receivedFindings);
+      let returned: unknown;
+      let stoppedAt: string | undefined;
+      try {
+        returned = await getSessionAls<SessionContext>().run(ctx, () => fn(input as O));
+      } catch (thrown) {
+        // E-47: an evaluation ends at a refusal nothing caught, keeping what it reported before; any other role fails.
+        if (source === undefined || !isFileRefusal(thrown)) throw thrown;
+        ctx.session.refusals.record(thrown);
+        stoppedAt = thrown.path;
+        returned = { items: reportedBefore(thrown) };
+      }
+      try {
+        await ctx.dialects.drain();
+      } catch (thrown) {
+        if (source === undefined || !isFileRefusal(thrown)) throw thrown;
+      }
+      const unchecked = { refused: ctx.session.refusals.entries(), carried: ctx.receivedUnchecked, stoppedAt };
+      const result = handOn(source === undefined ? schema?.result : SOURCED_FINDINGS, returned, source, inScope, ctx.receivedFindings, unchecked);
       await ctx.session.flush();
       await ctx.session.commit(result, [...typeRun.modulesWithoutTypes]);
       return result as R;

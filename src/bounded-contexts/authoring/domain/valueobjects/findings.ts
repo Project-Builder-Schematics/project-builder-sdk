@@ -20,7 +20,9 @@ const POSITION: ResultSchema = {
   required: ["line", "column"],
 };
 
-function findingsWith(extra: NonNullable<ResultSchema["properties"]>): ResultSchema {
+const BOOLEAN: ResultSchema = { types: ["boolean"] };
+
+function findingsWith(extra: NonNullable<ResultSchema["properties"]>, result: NonNullable<ResultSchema["properties"]> = []): ResultSchema {
   const finding: ResultSchema = {
     types: ["object"],
     properties: [
@@ -54,7 +56,7 @@ function findingsWith(extra: NonNullable<ResultSchema["properties"]>): ResultSch
     ],
     required: ["rule", "message", "severity"],
   };
-  return { types: ["object"], properties: [{ key: "items", schema: { types: ["array"], items: finding } }], required: ["items"] };
+  return { types: ["object"], properties: [{ key: "items", schema: { types: ["array"], items: finding } }, ...result], required: ["items"] };
 }
 
 /** The Findings an evaluation factory returns: what codegen emits as its Result type. */
@@ -65,3 +67,36 @@ export const FINDINGS: ResultSchema = findingsWith([]);
  * so an author-set `source` passes the shape check and is then rejected by name.
  */
 export const SOURCED_FINDINGS: ResultSchema = findingsWith([{ key: "source", schema: STRING }]);
+
+const UNCHECKED: ResultSchema = {
+  types: ["array"],
+  items: {
+    types: ["object"],
+    properties: [
+      { key: "path", schema: STRING },
+      { key: "cause", schema: { types: ["string"], choices: ["not-utf8", "unparsable", "read-ceiling"] } },
+      { key: "message", schema: STRING },
+      { key: "stopped", schema: BOOLEAN },
+    ],
+    required: ["path", "cause", "message"],
+  },
+};
+
+const TRUNCATED: ResultSchema = {
+  types: ["object"],
+  properties: ["findingsTotal", "findingsReported", "uncheckedTotal", "uncheckedReported"].map((key) => ({ key, schema: NUMBER })),
+  required: ["findingsTotal", "findingsReported"],
+};
+
+/**
+ * SOURCED_FINDINGS with the `unchecked` list and the `truncated` counts the SDK adds (E-47, E-48).
+ * Only the Result as it leaves the factory is checked against it: a factory that returns either
+ * field itself fails SOURCED_FINDINGS first.
+ */
+export const REPLIED_FINDINGS: ResultSchema = findingsWith(
+  [{ key: "source", schema: STRING }],
+  [
+    { key: "unchecked", schema: UNCHECKED },
+    { key: "truncated", schema: TRUNCATED },
+  ]
+);

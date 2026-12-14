@@ -14,6 +14,8 @@ export const NOT_VERBS: Readonly<Record<string, string>> = {
   UndeclaredCollectionError: "an error class invoke rejects with",
   UnknownSchematicError: "an error class invoke rejects with",
   ReadTooLargeError: "an error class a read over the read limit rejects with",
+  NotUtf8Error: "an error class a read of content that is not valid UTF-8 rejects with",
+  isFileRefusal: "a pure guard for the file refusals",
   DialectParseError: "an error class a dialect rejects a file it cannot parse with",
   RequirementNotDeclaredError: "an error class a type read rejects with when the schematic did not declare the requirement",
   classifyContent: "a pure content classifier",
