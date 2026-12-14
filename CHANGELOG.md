@@ -6,6 +6,21 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.49.0
+
+### A Go call argument tells the value its variable holds
+
+- **Added**: each `calls()` argument that is a bare name gains an optional `resolved`: the value its
+  last plain assignment in the same function gives it, with the place of the variable that
+  assignment writes (`text`, `constant`, `value?`, `kind`, `line`, `column`). It follows one hop and
+  is omitted when another write can reach the call: an assignment in a branch, block or closure, a
+  compound write, `++`, a range target, `&x`, a label, or a loop around the call that writes the
+  name. Package-level variables never resolve. The types `CallArgument` and `ResolvedValue` are
+  exported from `@pbuilder/sdk/go` (A-253, A-254, A-255).
+- **Changed**: a consumer that compares whole `calls()` arguments with `toEqual` sees `resolved` on
+  a name whose value the function settles, such as one assigned from a local `const`.
+- **Changed**: the architecture pin moves to v0.26.150.
+
 ## 0.48.0
 
 ### The Python dialect reads and edits `.pyi` stub files

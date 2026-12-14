@@ -8,12 +8,14 @@ export type { GoDocument };
 export type {
   AssignmentEntry,
   AssignmentValue,
+  CallArgument,
   CallEntry,
   CompositeFieldEntry,
   CompositeLiteralEntry,
   DeclarationEntry,
   LocalType,
   ReadValue,
+  ResolvedValue,
   ValueKind,
 } from "./queries.ts";
 export type { StatementOptions, StatementPosition } from "./ops.ts";
@@ -31,7 +33,8 @@ const goDialect = withOps(defineDialect({ extensions: [".go"], ast: { parse, pri
  * bound to a name, a field or a key; `getCompositeLiterals()` every composite literal with its type
  * and keyed fields; `getImports()` every import; and `getDeclarations()` every struct, interface,
  * function, method, defined type and alias, and the types declared inside functions. Each argument
- * of `calls` has a `kind` read from its syntax.
+ * of `calls` has a `kind` read from its syntax, and a name argument has `resolved` when its function
+ * settles the value it holds.
  *
  * Six ops edit it, write gofmt's layout, and leave the file as it is when the code is already
  * there: `addImport(path, { name? })` adds an import in its sorted group, `addStructField(typeName,
