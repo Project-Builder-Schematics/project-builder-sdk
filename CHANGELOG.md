@@ -6,7 +6,7 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## Next release
+## 0.57.0
 
 ### A PHP call argument lists every value that can reach it
 
@@ -24,6 +24,7 @@ for them, not a summary claiming no migration is needed.
 - **Fixed**: an assignment whose right side holds the call, as in `$q = run($q)`, no longer gives
   that call `resolved` with the call itself as the value. The write runs after the call, so
   `resolved` now comes from the assignment before it, if any.
+- **Changed**: the architecture pin moves to v0.26.160.
 
 ## 0.56.0
 
