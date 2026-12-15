@@ -336,6 +336,8 @@ function declarationOf(id: Node): Node | undefined {
   const owner = id.parent?.type === "expression_list" ? id.parent.parent : id.parent;
   const defining = owner !== null && owner !== undefined && (owner.type === "short_var_declaration" || owner.type === "var_spec" || owner.type === "const_spec" || ((owner.type === "range_clause" || owner.type === "receive_statement") && defines(owner)) || owner.type === "type_switch_statement");
   if (defining && owner.type !== "short_var_declaration") return id;
+  // A `:=` in the header of an `if`, `switch` or `for` opens the scope of that statement, so it always declares a new variable.
+  if (defining && owner.parent?.type !== "statement_list") return id;
   let child: Node = id;
   for (let up = id.parent; up !== null; child = up, up = up.parent) {
     if (up.type === "statement_list") {
@@ -461,11 +463,11 @@ function reachingOf(arg: Node, call: Node, readers: Reader): ResolvedValue[] | u
     // A `var x T` declares the zero value and writes nothing a later read could miss.
     if (declares && written?.statement.type === "var_spec" && written.statement.childForFieldName("value") === null) continue;
     if (written?.pair === undefined || enclosingFunction(id!)?.id !== fn.id) return undefined;
-    if (written.statement.startIndex <= call.startIndex && call.endIndex <= written.statement.endIndex) continue;
-    if (written.statement.endIndex <= call.startIndex) {
+    for (let up = call.parent; up !== null && up.id !== fn.id; up = up.parent) if (up.type === "for_statement" && within(id!, up)) return undefined;
+    const holdsCall = written.statement.startIndex <= call.startIndex && call.endIndex <= written.statement.endIndex;
+    if (!holdsCall && written.statement.endIndex <= call.startIndex) {
       reaching.push({ pair: written.pair, own: own.has(statementOf(written.statement)?.id ?? -1) });
     }
-    for (let up = call.parent; up !== null && up.id !== fn.id; up = up.parent) if (up.type === "for_statement" && within(id!, up)) return undefined;
   }
   if (!reaching.some((write) => write.own)) return undefined;
   if (fn.descendantsOfType("labeled_statement").some((label) => enclosingFunction(label!)?.id === fn.id && label!.startIndex < call.startIndex)) return undefined;

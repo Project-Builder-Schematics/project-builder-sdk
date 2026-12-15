@@ -964,6 +964,17 @@ describe("calls reaching (A-267)", () => {
     expect(json((calls(go("func f(c bool) {", '\tx := "a"', "\tif c {", '\t\tx := "b"', "\t\t_ = x", "\t}", "\tq(x)", "}"), "q")[0]!.args[0] as { resolved?: { text: string } }).resolved?.text)).toBe('"a"');
   });
 
+  it("leaves it out when a loop holds the call and the statement of the call writes the name", () => {
+    expect(reaching("func f(c bool) {", '\tx := "a"', "\tfor c {", "\t\tx = q(x)", "\t}", "}")).toEqual(["-"]);
+    expect(reaching("func f(c bool, xs []int) {", '\tx := "a"', "\tif c {", '\t\tx = "b"', "\t}", "\tfor range xs {", "\t\tif c {", '\t\t\tx = "c" + q(x)', "\t\t}", "\t}", "}")).toEqual(["-"]);
+  });
+
+  it("reads a `:=` in the header of an `if` or a `for` as another variable", () => {
+    expect(reaching("func f(c bool) {", '\tx := "a"', "\tif c {", '\t\tx = "b"', "\t}", '\tif x := "q"; c {', "\t\t_ = x", "\t}", "\tq(x)", "}")).toEqual(['"a" "b"']);
+    const resolved = calls(go("func f(c bool) {", '\tx := "a"', '\tfor x := "q"; c; {', "\t\t_ = x", "\t}", "\tq(x)", "}"), "q")[0]!.args[0] as { resolved?: { text: string } };
+    expect(resolved.resolved?.text).toBe('"a"');
+  });
+
   it("leaves it out for a receive into the name, a write in a goroutine and a call inside a function literal", () => {
     expect(reaching("func f(c bool, ch chan string) {", '\tx := "a"', "\tif c {", "\t\tx = <-ch", "\t}", "\tselect {", "\tcase x = <-ch:", "\t}", "\tq(x)", "}")).toEqual(["-"]);
     expect(reaching("func f(c bool) {", '\tx := "a"', "\tif c {", '\t\tx = "b"', "\t}", '\tgo func() { x = "c" }()', "\tq(x)", "}")).toEqual(["-"]);
