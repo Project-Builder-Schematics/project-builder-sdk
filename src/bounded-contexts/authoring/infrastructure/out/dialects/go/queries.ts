@@ -6,7 +6,7 @@ export type ValueKind = "string" | "number" | "boolean" | "null" | "concatenatio
 export type ReadValue = { kind: ValueKind; text: string; constant: boolean; value?: string | number };
 /** What a name argument holds at the call when its function settles it: the read value of the assignment's right side, placed at the name the assignment writes (A-253). */
 export type ResolvedValue = ReadValue & { line: number; column: number };
-export type CallArgument = ReadValue & { resolved?: ResolvedValue };
+export type CallArgument = ReadValue & { resolved?: ResolvedValue; reaching?: ResolvedValue[] };
 export type CallEntry = {
   callee: string;
   kind: "function" | "method" | "conversion";
@@ -33,6 +33,7 @@ export type AssignmentEntry = {
   line: number;
   column: number;
 };
+export type SelectorEntry = { text: string; operand: string; name: string; qualified?: string; line: number; column: number };
 export type ImportEntry = { path: string; name?: string; line: number; column: number };
 export type ParameterEntry = { name?: string; type: string };
 export type FieldEntry = { name: string; type: string; tag?: string; embedded: boolean; line: number; column: number };
@@ -419,6 +420,58 @@ function resolveArgument(arg: Node, call: Node, readers: Reader): ResolvedValue 
   return { ...readers.read(settled.value), ...placeOf(settled.target) };
 }
 
+/** The statement a write of `id` belongs to, and the pair it writes when that statement pairs it with a value (A-244). */
+function writtenPair(id: Node): { statement: Node; pair?: Pair } | undefined {
+  const parent = id.parent;
+  if (parent?.type === "var_spec" || parent?.type === "const_spec") return { statement: parent, pair: pairsOf(parent).find((pair) => pair.target.id === id.id) };
+  if (parent?.type !== "expression_list" || parent.parent === null) return undefined;
+  const statement = parent.parent;
+  // A `range` or a receive writes the name without a value to pair, so it has a statement and no pair.
+  const paired = statement.type === "assignment_statement" || statement.type === "short_var_declaration";
+  return { statement, pair: paired ? pairsOf(statement).find((pair) => pair.target.id === id.id) : undefined };
+}
+
+/** The statement of a body that holds a write: the statement itself, or the `var` or `const` declaration of a spec. */
+function statementOf(written: Node): Node | null {
+  if (written.type !== "var_spec" && written.type !== "const_spec") return written;
+  const up = written.parent;
+  return up?.type.endsWith("_spec_list") ? up.parent : up;
+}
+
+/**
+ * Every value that can reach a name argument when no single assignment settles it (A-267, after A-266): one element for each plain
+ * assignment to the variable that runs before the call, in source order, when every write of it in the function is a plain assignment,
+ * one of them is a statement of the function's own body before the call, and no loop, label, pointer or function literal can bring
+ * another value.
+ */
+function reachingOf(arg: Node, call: Node, readers: Reader): ResolvedValue[] | undefined {
+  const fn = enclosingFunction(call);
+  if (arg.type !== "identifier" || fn === undefined) return undefined;
+  const variable = declarationOf(arg);
+  if (variable === undefined || !within(variable, fn) || parameterOf(fn, arg.text)?.startIndex === variable.startIndex) return undefined;
+
+  const body = fn.childForFieldName("body")?.namedChildren.find((child) => child.type === "statement_list")?.namedChildren ?? [];
+  const own = new Set(body.map((statement) => statement.id));
+  const reaching: { pair: Pair; own: boolean }[] = [];
+  for (const id of fn.descendantsOfType("identifier")) {
+    if (id!.text !== arg.text || declarationOf(id!)?.startIndex !== variable.startIndex) continue;
+    const declares = id!.startIndex === variable.startIndex;
+    if (!declares && writeOf(id!) === undefined) continue;
+    const written = writtenPair(id!);
+    // A `var x T` declares the zero value and writes nothing a later read could miss.
+    if (declares && written?.statement.type === "var_spec" && written.statement.childForFieldName("value") === null) continue;
+    if (written?.pair === undefined || enclosingFunction(id!)?.id !== fn.id) return undefined;
+    if (written.statement.startIndex <= call.startIndex && call.endIndex <= written.statement.endIndex) continue;
+    if (written.statement.endIndex <= call.startIndex) {
+      reaching.push({ pair: written.pair, own: own.has(statementOf(written.statement)?.id ?? -1) });
+    }
+    for (let up = call.parent; up !== null && up.id !== fn.id; up = up.parent) if (up.type === "for_statement" && within(id!, up)) return undefined;
+  }
+  if (!reaching.some((write) => write.own)) return undefined;
+  if (fn.descendantsOfType("labeled_statement").some((label) => enclosingFunction(label!)?.id === fn.id && label!.startIndex < call.startIndex)) return undefined;
+  return reaching.map(({ pair }) => ({ ...readers.read(pair.value), ...placeOf(pair.target) }));
+}
+
 /** Every call and every conversion written like one whose callee is written as `callee`, or every one when omitted (A-213). */
 export function calls(ast: GoDocument, callee?: string): CallEntry[] {
   return withTree(ast.text, (root) => {
@@ -432,7 +485,8 @@ export function calls(ast: GoDocument, callee?: string): CallEntry[] {
       const args = isCall ? (node!.childForFieldName("arguments")?.namedChildren ?? []) : [node!.childForFieldName("operand")!];
       const traced = (arg: Node): CallArgument => {
         const resolved = resolveArgument(arg, node!, readers);
-        return { ...readers.read(arg), ...(resolved !== undefined && { resolved }) };
+        const reaching = resolved === undefined ? reachingOf(arg, node!, readers) : undefined;
+        return { ...readers.read(arg), ...(resolved !== undefined && { resolved }), ...(reaching !== undefined && { reaching }) };
       };
       return [{ callee: found, ...describeCallee(calleeNode, scope), ...placeOf(node!), args: args.filter((arg) => arg.type !== "comment").map(traced) }];
     });
@@ -575,6 +629,30 @@ export function getCompositeLiterals(ast: GoDocument): CompositeLiteralEntry[] {
           ...placeOf(node!),
         };
       });
+  });
+}
+
+/** Whether a selector is what a call calls, read through type arguments such as `pkg.New[int]`. */
+function isCallee(selector: Node): boolean {
+  let node = selector;
+  while (node.parent?.type === "index_expression" && node.parent.childForFieldName("operand")?.id === node.id) node = node.parent;
+  return node.parent?.type === "call_expression" && node.parent.childForFieldName("function")?.id === node.id;
+}
+
+/**
+ * Every selector expression that is not what a call calls, written as `selector` or every one when omitted (A-256): a package
+ * member such as `crypto.MD5`, a field or a method value, with `qualified` when an import binds its operand (A-257, A-258).
+ */
+export function getSelectors(ast: GoDocument, selector?: string): SelectorEntry[] {
+  return withTree(ast.text, (root) => {
+    const scope = scopeOf(root);
+    return root.descendantsOfType("selector_expression").flatMap((node): SelectorEntry[] => {
+      if (isCallee(node!) || (selector !== undefined && node!.text !== selector)) return [];
+      const operand = node!.childForFieldName("operand")!;
+      const name = node!.childForFieldName("field")!.text;
+      const path = operand.type === "identifier" ? scope.imports.get(operand.text) : undefined;
+      return [{ text: node!.text, operand: operand.text, name, ...(path !== undefined && { qualified: `${path}.${name}` }), ...placeOf(node!) }];
+    });
   });
 }
 

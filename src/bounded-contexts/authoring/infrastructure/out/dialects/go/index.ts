@@ -16,6 +16,7 @@ export type {
   LocalType,
   ReadValue,
   ResolvedValue,
+  SelectorEntry,
   ValueKind,
 } from "./queries.ts";
 export type { StatementOptions, StatementPosition } from "./ops.ts";
@@ -27,14 +28,16 @@ const goDialect = withOps(defineDialect({ extensions: [".go"], ast: { parse, pri
  * not valid Go syntax, or has no package clause, fails the factory; a compile error such as an
  * unknown type or an unused import does not, since the dialect has no compiler.
  *
- * Five queries read the file and leave it as it is: `calls(callee?)` every call and every
+ * Six queries read the file and leave it as it is: `calls(callee?)` every call and every
  * conversion written like one, with its `kind`, `name`, `receiver` and, when an import binds it,
  * `qualified` (read `qualified ?? callee` for one name per call); `getAssignments()` every value
  * bound to a name, a field or a key; `getCompositeLiterals()` every composite literal with its type
  * and keyed fields; `getImports()` every import; and `getDeclarations()` every struct, interface,
- * function, method, defined type and alias, and the types declared inside functions. Each argument
- * of `calls` has a `kind` read from its syntax, and a name argument has `resolved` when its function
- * settles the value it holds.
+ * function, method, defined type and alias, and the types declared inside functions; and
+ * `getSelectors(selector?)` every selector expression that is not what a call calls, such as
+ * `http.DefaultClient`, with `qualified` when an import binds its operand. Each argument of `calls`
+ * has a `kind` read from its syntax, and a name argument has `resolved` when its function settles
+ * the value it holds, or `reaching`, every value that can reach it, when branches assign it.
  *
  * Six ops edit it, write gofmt's layout, and leave the file as it is when the code is already
  * there: `addImport(path, { name? })` adds an import in its sorted group, `addStructField(typeName,

@@ -10,7 +10,7 @@ const queries = readFileSync(join(PROJECT_ROOT, "docs/guides/go-queries.md"), "u
 const dialect = readFileSync(join(PROJECT_ROOT, "docs/guides/go-dialect.md"), "utf-8");
 
 describe("docs/guides/go-queries.md", () => {
-  it.each(["## `calls(callee?)`", "## `getAssignments()`", "## `getCompositeLiterals()`", "## `getImports()`", "## `getDeclarations()`", "### Conversions come back too"])("documents %s under its own heading", (heading) => {
+  it.each(["## `calls(callee?)`", "## `getAssignments()`", "## `getCompositeLiterals()`", "## `getImports()`", "## `getDeclarations()`", "## `getSelectors(selector?)`", "### `reaching`: every value a name argument can hold", "### Conversions come back too"])("documents %s under its own heading", (heading) => {
     expect(() => extractSection(queries, heading)).not.toThrow();
   });
 

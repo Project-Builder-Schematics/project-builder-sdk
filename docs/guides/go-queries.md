@@ -1,7 +1,7 @@
 # Reading Go with queries
 
 A query is an op that resolves to plain data about a file and leaves the file as it is. The Go
-dialect (`@pbuilder/sdk/go`) ships five: `calls`, `getAssignments`, `getCompositeLiterals`, `getImports` and `getDeclarations`.
+dialect (`@pbuilder/sdk/go`) ships six: `calls`, `getAssignments`, `getCompositeLiterals`, `getImports`, `getDeclarations` and `getSelectors`.
 
 Use a query when an evaluator has to look at how code is used: which calls a file makes and with
 what arguments, which packages it imports, which structs carry which tags, which functions and
@@ -182,6 +182,50 @@ await go.find("main.go").calls("db.Query");
   the name.
 - The trace takes one step. `y := x` gives `resolved` the name `x` with kind `identifier` and does
   not follow it.
+
+### `reaching`: every value a name argument can hold
+
+When `resolved` is left out because a branch, a `case` or a block also assigns the name, the
+argument can carry `reaching` instead (A-267, with the contract of A-266). It is a list with one
+element of the shape of `resolved` for each plain assignment to the name in the function that runs
+before the call, in source order:
+
+```go
+func find(db *sql.DB, admin bool) {
+	t := "users"
+	if admin {
+		t = "admins"
+	}
+	db.Query(t)
+}
+```
+
+```ts
+await go.find("main.go").calls("db.Query");
+// -> [{ callee: "db.Query", kind: "method", name: "Query", receiver: "db", line: 8, column: 2,
+//       args: [{ kind: "identifier", text: "t", constant: false,
+//                reaching: [
+//                  { kind: "string", text: '"users"', constant: true, value: "users", line: 4, column: 2 },
+//                  { kind: "string", text: '"admins"', constant: true, value: "admins", line: 6, column: 3 } ] }] }]
+```
+
+An evaluator can drop a finding only when every element is safe. The list can hold a value that a
+later assignment always replaces, so it never misses a value the name can have. Two assignments of
+the same value give two elements, and `resolved` and `reaching` are never both present.
+
+`reaching` is present only when all of these hold, and is otherwise left out, never as a partial
+list:
+
+- every write of the variable in the function, before or after the call, is a `:=`, an `=` or a
+  `var` with a value. A `+=`, `++` or `--`, a `range` or receive target, a `&` that takes the name
+  and a write inside a function literal each leave it out. A `var` with no value writes nothing;
+- the function's own body assigns the name before the call, so a name that only branches assign
+  has none, even when every arm of an `if` assigns it;
+- no loop that holds the call writes the name, and no label comes before the call;
+- the name is not a parameter, a receiver or a named result, and is declared in the function.
+
+A `:=` in a branch declares another variable and is not a write of the argument's. An assignment
+whose right side holds the call, as in `r = db.Query(r)`, gives the call no element.
 
 ### Conversions come back too
 
@@ -421,3 +465,43 @@ await go.find("store.go").getDeclarations();
 Limits: the query never resolves a type, so `type` is always the text as written, and an alias is
 not followed to what it names. It reads the
 struct tag as one string and does not split it into keys.
+
+## `getSelectors(selector?)`
+
+Returns each selector expression, written `operand.name`, that is not what a call calls (A-256).
+`calls` lists only calls, so a package member read as a value, such as `http.DefaultClient` or
+`tls.VersionTLS10`, can only be found here. With a selector, only the entries written exactly that
+way come back (A-258).
+
+```go
+import (
+	"crypto/tls"
+	stdhttp "net/http"
+)
+
+func client() *stdhttp.Client {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS10}
+	c := stdhttp.DefaultClient
+	stdhttp.DefaultClient.Do(r)
+	return c
+}
+```
+
+```ts
+await go.find("client.go").getSelectors();
+// -> [{ text: "tls.VersionTLS10", operand: "tls", name: "VersionTLS10", qualified: "crypto/tls.VersionTLS10", line: 9, column: 33 },
+//     { text: "stdhttp.DefaultClient", operand: "stdhttp", name: "DefaultClient", qualified: "net/http.DefaultClient", line: 10, column: 7 },
+//     { text: "stdhttp.DefaultClient", operand: "stdhttp", name: "DefaultClient", qualified: "net/http.DefaultClient", line: 11, column: 2 }]
+```
+
+- `qualified` is the import path, a dot and `name` when an import of the file binds the operand,
+  by the same binding as a callee's `qualified` (A-257). Compare it, not `text`, to find a member
+  however the file spelled the import.
+- A field read such as `cfg.MinVersion` and a method value such as `c.Do` are included, with no
+  `qualified`. A selector inside a longer one, such as `s.db` in `s.db.Name`, has its own entry,
+  after the longer one.
+- A type such as `stdhttp.Client` in a declaration or a composite literal is not an expression and
+  has no entry, and neither has the key of a keyed field. The operand of a call, such as
+  `stdhttp.DefaultClient` in `stdhttp.DefaultClient.Do(r)`, has one; the callee itself does not.
+- Without types, `pkg.New[int]()` and `pkg.Fns[0]()` read alike, so both are callees and give no
+  entry, as `calls` reports them.

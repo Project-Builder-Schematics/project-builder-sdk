@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { parse } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/ast.ts";
-import { calls, getAssignments, getCompositeLiterals, getDeclarations, getImports } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/queries.ts";
+import { calls, getAssignments, getCompositeLiterals, getDeclarations, getImports, getSelectors } from "../../../../../../../src/bounded-contexts/authoring/infrastructure/out/dialects/go/queries.ts";
 
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const go = (...lines: string[]): ReturnType<typeof parse> => parse(["package p", "", ...lines, ""].join("\n"));
@@ -919,5 +919,54 @@ describe("calls resolved (A-253, A-254, A-255)", () => {
 
   it("gives no value to a variable declared without a value, or to a name only a field write touches", () => {
     expect(traced("func f(r *R) {", "\tvar x string", "\tq(x)", '\tr.x = "a"', "\tq(r)", "}")).toEqual(["-", "-"]);
+  });
+});
+
+describe("getSelectors (A-256, A-257, A-258)", () => {
+  const texts = (source: ReturnType<typeof parse>, selector?: string) => getSelectors(source, selector).map((entry) => entry.text);
+
+  it("leaves out a callee written with brackets, as `calls` reads it, and keeps a generic function read as a value", () => {
+    const source = go('import "example.com/pkg"', "", "func f() {", "\tpkg.New[int]()", "\tg := pkg.Make[string]", "\tpkg.Fns[0]()", "\t_ = g", "}");
+    expect(texts(source)).toEqual(["pkg.Make"]);
+  });
+
+  it("gives a selector of a type, a keyed field and a dot import no entry or no `qualified`", () => {
+    const source = go('import (\n\t. "example.com/util"\n\t"net/http"\n)', "", "func f() {", "\tvar c http.Client", "\tx := http.Request{Method: http.MethodGet}", "\t_ = Level.Name", "\t_, _ = c, x", "}");
+    expect(json(getSelectors(source))).toEqual([
+      { text: "http.MethodGet", operand: "http", name: "MethodGet", qualified: "net/http.MethodGet", line: 10, column: 28 },
+      { text: "Level.Name", operand: "Level", name: "Name", line: 11, column: 6 },
+    ]);
+  });
+
+  it("matches the selector as written, never another spelling of the same member", () => {
+    const source = go('import stdhttp "net/http"', "", "func f() {", "\t_ = stdhttp.DefaultClient", "}");
+    expect(texts(source, "http.DefaultClient")).toEqual([]);
+    expect(texts(source, "stdhttp.DefaultClient")).toEqual(["stdhttp.DefaultClient"]);
+  });
+});
+
+describe("calls reaching (A-267)", () => {
+  // The `reaching` texts of the first argument of each call of `q`, in order; `-` when the argument has none.
+  const reaching = (...lines: string[]) =>
+    calls(go(...lines), "q").map((call) => {
+      const { reaching: values, resolved } = call.args[0]! as { reaching?: { text: string }[]; resolved?: unknown };
+      if (resolved !== undefined) expect(values).toBeUndefined();
+      return values === undefined ? "-" : values.map((value) => value.text).join(" ");
+    });
+
+  it("takes a plain assignment in the initializer of an `if` and skips a `var` with no value", () => {
+    expect(reaching("func f(c bool) {", '\tx := "a"', '\tif x = "b"; c {', "\t}", "\tq(x)", "}")).toEqual(['"a" "b"']);
+    expect(reaching("func f(c bool) {", "\tvar x string", '\tx = "a"', "\tif c {", '\t\tx = "b"', "\t}", "\tq(x)", "}")).toEqual(['"a" "b"']);
+  });
+
+  it("reads a shadowing `:=` in a branch as another variable", () => {
+    expect(reaching("func f(c bool) {", '\tx := "a"', "\tif c {", '\t\tx := "b"', "\t\t_ = x", "\t}", "\tq(x)", "}")).toEqual(["-"]);
+    expect(json((calls(go("func f(c bool) {", '\tx := "a"', "\tif c {", '\t\tx := "b"', "\t\t_ = x", "\t}", "\tq(x)", "}"), "q")[0]!.args[0] as { resolved?: { text: string } }).resolved?.text)).toBe('"a"');
+  });
+
+  it("leaves it out for a receive into the name, a write in a goroutine and a call inside a function literal", () => {
+    expect(reaching("func f(c bool, ch chan string) {", '\tx := "a"', "\tif c {", "\t\tx = <-ch", "\t}", "\tselect {", "\tcase x = <-ch:", "\t}", "\tq(x)", "}")).toEqual(["-"]);
+    expect(reaching("func f(c bool) {", '\tx := "a"', "\tif c {", '\t\tx = "b"', "\t}", '\tgo func() { x = "c" }()', "\tq(x)", "}")).toEqual(["-"]);
+    expect(reaching("func f(c bool) {", '\tx := "a"', "\tif c {", '\t\tx = "b"', "\t}", "\tfunc() { q(x) }()", "}")).toEqual(["-"]);
   });
 });

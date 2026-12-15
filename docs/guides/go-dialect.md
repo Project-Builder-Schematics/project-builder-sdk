@@ -85,11 +85,12 @@ uses either fails the factory, even though `go build` accepts it.
 
 ## Queries
 
-Five queries read a file and leave it as it is: `calls(callee?)` the calls and the conversions
+Six queries read a file and leave it as it is: `calls(callee?)` the calls and the conversions
 written like calls, `getAssignments()` the values bound to names, fields and keys,
-`getCompositeLiterals()` the composite literals, `getImports()` the imports, and `getDeclarations()`
+`getCompositeLiterals()` the composite literals, `getImports()` the imports, `getDeclarations()`
 the structs, interfaces, functions, methods, defined types and aliases, including the types declared
-inside functions. See [reading Go with queries](./go-queries.md)
+inside functions, and `getSelectors(selector?)` the selector expressions that are not calls, such as
+`http.DefaultClient`. See [reading Go with queries](./go-queries.md)
 for the shapes and their limits.
 
 ## Ops
