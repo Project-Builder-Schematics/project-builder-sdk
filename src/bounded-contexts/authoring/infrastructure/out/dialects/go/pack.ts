@@ -1,7 +1,7 @@
 import { query, type Query } from "../../../../domain/services/define-dialect.ts";
 import type { GoDocument } from "./ast.ts";
 import { addFunction, addImport, addMethod, addStatement, addStructField, addType, type FieldOptions, type ImportOptions, type StatementOptions } from "./ops.ts";
-import { calls, getAssignments, getCompositeLiterals, getDeclarations, getImports } from "./queries.ts";
+import { calls, getAssignments, getCompositeLiterals, getDeclarations, getImports, getSelectors } from "./queries.ts";
 
 export type GoOps = {
   addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void;
@@ -15,6 +15,7 @@ export type GoOps = {
   getCompositeLiterals: Query<GoDocument, [], ReturnType<typeof getCompositeLiterals>>;
   getImports: Query<GoDocument, [], ReturnType<typeof getImports>>;
   getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>;
+  getSelectors: Query<GoDocument, [selector?: string], ReturnType<typeof getSelectors>>;
 };
 
 export const goOps: GoOps = {
@@ -29,4 +30,5 @@ export const goOps: GoOps = {
   getCompositeLiterals: query(getCompositeLiterals),
   getImports: query(getImports),
   getDeclarations: query(getDeclarations),
+  getSelectors: query(getSelectors),
 };

@@ -6,6 +6,30 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.56.0
+
+### Go: selector expressions that are not calls, and every value that can reach a name argument
+
+- **Added**: `getSelectors(selector?)` on the Go dialect (A-256 to A-258). It returns each selector
+  expression, written `operand.name`, that is not what a call calls, such as `http.DefaultClient`
+  or `tls.VersionTLS10`, with `text`, `operand`, `name`, `line` and `column`, and `qualified` when
+  an import binds the operand, by the same binding as a callee's `qualified`. A field read and a
+  method value are included. A type, the key of a keyed field and a callee are not. With a
+  selector, only the entries written exactly that way come back. The new `SelectorEntry` type is
+  exported from `@pbuilder/sdk/go`.
+- **Added**: `reaching` on a name argument of a Go `calls()` entry (A-267, with the contract of
+  A-266). When a branch, a `case` or a block also assigns the name and every write of it in the
+  function is a plain assignment, the argument lists one value, of the shape of `resolved`, for
+  each plain assignment before the call, in source order. It is present only when the function's
+  own body assigns the name before the call, no loop around the call writes it, no label comes
+  before the call and the name is not a parameter. It is never a partial list and never appears
+  beside `resolved`. The field is optional on the `CallArgument` type, so no migration is needed.
+- **Fixed**: a `:=` in the header of an `if`, `switch` or `for` now always declares a new variable
+  for the Go `calls()` trace, as A-254 says. Before, a header such as `for x := "q"; c; {}` was read
+  as a write of an outer `x`, so a later `q(x)` lost its `resolved`. That argument now has the
+  `resolved` of the outer assignment.
+- **Changed**: the architecture pin moves to v0.26.158.
+
 ## 0.55.0
 
 ### A Python call argument lists every value that can reach it

@@ -28,6 +28,7 @@ describe("subpath resolves with the exact op-set", () => {
       "getCompositeLiterals",
       "getDeclarations",
       "getImports",
+      "getSelectors",
     ]);
   });
 });

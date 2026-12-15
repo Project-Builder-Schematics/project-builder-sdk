@@ -948,12 +948,13 @@
   .text: string
   .string?: string | undefined
 ./go astLibrary namespace: typeof import("web-tree-sitter")
-./go CallArgument type: ReadValue & { resolved?: ResolvedValue; }
+./go CallArgument type: ReadValue & { resolved?: ResolvedValue; reaching?: ResolvedValue[]; }
   .kind: ValueKind
   .text: string
   .constant: boolean
   .value?: string | number | undefined
   .resolved?: ResolvedValue | undefined
+  .reaching?: ResolvedValue[] | undefined
 ./go CallEntry type: { callee: string; kind: "function" | "method" | "conversion"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: CallArgument[]; }
   .callee: string
   .kind: "function" | "method" | "conversion"
@@ -1000,6 +1001,13 @@
   .text: string
   .constant: boolean
   .value?: string | number | undefined
+  .line: number
+  .column: number
+./go SelectorEntry type: { text: string; operand: string; name: string; qualified?: string; line: number; column: number; }
+  .text: string
+  .operand: string
+  .name: string
+  .qualified?: string | undefined
   .line: number
   .column: number
 ./go StatementOptions interface: StatementOptions
@@ -1332,7 +1340,7 @@ reachable GlobbedHandle@define-dialect type: [LongestKey<MatchingKey<M, P>>] ext
   .extension: (keyof M & string) | LongestKey<MatchingKey<M, P>> | (keyof M & P)
 reachable GoDocument@ast interface: GoDocument
   .text: string
-reachable GoOps@pack type: { addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void; addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void; addFunction: (ast: GoDocument, source: string) => void; addMethod: (ast: GoDocument, typeName: string, source: string) => void; addType: (ast: GoDocument, source: string) => void; addStatement: (ast: GoDocument, funcOrMethod: string, source: string, options?: StatementOptions) => void; calls: Query<GoDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<GoDocument, [], ReturnType<typeof getAssignments>>; getCompositeLiterals: Query<GoDocument, [], ReturnType<typeof getCompositeLiterals>>; getImports: Query<GoDocument, [], ReturnType<typeof getImports>>; getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>; }
+reachable GoOps@pack type: { addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void; addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void; addFunction: (ast: GoDocument, source: string) => void; addMethod: (ast: GoDocument, typeName: string, source: string) => void; addType: (ast: GoDocument, source: string) => void; addStatement: (ast: GoDocument, funcOrMethod: string, source: string, options?: StatementOptions) => void; calls: Query<GoDocument, [callee?: string], ReturnType<typeof calls>>; getAssignments: Query<GoDocument, [], ReturnType<typeof getAssignments>>; getCompositeLiterals: Query<GoDocument, [], ReturnType<typeof getCompositeLiterals>>; getImports: Query<GoDocument, [], ReturnType<typeof getImports>>; getDeclarations: Query<GoDocument, [], ReturnType<typeof getDeclarations>>; getSelectors: Query<GoDocument, [selector?: string], ReturnType<typeof getSelectors>>; }
   .addImport: (ast: GoDocument, path: string, options?: ImportOptions) => void
   .addStructField: (ast: GoDocument, typeName: string, name: string, type: string, options?: FieldOptions) => void
   .addFunction: (ast: GoDocument, source: string) => void
@@ -1344,6 +1352,7 @@ reachable GoOps@pack type: { addImport: (ast: GoDocument, path: string, options?
   .getCompositeLiterals: Query<GoDocument, [], import("…/queries").CompositeLiteralEntry[]>
   .getImports: Query<GoDocument, [], import("…/queries").ImportEntry[]>
   .getDeclarations: Query<GoDocument, [], import("…/queries").DeclarationEntry[]>
+  .getSelectors: Query<GoDocument, [selector?: string | undefined], import("…/queries").SelectorEntry[]>
 reachable GuardKind@queries type: "canActivate" | "canActivateChild" | "canDeactivate" | "canMatch" | "canLoad"
 reachable Handle@define-dialect type: ReadOps & DialectWriteOps<Ast, Ops> & { modify(fn: (ast: Ast) => void): Edited<Ast, Ops>; inspect<R>(fn: (ast: Ast) => R): Promise<Awaited<R>>; } & OpMethods<Ast, Ops> & (State extends "found" ? { remove(): void; } : {}) & PromiseLike<void>
   .path: string
@@ -2030,6 +2039,13 @@ reachable ScaffoldArgs@expander interface: ScaffoldArgs
   .binary?: string[] | undefined
 reachable ScalarStyle@presentation type: "plain" | "single" | "double" | "literal" | "folded"
 reachable Scope@ops type: "public" | "protected" | "private"
+reachable SelectorEntry@queries type: { text: string; operand: string; name: string; qualified?: string; line: number; column: number; }
+  .text: string
+  .operand: string
+  .name: string
+  .qualified?: string | undefined
+  .line: number
+  .column: number
 reachable ServiceEntry@queries type: { lifetime: "Singleton" | "Scoped" | "Transient"; service?: string; implementation?: string; args: ReadValue[]; line: number; column: number; }
   .lifetime: "Singleton" | "Scoped" | "Transient"
   .service?: string | undefined

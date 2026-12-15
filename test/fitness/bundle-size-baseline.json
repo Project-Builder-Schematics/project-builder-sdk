@@ -16,7 +16,7 @@
   "./msbuild": 21616,
   "./python": 48123,
   "./php": 45918,
-  "./go": 52627,
+  "./go": 54944,
   "probe:commons#create": 16602,
   "probe:css#find": 20843
 }
