@@ -6,7 +6,7 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
-## Next release
+## 0.55.0
 
 ### A Python call argument lists every value that can reach it
 
@@ -21,6 +21,7 @@ for them, not a summary claiming no migration is needed.
 - **Fixed**: `calls()` on the Python dialect no longer throws a `TypeError` when an annotation
   without a value, such as `q: str`, writes the name of a variable argument. The argument has no
   `resolved` in that case.
+- **Changed**: the architecture pin moves to v0.26.156.
 
 ## 0.54.0
 
