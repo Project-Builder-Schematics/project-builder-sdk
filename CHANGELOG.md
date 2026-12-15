@@ -6,6 +6,39 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## 0.54.0
+
+### An evaluation reports the files it could not check, and a Result too large to send is cut
+
+- **Added**: `NotUtf8Error`, a file refusal for a read whose content is not valid UTF-8 text
+  (E-46). The engine answers such a read with wire error -32009 and its path. Before, it answered
+  -32000 and the SDK raised `IntentRejectedError`, which the factory could not catch per file.
+  `NotUtf8Error` joins `ReadTooLargeError` and `DialectParseError` as a `FileRefusal`; a
+  `DialectParseError` now has the cause `unparsable`.
+- **Added**: `isFileRefusal(error)` in `@pbuilder/sdk/commons`. It narrows an unknown error to
+  `FileRefusal`, with `path` and `cause`, so a factory can skip the one file and go on.
+- **Changed**: a Findings Result lists the files the evaluation could not check under `unchecked`
+  (E-47): one entry per path, sorted by path, with `path`, `cause` and `message`. A refusal the
+  factory catches and reports as a finding is not listed. A file the factory skipped is listed. A
+  parent evaluation carries the `unchecked` entries of the child evaluations it ran.
+- **Changed**: a refusal that the evaluation does not catch ends that evaluation without failing
+  the Run (E-47). The Result carries no findings and one `unchecked` entry with `stopped: true`.
+  Before, the Run failed and the CLI exited 5 with a developer fault. Findings are handed over when
+  the evaluation returns, so an evaluator that should keep the findings it already has must catch
+  the refusal with `isFileRefusal`.
+- **Changed**: a Findings Result over the 1 MiB Result ceiling is cut to fit instead of failing
+  the Run (E-48). The kept findings are errors first, then warnings, each in reporting order, and
+  `truncated` carries `findingsTotal`, `findingsReported`, `uncheckedTotal` and
+  `uncheckedReported`. A Result that fits is unchanged and keeps reporting order.
+- **Changed**: a generator's uncaught not-UTF-8 or unparsable refusal writes a structured
+  `pbuilder-runner-fault` line with the kind and path (R-16). The engine from v0.27.3 turns it into a
+  typed error, so `builder execute` names the file and the cause instead of a developer fault. An
+  older engine reads the line as before and reports a developer fault.
+- **Migration**: the CLI that gives an incomplete validation exit code 7 and lists the
+  `unchecked` files is the next CLI release. An older CLI ignores `unchecked` and `truncated`, so
+  its exit code does not reflect them.
+- **Changed**: the architecture pin moves to v0.26.155.
+
 ## 0.53.0
 
 ### The Python dialect reads the key and value pairs of dict literals
