@@ -6,6 +6,22 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## Next release
+
+### A Python call argument lists every value that can reach it
+
+- **Added**: `reaching` on an element of `args` in a `calls()` entry of the Python dialect (A-266).
+  When a variable argument has no `resolved` because a block of its scope also assigns the name,
+  `reaching` lists one value, of the shape of `resolved`, for each plain `=` to the name in the
+  scope before the call, in source order. It is present only when every write to the name in the
+  scope is such an assignment, the scope's own body assigns the name before the call, no loop
+  around the call writes it, no `global` or `nonlocal` declares it and it is not a parameter. It is
+  never a partial list and never appears beside `resolved`. The field is optional on the
+  `CallArgument` type, so no migration is needed.
+- **Fixed**: `calls()` on the Python dialect no longer throws a `TypeError` when an annotation
+  without a value, such as `q: str`, writes the name of a variable argument. The argument has no
+  `resolved` in that case.
+
 ## 0.54.0
 
 ### An evaluation reports the files it could not check, and a Result too large to send is cut

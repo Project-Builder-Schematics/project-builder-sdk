@@ -4,7 +4,7 @@ import { isIdentifier } from "./names.ts";
 
 export type ReadValue = { text: string; constant: boolean; value?: string | number; name?: string };
 type Resolved = ReadValue & { kind: AssignmentValueKind; line: number; column: number };
-export type CallArgument = ReadValue & { kind: AssignmentValueKind; resolved?: Resolved };
+export type CallArgument = ReadValue & { kind: AssignmentValueKind; resolved?: Resolved; reaching?: Resolved[] };
 export type CallEntry = {
   callee: string;
   line: number;
@@ -253,6 +253,12 @@ const DELETABLE: ReadonlySet<string> = new Set([...PATTERNS, "expression_list"])
 
 const contains = (outer: Node, inner: Node): boolean => outer.startIndex <= inner.startIndex && inner.endIndex <= outer.endIndex;
 
+/** Whether `call` is in the right side of the assignment `owner`, so the write runs after it. An annotation such as `q: str` has no right side. */
+const holdsCall = (owner: Node | null, call: Node): boolean => {
+  const right = owner?.childForFieldName("right");
+  return right !== null && right !== undefined && contains(right, call);
+};
+
 /** The scope that holds `call`: the body statements of its innermost `def` or class, or of the module. `undefined` where nothing can settle a name: a `lambda` or a comprehension. */
 function scopeOf(call: Node, root: Node): Scope | undefined {
   for (let node = call; node.parent !== null; node = node.parent) {
@@ -305,29 +311,75 @@ function resolver(root: Node, read: Reader) {
     return known;
   }
 
-  return (call: Node, argument: Node): Resolved | undefined => {
-    if (argument.type !== "identifier") return undefined;
+  const valueAt = (pair: Pair): Resolved => ({ ...read(pair.value), kind: valueOf(pair.value).kind, ...placeOf(pair.node) });
+
+  // Whether a loop that holds the call, inside its scope, writes the name.
+  const loopWrites = (call: Node, scope: Scope, known: Write[]): boolean => {
+    for (let node = call.parent; node !== null && node.id !== scope.walk.id && !NESTED_SCOPES.has(node.type); node = node.parent) {
+      if (LOOPS.has(node.type) && known.some(({ node: write }) => contains(node!, write))) return true;
+    }
+    return false;
+  };
+
+  // The value a plain `=` pairs with the name it writes, or `undefined` for any other write (A-266).
+  const pairOf = ({ node, owner }: Write): Pair | undefined => {
+    if (owner?.type !== "assignment") return undefined;
+    let outer = owner;
+    while (outer.parent?.type === "assignment") outer = outer.parent;
+    const { targets, right } = assignmentTargets(outer);
+    if (right === null) return undefined;
+    return targets.flatMap((target) => targetPairs(target, right)).find((candidate) => candidate.node.id === node.id && candidate.kind === "variable");
+  };
+
+  const isParameter = (scope: Scope, name: string): boolean => {
+    const owner = scope.walk.parent;
+    const parameters = owner?.type === "function_definition" ? owner.childForFieldName("parameters") : null;
+    return parameters !== null && parameters !== undefined && parameters.descendantsOfType("identifier").some((identifier) => identifier!.text === name && binds(identifier!));
+  };
+
+  // Every value the plain `=` writes of the scope can give the name at the call, when no other write can (A-266).
+  function reaching(call: Node, scope: Scope, name: string, known: Write[]): Resolved[] | undefined {
+    if (isParameter(scope, name) || loopWrites(call, scope, known)) return undefined;
+    const pairs: { write: Write; pair: Pair }[] = [];
+    for (const write of known) {
+      const pair = pairOf(write);
+      if (pair === undefined) return undefined;
+      pairs.push({ write, pair });
+    }
+    const before = pairs.filter(({ write }) => write.node.startIndex < call.startIndex && !holdsCall(write.owner, call));
+    const bound = before.some(({ write }) => scope.statements.some((statement) => statement.type === "expression_statement" && contains(statement, write.node)));
+    return bound ? before.map(({ pair }) => valueAt(pair)) : undefined;
+  }
+
+  return (call: Node, argument: Node): { resolved?: Resolved; reaching?: Resolved[] } => {
+    if (argument.type !== "identifier") return {};
     const scope = scopeOf(call, root);
-    if (scope === undefined) return undefined;
+    if (scope === undefined) return {};
     const name = argument.text;
     const { writes: known, declared } = writesOf(scope, name);
-    if (declared) return undefined;
+    if (declared) return {};
+    const resolved = settle(call, scope, name, known);
+    if (resolved !== undefined) return { resolved };
+    const list = reaching(call, scope, name, known);
+    return list === undefined ? {} : { reaching: list };
+  };
+
+  function settle(call: Node, scope: Scope, name: string, known: Write[]): Resolved | undefined {
     const settling = scope.statements.findLast((statement) => {
       const assignment = statement.type === "expression_statement" ? statement.namedChild(0) : null;
       return statement.endIndex <= call.startIndex && assignment?.type === "assignment" && assignmentTargets(assignment).targets.some((target) => target.descendantsOfType("identifier").some((identifier) => identifier!.text === name && binds(identifier!)));
     });
     if (settling === undefined) return undefined;
     const { targets, right } = assignmentTargets(settling.namedChild(0)!);
-    const pair = targets.flatMap((target) => targetPairs(target, right!)).findLast((candidate) => candidate.kind === "variable" && candidate.name === name);
+    // An annotation without a value, `q: str`, writes no value.
+    if (right === null) return undefined;
+    const pair = targets.flatMap((target) => targetPairs(target, right)).findLast((candidate) => candidate.kind === "variable" && candidate.name === name);
     if (pair === undefined) return undefined;
     // The write of `q = f(q)` happens after the call it holds.
-    const between = known.some(({ node, owner }) => node.startIndex >= settling.endIndex && node.startIndex < call.endIndex && !(owner !== null && contains(owner.childForFieldName("right")!, call)));
-    if (between) return undefined;
-    for (let node = call.parent; node !== null && node.id !== scope.walk.id && !NESTED_SCOPES.has(node.type); node = node.parent) {
-      if (LOOPS.has(node.type) && known.some(({ node: write }) => contains(node!, write))) return undefined;
-    }
-    return { ...read(pair.value), kind: valueOf(pair.value).kind, ...placeOf(pair.node) };
-  };
+    const between = known.some(({ node, owner }) => node.startIndex >= settling.endIndex && node.startIndex < call.endIndex && !holdsCall(owner, call));
+    if (between || loopWrites(call, scope, known)) return undefined;
+    return valueAt(pair);
+  }
 }
 
 const UNPACKED: ReadonlySet<string> = new Set(["list_splat", "dictionary_splat"]);
@@ -337,8 +389,7 @@ function argumentsOf(call: Node, read: Reader, resolve: ReturnType<typeof resolv
   const list = call.childForFieldName("arguments");
   if (list === null) return [];
   const kinded = (node: Node): CallArgument => {
-    const resolved = resolve(call, node);
-    return { ...read(node), kind: valueOf(node).kind, ...(resolved !== undefined && { resolved }) };
+    return { ...read(node), kind: valueOf(node).kind, ...resolve(call, node) };
   };
   // `f(x for x in xs)` passes the generator itself, with no argument list around it.
   if (list.type === "generator_expression") return [kinded(list)];

@@ -754,13 +754,14 @@
   .column: number
 ./python BaseClassOptions interface: BaseClassOptions
   .from?: string | undefined
-./python CallArgument type: ReadValue & { kind: AssignmentValueKind; resolved?: Resolved; }
+./python CallArgument type: ReadValue & { kind: AssignmentValueKind; resolved?: Resolved; reaching?: Resolved[]; }
   .text: string
   .constant: boolean
   .value?: string | number | undefined
   .name?: string | undefined
   .kind: AssignmentValueKind
   .resolved?: Resolved | undefined
+  .reaching?: Resolved[] | undefined
 ./python CallEntry type: { callee: string; line: number; column: number; args: CallArgument[]; kind?: "function" | "method"; name?: string; receiver?: string; qualified?: string; }
   .callee: string
   .line: number
@@ -1082,13 +1083,14 @@ reachable Batch@wire type: { protocolVersion: 1; instructions: Directive[]; }
   .instructions: Directive[]
 reachable Bound@define-dialect type: F extends (ast: Ast, ...rest: infer R) => void ? (...rest: R) => void : never
   call (...rest: unknown[]): void
-reachable CallArgument@queries type: ReadValue & { kind: AssignmentValueKind; resolved?: Resolved; }
+reachable CallArgument@queries type: ReadValue & { kind: AssignmentValueKind; resolved?: Resolved; reaching?: Resolved[]; }
   .text: string
   .constant: boolean
   .value?: string | number | undefined
   .name?: string | undefined
   .kind: AssignmentValueKind
   .resolved?: Resolved | undefined
+  .reaching?: Resolved[] | undefined
 reachable CallEntry@queries type: { callee: string; line: number; column: number; args: ReadValue[]; }
   .callee: string
   .line: number

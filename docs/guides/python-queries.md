@@ -93,7 +93,7 @@ included. Python creates an object by calling its class, so `User(name="a")` is 
 
 Returns `[{ callee, line, column, args, kind?, name?, receiver?, qualified? }]`. `args` holds a read
 value for each argument, in order, with `name` on a keyword argument and, for a variable that its
-scope settles, `resolved`. An unpacked argument,
+scope settles, `resolved`, or, when only blocks of the scope make it differ, `reaching`. An unpacked argument,
 `*args` or `**options`, is reported with its stars and is never constant. `line` and `column`
 place the start of the call. A call written inside another call is an entry of its own.
 
@@ -159,6 +159,49 @@ inside a comprehension or a generator expression never has `resolved`. A starred
 (`a, *b = f()`), a name inside a nested tuple, `_` and a name in parentheses have none either.
 The trace stays in one file and takes one step, and a call that changes the value without
 binding the name again, such as `q.append(x)`, is not a write.
+
+### `reaching`: every value a variable argument can hold
+
+When `resolved` is left out because a block of the scope also assigns the name, the argument can
+carry `reaching` instead (A-266). It is a list with one element of the shape of `resolved` for
+each plain `=` to the name in the scope that runs before the call, in source order:
+
+```ts
+// def load(text, fast):
+//     loader = yaml.SafeLoader
+//     if fast:
+//         loader = yaml.CSafeLoader
+//     return yaml.load(text, Loader=loader)
+await py.calls("yaml.load");
+// → [{ callee: "yaml.load", ..., args: [
+//      { text: "text", constant: false, kind: "identifier" },
+//      { name: "Loader", text: "loader", constant: false, kind: "identifier",
+//        reaching: [
+//          { text: "yaml.SafeLoader", constant: false, kind: "other", line: 2, column: 5 },
+//          { text: "yaml.CSafeLoader", constant: false, kind: "other", line: 4, column: 9 } ] }] }]
+```
+
+An evaluator can drop a finding only when every element is safe. The list can hold a value that a
+later assignment always replaces, so it never misses a value the name can have. Two assignments
+of the same value give two elements, and `resolved` and `reaching` are never both present.
+
+`reaching` is present only when all of these hold, and is otherwise left out, never as a partial
+list:
+
+- every write to the name in the scope, before or after the call and in any block, is a plain `=`
+  that pairs a value with the name. An augmented assignment, `(q := ...)`, `del`, a `for`,
+  `with ... as` or `except ... as` target, an import, a `case` capture, an annotation without a
+  value, a starred or nested destructuring target, or a `def` or `class` of that name leaves it
+  out;
+- at least one of those assignments is a statement of the scope's own body before the call, so
+  the name has a value on every path. A name that only blocks assign has none, even when both
+  arms of an `if` and `else` assign it;
+- no loop that holds the call writes the name;
+- neither the scope nor a function nested in it declares the name `global` or `nonlocal`;
+- the name is not a parameter of the function.
+
+An assignment whose right side holds the call, as in `q = f(q)`, gives that call no element. A
+call in a `lambda` or a comprehension has no `reaching`.
 
 The last four fields of an entry are optional and are left out, never `null`, when they do not apply.
 
