@@ -150,6 +150,48 @@ a parameter nothing assigns and a captured variable have none, and nothing cross
 file. A function that takes the variable by reference, such as `preg_match($p, $s, $m)` for `$m`,
 writes it without the dialect seeing it.
 
+When `resolved` is left out because a branch or a block also assigns the variable, the argument
+can carry `reaching` instead (A-268, under the shared contract of A-266). It lists one value, with
+the shape of `resolved`, for each plain `=` to the variable in the scope before the call, in source
+order:
+
+```ts
+// function load($text, $fast) {
+//     $opts = 0;
+//     if ($fast) {
+//         $opts = JSON_BIGINT_AS_STRING;
+//     }
+//     return json_decode($text, true, 512, $opts);
+// }
+await php.calls("json_decode");
+// → [{ callee: "json_decode", ..., args: [..., { text: "$opts", constant: false, kind: "identifier",
+//        reaching: [
+//          { text: "0", constant: true, value: 0, kind: "number", line: 2, column: 5 },
+//          { text: "JSON_BIGINT_AS_STRING", constant: false, kind: "identifier", line: 4, column: 9 } ] }] }]
+```
+
+An evaluator can drop a finding only when every element is safe. The list can hold a value that a
+later assignment always replaces, so it never misses a value the variable can have. Two
+assignments of the same value give two elements, and `resolved` and `reaching` are never both
+present. `reaching` is present only when all of these hold, and is otherwise left out, never as a
+partial list:
+
+- every write of the variable in the scope, before or after the call and in any block, is a plain
+  `=`. `.=`, `++`, an assignment by reference, a foreach, `unset`, `global`, `static`, a `catch`, a
+  `&` or a closure's `use (&$q)` leaves it out. A destructuring gives the whole right side;
+- at least one of those assignments is a statement of the scope's own body before the call. A
+  variable that only branches assign has none, even when both arms of an `if` and `else` assign it;
+- no loop that holds the call writes the variable;
+- it is not a parameter and not a variable a closure captures with `use`;
+- no other call in the scope takes it as a whole argument, except `isset` and `empty`, because a
+  function, a method or a constructor can take it by reference, as `preg_match` does its third
+  argument;
+- the scope calls no `extract()`, writes no variable variable such as `$$name`, and, outside every
+  function, uses no `$GLOBALS`.
+
+An assignment whose right side holds the call, as in `$q = q($q)`, runs after the call: it gives
+that call no element and no `resolved`.
+
 - `kind` is `function` for a function call, `method` for a call through `->` or `?->`, `static`
   for a call through `::`, `new` for an object creation and `shell` for the backtick operator.
   PHP runs `` `ls $dir` `` as it runs `shell_exec("ls $dir")`, so a backtick is an entry with the

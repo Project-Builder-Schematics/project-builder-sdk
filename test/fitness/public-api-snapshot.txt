@@ -872,13 +872,14 @@
   .value: PhpAssignedValue
   .line: number
   .column: number
-./php PhpCallArgument type: PhpReadValue & { kind: PhpAssignedValue["kind"]; resolved?: PhpResolvedValue; }
+./php PhpCallArgument type: PhpReadValue & { kind: PhpAssignedValue["kind"]; resolved?: PhpResolvedValue; reaching?: PhpResolvedValue[]; }
   .text: string
   .constant: boolean
   .value?: string | number | undefined
   .name?: string | undefined
   .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
   .resolved?: PhpResolvedValue | undefined
+  .reaching?: PhpResolvedValue[] | undefined
 ./php PhpCallEntry type: { callee: string; kind: "function" | "method" | "new" | "static" | "shell"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
   .callee: string
   .kind: "function" | "method" | "new" | "static" | "shell"
@@ -1793,13 +1794,14 @@ reachable PhpAssignmentEntry@assignments type: { kind: "variable" | "property" |
   .value: PhpAssignedValue
   .line: number
   .column: number
-reachable PhpCallArgument@queries type: PhpReadValue & { kind: PhpAssignedValue["kind"]; resolved?: PhpResolvedValue; }
+reachable PhpCallArgument@queries type: PhpReadValue & { kind: PhpAssignedValue["kind"]; resolved?: PhpResolvedValue; reaching?: PhpResolvedValue[]; }
   .text: string
   .constant: boolean
   .value?: string | number | undefined
   .name?: string | undefined
   .kind: "string" | "number" | "boolean" | "interpolated" | "concatenation" | "null" | "call" | "identifier" | "other"
   .resolved?: PhpResolvedValue | undefined
+  .reaching?: PhpResolvedValue[] | undefined
 reachable PhpCallEntry@queries type: { callee: string; kind: "function" | "method" | "new" | "static" | "shell"; name: string; receiver?: string; qualified?: string; line: number; column: number; args: PhpCallArgument[]; }
   .callee: string
   .kind: "function" | "method" | "new" | "static" | "shell"
