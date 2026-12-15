@@ -127,7 +127,8 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
       }
     } catch (error) {
       if (!evaluation || !isFileRefusal(error)) throw error;
-      // The action that ended the evaluation ran, and the Run goes on without failing (E-47).
+      // The action that ended the evaluation counts as run. The refusal still propagates, and the
+      // factory turns it into the stopped entry of E-47 instead of failing the Run.
       ran += 1;
       throw error;
     }

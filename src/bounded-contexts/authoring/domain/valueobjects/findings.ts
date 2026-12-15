@@ -1,6 +1,7 @@
 // A-120 / A-121 / A-122: what the role `evaluation` imposes on a factory, as data both codegen and
 // the run boundary read, so the emitted types and the checked shape cannot drift apart.
 
+import { FILE_REFUSAL_CAUSES } from "./file-refusal.ts";
 import type { ResultSchema } from "./schema-model.ts";
 
 /** The role a schematic declares in its Collection definition entry (CA-14). */
@@ -74,7 +75,7 @@ const UNCHECKED: ResultSchema = {
     types: ["object"],
     properties: [
       { key: "path", schema: STRING },
-      { key: "cause", schema: { types: ["string"], choices: ["not-utf8", "unparsable", "read-ceiling"] } },
+      { key: "cause", schema: { types: ["string"], choices: [...FILE_REFUSAL_CAUSES] } },
       { key: "message", schema: STRING },
       { key: "stopped", schema: BOOLEAN },
     ],

@@ -34,9 +34,13 @@ for them, not a summary claiming no migration is needed.
   `pbuilder-runner-fault` line with the kind and path (R-16). The engine from v0.27.3 turns it into a
   typed error, so `builder execute` names the file and the cause instead of a developer fault. An
   older engine reads the line as before and reports a developer fault.
-- **Migration**: the CLI that gives an incomplete validation exit code 7 and lists the
-  `unchecked` files is the next CLI release. An older CLI ignores `unchecked` and `truncated`, so
-  its exit code does not reflect them.
+- **Changed**: `engines.pbuilder-engine` is now `>=0.27.3` (R-15). An older CLI embeds an older
+  engine, which ignores `unchecked` and `truncated`: an evaluation stopped by a refusal would read
+  as a clean pass with exit 0. That engine now refuses this SDK and names the CLI upgrade.
+- **Migration**: upgrade the CLI to the release that embeds engine v0.27.3 or later. That CLI exits
+  7 for an incomplete validation and lists the `unchecked` files.
+- **Changed**: a parent evaluation keeps only the well-formed `unchecked` entries of a child it
+  invoked, so a child built on another SDK version cannot make the parent's Result invalid.
 - **Changed**: the architecture pin moves to v0.26.155.
 
 ## 0.53.0

@@ -249,6 +249,11 @@
     },
     {
       "from": "bounded-contexts/authoring/domain/services/evaluation.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/file-refusal.js",
+      "specifier": "../valueobjects/file-refusal.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/services/evaluation.js",
       "to": "bounded-contexts/authoring/domain/valueobjects/schema-model.js",
       "specifier": "../valueobjects/schema-model.js"
     },
@@ -296,6 +301,11 @@
       "from": "bounded-contexts/authoring/domain/valueobjects/file-refusal.js",
       "to": "bounded-contexts/authoring/domain/valueobjects/read-error.js",
       "specifier": "./read-error.js"
+    },
+    {
+      "from": "bounded-contexts/authoring/domain/valueobjects/findings.js",
+      "to": "bounded-contexts/authoring/domain/valueobjects/file-refusal.js",
+      "specifier": "./file-refusal.js"
     },
     {
       "from": "bounded-contexts/authoring/domain/valueobjects/unchecked.js",

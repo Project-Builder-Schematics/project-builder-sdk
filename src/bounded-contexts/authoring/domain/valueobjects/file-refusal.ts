@@ -5,6 +5,10 @@ import { ReadTooLargeError } from "./read-error.ts";
 /** Why the SDK refused a file (E-47). */
 export type FileRefusalCause = "not-utf8" | "unparsable" | "read-ceiling";
 
+// A Record keyed by the type, so a cause added to the type and not here fails to compile.
+const CAUSES: Record<FileRefusalCause, true> = { "not-utf8": true, unparsable: true, "read-ceiling": true };
+export const FILE_REFUSAL_CAUSES = Object.keys(CAUSES) as FileRefusalCause[];
+
 /**
  * A refusal that concerns one file: its content is not valid UTF-8 (E-46), a Dialect cannot parse
  * it (A-162) or it is over the read ceiling (E-41). It leaves the Session usable, so a factory can

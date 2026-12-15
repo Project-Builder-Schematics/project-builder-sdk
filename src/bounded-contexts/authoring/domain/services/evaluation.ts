@@ -1,6 +1,7 @@
 // The run-boundary side of the role `evaluation`: the scope its inputs name (A-122, A-123) and
 // the Findings it hands on, each with the `source` the SDK sets (A-121) and inside the scope (A-124).
 
+import { FILE_REFUSAL_CAUSES } from "../valueobjects/file-refusal.ts";
 import { isPlainObject } from "../valueobjects/schema-model.ts";
 import type { UncheckedFile } from "../valueobjects/unchecked.ts";
 import { globMatcher } from "./glob-match.ts";
@@ -78,13 +79,19 @@ export function handedOnFindings(
   return { result: { items: kept.map((finding) => (Object.hasOwn(finding, "source") ? { ...finding } : { ...finding, source })) } };
 }
 
-/** E-47: the unchecked entries in what an invoked child returned, to be carried into the parent's list. */
+/**
+ * E-47: the unchecked entries in what an invoked child returned, to be carried into the parent's
+ * list. A child built on another SDK version may send an entry the parent's Result would reject,
+ * so only well-formed entries are kept, rebuilt with the known keys.
+ */
 export function receivedUnchecked(result: unknown): UncheckedFile[] {
   if (!isPlainObject(result) || !Array.isArray(result.unchecked)) return [];
-  const entries = result.unchecked.filter(
-    (entry): entry is UncheckedFile => isPlainObject(entry) && typeof entry.path === "string" && typeof entry.cause === "string" && typeof entry.message === "string"
-  );
-  return JSON.parse(JSON.stringify(entries)) as UncheckedFile[];
+  return result.unchecked.flatMap((entry): UncheckedFile[] => {
+    if (!isPlainObject(entry) || typeof entry.path !== "string" || typeof entry.message !== "string") return [];
+    const cause = FILE_REFUSAL_CAUSES.find((known) => known === entry.cause);
+    if (cause === undefined) return [];
+    return [{ path: entry.path, cause, message: entry.message, ...(entry.stopped === true ? { stopped: true } : {}) }];
+  });
 }
 
 /**

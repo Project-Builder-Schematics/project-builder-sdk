@@ -202,8 +202,8 @@ describe("R-8 — the packed package.json declares the codegen bin and the Node 
 // range the root's package.json declares as `engines.pbuilder-engine`. The floor is the first
 // engine that reads the per-Instruction conflict strategy (E-4).
 describe("R-15 — the packed package.json declares the engine range", () => {
-  it("engines.pbuilder-engine is >=0.22.0", () => {
-    expect(packedPackageJson(extracted).engines?.["pbuilder-engine"]).toBe(">=0.22.0");
+  it("engines.pbuilder-engine is >=0.27.3", () => {
+    expect(packedPackageJson(extracted).engines?.["pbuilder-engine"]).toBe(">=0.27.3");
   });
 });
 

@@ -264,3 +264,21 @@ describe("E-48: Findings over the ceiling are cut to fit", () => {
     expect(Buffer.byteLength(JSON.stringify(wide.result))).toBeLessThanOrEqual(1048576);
   });
 });
+
+describe("E-47: a refusal delivered when the evaluation returns", () => {
+  it("lists the file of an op the factory did not await and keeps the returned findings", async () => {
+    const { error, result } = await resultOf(
+      async () => {
+        void typescript.find("broken.ts").addImport("y", "./y");
+        return { items: [finding("r-1", "src/a.ts")] };
+      },
+      { seed: { ...SEED, "broken.ts": "const r = /unterminated" } }
+    );
+
+    expect(error).toBeUndefined();
+    const { items, unchecked } = result as { items: Array<{ rule: string }>; unchecked: Array<{ path: string; cause: string; stopped?: boolean }> };
+    expect(items.map((item) => item.rule)).toEqual(["r-1"]);
+    expect(unchecked).toMatchObject([{ path: "broken.ts", cause: "unparsable" }]);
+    expect(unchecked[0]!.stopped).toBeUndefined();
+  });
+});

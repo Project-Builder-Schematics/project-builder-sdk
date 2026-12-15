@@ -479,6 +479,8 @@ export function defineFactory<O, R = void>(
       try {
         await ctx.dialects.drain();
       } catch (thrown) {
+        // A refusal delivered at drain comes from an op the factory did not await. The Session
+        // already recorded it, so the file is listed as unchecked and the returned findings stand.
         if (source === undefined || !isFileRefusal(thrown)) throw thrown;
       }
       const unchecked = { refused: ctx.session.refusals.entries(), carried: ctx.receivedUnchecked, stoppedAt };
