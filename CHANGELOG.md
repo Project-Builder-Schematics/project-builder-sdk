@@ -24,6 +24,10 @@ for them, not a summary claiming no migration is needed.
   own body assigns the name before the call, no loop around the call writes it, no label comes
   before the call and the name is not a parameter. It is never a partial list and never appears
   beside `resolved`. The field is optional on the `CallArgument` type, so no migration is needed.
+- **Fixed**: a `:=` in the header of an `if`, `switch` or `for` now always declares a new variable
+  for the Go `calls()` trace, as A-254 says. Before, a header such as `for x := "q"; c; {}` was read
+  as a write of an outer `x`, so a later `q(x)` lost its `resolved`. That argument now has the
+  `resolved` of the outer assignment.
 - **Changed**: the architecture pin moves to v0.26.158.
 
 ## 0.55.0

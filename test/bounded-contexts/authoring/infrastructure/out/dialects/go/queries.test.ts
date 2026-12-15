@@ -964,6 +964,11 @@ describe("calls reaching (A-267)", () => {
     expect(json((calls(go("func f(c bool) {", '\tx := "a"', "\tif c {", '\t\tx := "b"', "\t\t_ = x", "\t}", "\tq(x)", "}"), "q")[0]!.args[0] as { resolved?: { text: string } }).resolved?.text)).toBe('"a"');
   });
 
+  it("reads a labeled `:=` that redeclares the name as a write of the outer variable, so the label leaves `reaching` out", () => {
+    const source = go("func f(c bool) (err error) {", '\tx := "a"', "\tif c {", '\t\tx = "b"', "\t}", "L:", "\tx, err := g()", "\tq(x)", "\tgoto L", "}");
+    expect(json(calls(source, "q")[0]!.args[0])).toEqual({ kind: "identifier", text: "x", constant: false });
+  });
+
   it("leaves it out when a loop holds the call and the statement of the call writes the name", () => {
     expect(reaching("func f(c bool) {", '\tx := "a"', "\tfor c {", "\t\tx = q(x)", "\t}", "}")).toEqual(["-"]);
     expect(reaching("func f(c bool, xs []int) {", '\tx := "a"', "\tif c {", '\t\tx = "b"', "\t}", "\tfor range xs {", "\t\tif c {", '\t\t\tx = "c" + q(x)', "\t\t}", "\t}", "}")).toEqual(["-"]);

@@ -327,6 +327,8 @@ function headerDeclaration(owner: Node, child: Node, name: string): Node | undef
   return undefined;
 }
 
+const HEADERS: ReadonlySet<string> = new Set(["if_statement", "expression_switch_statement", "type_switch_statement", "for_clause"]);
+
 /**
  * The identifier that declares the variable `id` names, as Go scopes it: a declaration counts from the end of its
  * statement, and a name an inner block declares is another variable. Undefined for a package-level name (A-254).
@@ -337,7 +339,7 @@ function declarationOf(id: Node): Node | undefined {
   const defining = owner !== null && owner !== undefined && (owner.type === "short_var_declaration" || owner.type === "var_spec" || owner.type === "const_spec" || ((owner.type === "range_clause" || owner.type === "receive_statement") && defines(owner)) || owner.type === "type_switch_statement");
   if (defining && owner.type !== "short_var_declaration") return id;
   // A `:=` in the header of an `if`, `switch` or `for` opens the scope of that statement, so it always declares a new variable.
-  if (defining && owner.parent?.type !== "statement_list") return id;
+  if (defining && owner.parent !== null && HEADERS.has(owner.parent.type)) return id;
   let child: Node = id;
   for (let up = id.parent; up !== null; child = up, up = up.parent) {
     if (up.type === "statement_list") {
