@@ -6,6 +6,25 @@ zero-consumer: the engine repo and the conformance corpus consume this contract 
 beyond any npm consumer, so the breaking/behaviour entries below carry migration text
 for them, not a summary claiming no migration is needed.
 
+## Next release
+
+### A PHP call argument lists every value that can reach it
+
+- **Added**: `reaching` on an element of `args` in a `calls()` entry of the PHP dialect (A-268, under
+  the shared contract of A-266). When a variable argument has no `resolved` because a branch or a
+  block also assigns it, `reaching` lists one value, of the shape of `resolved`, for each plain `=`
+  to the variable in the scope before the call, in source order. It is present only when every
+  write of the variable in the scope is a plain `=`, the scope's own body assigns it before the
+  call, no loop around the call writes it, it is not a parameter or a captured variable, no other
+  call takes it as a whole argument (except `isset` and `empty`), since a by-reference parameter can
+  write it, and the scope has no `extract()`, no variable variable and, outside every function, no
+  `$GLOBALS`. It is
+  never a partial list and never appears beside `resolved`. The field is optional on
+  `PhpCallArgument`, so no migration is needed.
+- **Fixed**: an assignment whose right side holds the call, as in `$q = run($q)`, no longer gives
+  that call `resolved` with the call itself as the value. The write runs after the call, so
+  `resolved` now comes from the assignment before it, if any.
+
 ## 0.56.0
 
 ### Go: selector expressions that are not calls, and every value that can reach a name argument

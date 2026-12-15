@@ -1,12 +1,12 @@
 import type { Node } from "web-tree-sitter";
 import { classify, defineOf, type PhpAssignedValue } from "./assignments.ts";
-import { resolvedOf, type PhpResolvedValue } from "./tracing.ts";
+import { tracesOf, type PhpResolvedValue } from "./tracing.ts";
 import { withTree, type PhpDocument } from "./ast.ts";
 import { TYPE_DECLARATIONS, statements, topLevelTypes, variableName } from "./syntax.ts";
 
 export type PhpReadValue = { text: string; constant: boolean; value?: string | number; name?: string };
 /** An argument of a call: its read value plus the kind of its expression (A-235). */
-export type PhpCallArgument = PhpReadValue & { kind: PhpAssignedValue["kind"]; resolved?: PhpResolvedValue };
+export type PhpCallArgument = PhpReadValue & { kind: PhpAssignedValue["kind"]; resolved?: PhpResolvedValue; reaching?: PhpResolvedValue[] };
 export type PhpCallEntry = {
   callee: string;
   kind: "function" | "method" | "new" | "static" | "shell";
@@ -353,8 +353,7 @@ export function argumentsOf(node: Node, read: Reader): PhpCallArgument[] {
       const name = argument.childForFieldName("name");
       const value = argument.namedChildren.filter((child) => child.id !== name?.id && child.type !== "comment").at(-1)!;
       const kind = value.type === "variadic_unpacking" ? "other" : classify(value).kind;
-      const resolved = value.type === "variable_name" ? resolvedOf(value, node, read) : undefined;
-      return { ...(name !== null && { name: name.text }), ...read(value), kind, ...(resolved !== undefined && { resolved }) };
+      return { ...(name !== null && { name: name.text }), ...read(value), kind, ...(value.type === "variable_name" && tracesOf(value, node, read)) };
     });
 }
 
