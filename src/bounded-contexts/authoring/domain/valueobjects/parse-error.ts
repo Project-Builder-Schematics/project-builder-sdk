@@ -15,6 +15,7 @@
 export class DialectParseError extends Error {
   /** The file, workspace-relative. */
   readonly path: string;
+  override readonly cause = "unparsable" as const;
   /** Where the first syntax error starts, counted from 1. Set only by the tree-sitter Dialects, and only when the tree shows an error. */
   declare readonly line?: number;
   declare readonly column?: number;

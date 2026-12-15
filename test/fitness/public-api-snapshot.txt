@@ -55,6 +55,12 @@
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
+. FileRefusal type: Error & { readonly path: string; readonly cause: FileRefusalCause; }
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause: FileRefusalCause
+  .path: string
 . find function: (path: string) => FoundHandle
 . FoundHandle interface: FoundHandle
   .remove: () => void
@@ -95,7 +101,21 @@
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
+. isFileRefusal function: (error: unknown) => error is FileRefusal
 . move function: (path: string, toDir: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
+. NotUtf8Error class: typeof NotUtf8Error
+  new (path: string): NotUtf8Error
+  .prototype: NotUtf8Error
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (path: string): NotUtf8Error
+ static  .prototype: NotUtf8Error
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 . PendingDirective interface: PendingDirective
   .verb: AuthoringVerb
   .path: string
@@ -230,6 +250,12 @@
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
+./commons FileRefusal type: Error & { readonly path: string; readonly cause: FileRefusalCause; }
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause: FileRefusalCause
+  .path: string
 ./commons find function: (path: string) => FoundHandle
 ./commons FoundHandle interface: FoundHandle
   .remove: () => void
@@ -270,7 +296,21 @@
  static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
  static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
  static  .stackTraceLimit: number
+./commons isFileRefusal function: (error: unknown) => error is FileRefusal
 ./commons move function: (path: string, toDir: string, opts?: { conflict?: ConflictStrategy; }) => WritableHandle
+./commons NotUtf8Error class: typeof NotUtf8Error
+  new (path: string): NotUtf8Error
+  .prototype: NotUtf8Error
+  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+  .stackTraceLimit: number
+ static  new (path: string): NotUtf8Error
+ static  .prototype: NotUtf8Error
+ static  .isError: { (error: unknown): error is Error; (value: unknown): value is Error; }
+ static  .captureStackTrace: { (targetObject: object, constructorOpt?: Function): void; (targetObject: object, constructorOpt?: Function): void; }
+ static  .prepareStackTrace: (err: Error, stackTraces: NodeJS.CallSite[]) => any
+ static  .stackTraceLimit: number
 ./commons PendingDirective interface: PendingDirective
   .verb: AuthoringVerb
   .path: string
@@ -1202,12 +1242,12 @@ reachable DialectModule@index interface: DialectModule<Library>
   .astLibrary: Library
 reachable DialectParseError@parse-error class: DialectParseError
   .path: string
+  .cause: "unparsable"
   .line?: number | undefined
   .column?: number | undefined
   .name: string
   .message: string
   .stack?: string | undefined
-  .cause?: unknown
 reachable DialectSettings@dialect-settings interface: DialectSettings
   .dialect?: string | undefined
   .schema: Readonly<Record<string, SettingDeclaration>>
@@ -1252,6 +1292,13 @@ reachable FieldEntry@queries type: { name: string; type: string; tag?: string; e
   .column: number
 reachable FieldOptions@fields interface: FieldOptions
   .tag?: string | undefined
+reachable FileRefusal@file-refusal type: Error & { readonly path: string; readonly cause: FileRefusalCause; }
+  .name: string
+  .message: string
+  .stack?: string | undefined
+  .cause: FileRefusalCause
+  .path: string
+reachable FileRefusalCause@file-refusal type: "not-utf8" | "unparsable" | "read-ceiling"
 reachable FoundHandle@handle-state interface: FoundHandle
   .remove: () => void
   .path: string
@@ -1632,6 +1679,12 @@ reachable NestOps@index type: { addImport: (ast: SourceFile, name: string, from:
   .addModuleImport: (ast: SourceFile, name: string, from: string) => void
   .addExport: (ast: SourceFile, name: string, from: string) => void
   .getModules: Query<SourceFile, [], import("…/queries").ModuleEntry[]>
+reachable NotUtf8Error@not-utf8-error class: NotUtf8Error
+  .path: string
+  .cause: "not-utf8"
+  .name: string
+  .message: string
+  .stack?: string | undefined
 reachable Op@define-dialect type: (ast: Ast, ...args: never[]) => void
   call (ast: Ast, ...args: never[]): void
 reachable OpExercise@index interface: OpExercise
@@ -1872,12 +1925,12 @@ reachable ReadProperty@queries type: { name: string; text: string; constant: boo
   .value?: string | number | undefined
 reachable ReadTooLargeError@read-error class: ReadTooLargeError
   .path: string
+  .cause: "read-ceiling"
   .size: number
   .limit: number
   .name: string
   .message: string
   .stack?: string | undefined
-  .cause?: unknown
 reachable ReadValue@queries type: Omit<ReadProperty, "name"> & { properties?: ReadProperty[]; spread?: boolean; }
   .value?: string | number | undefined
   .constant: boolean

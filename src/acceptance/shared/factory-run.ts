@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { AuthoringError, pendingDirectives } from "../../commons/index.ts";
+import { AuthoringError, isFileRefusal, pendingDirectives } from "../../commons/index.ts";
 import { cacheStateOf } from "../../bounded-contexts/authoring/domain/services/define-dialect.ts";
 import { runFactoryForTest, type ChildSchematic, type RunResult } from "../../testing/index.ts";
 import type { StepDefinition, World } from "../runner/steps.ts";
@@ -120,9 +120,17 @@ async function replay(run: FactoryRun): Promise<{ result: RunResult; ran: number
     run.handles.clear();
     run.pending = undefined;
     run.findings = [];
-    for (const action of run.actions) {
-      await action(run.handles);
+    try {
+      for (const action of run.actions) {
+        await action(run.handles);
+        ran += 1;
+      }
+    } catch (error) {
+      if (!evaluation || !isFileRefusal(error)) throw error;
+      // The action that ended the evaluation counts as run. The refusal still propagates, and the
+      // factory turns it into the stopped entry of E-47 instead of failing the Run.
       ran += 1;
+      throw error;
     }
     // A pure copy of the Session buffer, so reading it here changes nothing the steps check.
     run.pending = pendingDirectives().map((entry) => `${entry.verb} ${entry.path}`);

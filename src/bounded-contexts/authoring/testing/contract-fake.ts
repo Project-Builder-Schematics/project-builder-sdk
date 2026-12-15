@@ -13,6 +13,7 @@ import type { Batch, ConflictStrategy, Directive } from "../domain/valueobjects/
 import { InvokeUnavailableError } from "../domain/valueobjects/invoke-error.ts";
 import { exceedsEmitBatchBudget } from "../domain/valueobjects/wire.ts";
 import { EMIT_BATCH_BUDGET_BYTES, EMIT_FRAME_ENVELOPE_ALLOWANCE_BYTES, SOURCE_READ_CAP_BYTES } from "../../../shared-kernel/batch-cap.ts";
+import { NotUtf8Error } from "../domain/valueobjects/not-utf8-error.ts";
 import { ReadTooLargeError } from "../domain/valueobjects/read-error.ts";
 import { EmitRejection } from "../domain/ports/emit-rejection.ts";
 import { listMatching } from "./glob-pattern.ts";
@@ -50,10 +51,13 @@ export interface ContractFakeOptions {
   render?: boolean;
 }
 
-// The engine answers -32007 for a file over MaxSourceReadBytes; the fake rejects it the same way.
-function withinReadCap(filePath: string, content: string): string {
+// The engine answers -32007 for a file over MaxSourceReadBytes and -32009 for content that is not
+// valid UTF-8; the fake rejects both the same way. A seed is a string, so a lone surrogate stands
+// for bytes that are not UTF-8.
+function readable(filePath: string, content: string): string {
   const size = Buffer.byteLength(content, "utf8");
   if (size > SOURCE_READ_CAP_BYTES) throw new ReadTooLargeError(filePath, size, SOURCE_READ_CAP_BYTES);
+  if (!content.isWellFormed()) throw new NotUtf8Error(filePath);
   return content;
 }
 
@@ -217,11 +221,11 @@ export class ContractFake implements EngineClient {
     }
     if (this.#tree.has(filePath)) {
       this.lastServed = "tree";
-      return withinReadCap(filePath, this.#tree.get(filePath)!);
+      return readable(filePath, this.#tree.get(filePath)!);
     }
     if (Object.hasOwn(this.#seed, filePath)) {
       this.lastServed = "disk";
-      return withinReadCap(filePath, this.#seed[filePath]!);
+      return readable(filePath, this.#seed[filePath]!);
     }
     return undefined;
   }

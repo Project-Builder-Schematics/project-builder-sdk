@@ -6,6 +6,8 @@
 import type { EngineClient, InvokeInputs } from "../../ports/engine-client.ts";
 import type { Batch, Directive } from "../../valueobjects/wire.ts";
 import { toAuthoringError } from "../../valueobjects/authoring-error.ts";
+import { isFileRefusal } from "../../valueobjects/file-refusal.ts";
+import { RefusalLedger } from "../../valueobjects/unchecked.ts";
 
 const dirOf = (path: string): string => path.slice(0, path.lastIndexOf("/") + 1);
 const baseOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
@@ -38,6 +40,8 @@ function touchedPaths(directive: Directive): readonly string[] {
 }
 
 export class Session {
+  /** The files this Session was refused (E-47), whether or not the factory caught the refusal. */
+  readonly refusals = new RefusalLedger();
   readonly #client: EngineClient;
   readonly #pending: Directive[] = [];
   readonly #versions = new Map<string, number>();
@@ -91,12 +95,21 @@ export class Session {
 
   async read(path: string): Promise<string | undefined> {
     await this.flush();
-    return this.#client.read(path);
+    return this.#readRecorded(path);
   }
 
   // A-170: reads the engine as it is, with no flush, so pending edits stay pending.
   peek(path: string): Promise<string | undefined> {
-    return this.#client.read(path);
+    return this.#readRecorded(path);
+  }
+
+  async #readRecorded(path: string): Promise<string | undefined> {
+    try {
+      return await this.#client.read(path);
+    } catch (error) {
+      if (isFileRefusal(error)) this.refusals.record(error);
+      throw error;
+    }
   }
 
   peekList(pattern: string, ignore?: readonly string[]): Promise<readonly string[]> {

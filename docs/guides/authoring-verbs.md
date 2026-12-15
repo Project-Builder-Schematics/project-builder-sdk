@@ -433,7 +433,8 @@ A dialect handle reads the same way. `read()` and `inspect()` reject with the er
 op such as `.modify()` returns no promise of its own, so the next `await` of the handle throws
 it, and a handle that is never awaited fails the factory when the run ends. Catching the error
 from a later `read()` or `inspect()` on the same handle covers that op too, since it is the same
-file and the same limit: its edit is dropped and the run goes on.
+file and the same limit: its edit is dropped and the run goes on. `ReadTooLargeError.cause` is
+`"read-ceiling"`.
 
 An [evaluator](./results-and-evaluators.md#evaluators) can turn the error into a
 finding of its own, so a large file shows up in its report instead of failing the evaluation:
@@ -466,6 +467,58 @@ export default async (input: Input): Promise<Result> => {
 When the error is not caught, the runner writes one machine-readable line to stderr before its
 failure note, so the engine can tell this failure from any other factory failure without
 parsing the note (see the [wire spec](../contracts/engine-sdk-wire-spec.md#naming-the-factory-in-messages)).
+The line is the same for the other two file refusals, with the kind `not_utf8` or `unparsable`
+(R-16):
+
+```text
+pbuilder-runner-fault: {"kind":"read_ceiling_exceeded","path":"dist/bundle.js","size":8388609,"limit":8388608}
+pbuilder-runner-fault: {"kind":"not_utf8","path":"assets/logo.png"}
+pbuilder-runner-fault: {"kind":"unparsable","path":"src/broken.ts"}
+```
+
+### A file that is not valid UTF-8
+
+A read of content that is not valid UTF-8 text, such as an image or a compiled file, rejects with
+`NotUtf8Error`, from `@pbuilder/sdk/commons` (E-46). It carries the file's `path`, workspace-relative,
+and its message is `the file "<path>" is not valid UTF-8 text`: it names the file and never echoes
+its bytes. It is a file refusal like the read-ceiling error above and the parse error below, so
+catching it leaves the run usable and the factory's other writes still commit. It does not fail the
+Session the way a rejected op does (A-10). Uncaught, the factory fails and nothing is written,
+except in an [evaluator](./results-and-evaluators.md#files-an-evaluation-could-not-check).
+
+```ts
+import { create, find, NotUtf8Error } from "@pbuilder/sdk/commons";
+
+try {
+  await find("assets/logo.png").read();
+} catch (error) {
+  if (!(error instanceof NotUtf8Error)) throw error;
+  create("report.txt", { template: `skipped ${error.path}`, options: {} });
+}
+```
+
+### Catching every file refusal: `isFileRefusal`
+
+The three refusals above concern one file and leave the run usable. `isFileRefusal(error)`, from
+`@pbuilder/sdk/commons`, recognises all of them, so a factory that skips any file it cannot read
+catches one family and not three classes. It narrows the error to `FileRefusal`, which carries the
+`path` and a `cause`: `"not-utf8"`, `"unparsable"` or `"read-ceiling"`. A missing requirement
+(`RequirementNotDeclaredError`) is not a file refusal, and neither is any other error, so a bug in
+the factory still surfaces.
+
+```ts
+import { glob, isFileRefusal } from "@pbuilder/sdk/commons";
+
+const skipped: string[] = [];
+for (const file of await glob("src/**/*")) {
+  try {
+    await file.read();
+  } catch (error) {
+    if (!isFileRefusal(error)) throw error;
+    skipped.push(`${error.path}: ${error.cause}`);
+  }
+}
+```
 
 ### A file the dialect cannot parse
 
@@ -486,7 +539,7 @@ An evaluator runs over code it does not control, such as a generated file or a f
 middle of a merge. It can skip the file and report the others:
 
 ```ts
-import { DialectParseError } from "@pbuilder/sdk/commons";
+import { isFileRefusal } from "@pbuilder/sdk/commons";
 import * as ts from "@pbuilder/sdk/typescript";
 
 for (const file of await ts.glob("src/**/*.ts")) {
@@ -495,10 +548,15 @@ for (const file of await ts.glob("src/**/*.ts")) {
       items.push({ rule: "weak-hash", message: "use a stronger hash", severity: "warning", path: file.path });
     }
   } catch (error) {
-    if (!(error instanceof DialectParseError)) throw error;
+    if (!isFileRefusal(error)) throw error;
   }
 }
 ```
+
+In an evaluator, a file skipped like this is not lost: the Reply lists it as
+[unchecked](./results-and-evaluators.md#files-an-evaluation-could-not-check) unless the evaluator
+reports a finding on that path. `DialectParseError.cause` is `"unparsable"`; it is the refusal's own
+name, never the error the parser threw.
 
 ## Many files at once: `glob(pattern, { ignore })`
 

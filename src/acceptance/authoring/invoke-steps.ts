@@ -177,6 +177,14 @@ export const INVOKE_STEPS: readonly StepDefinition[] = [
       }),
   },
   {
+    phrase: 'a child schematic "{child}" that declares the role "evaluation" and reads the file "{path}" without handling the refusal',
+    run: (world, [name, path]) =>
+      defineChild(world, name as string, (spec) => {
+        spec.role = "evaluation";
+        spec.behaviours.push(() => find(path as string).read());
+      }),
+  },
+  {
     phrase: 'the author reports the findings of the child schematic "{child}"',
     run: (world, [name]) => {
       const run = factoryRun(world);

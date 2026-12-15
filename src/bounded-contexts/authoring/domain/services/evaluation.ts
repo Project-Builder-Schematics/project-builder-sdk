@@ -1,8 +1,11 @@
 // The run-boundary side of the role `evaluation`: the scope its inputs name (A-122, A-123) and
 // the Findings it hands on, each with the `source` the SDK sets (A-121) and inside the scope (A-124).
 
+import { FILE_REFUSAL_CAUSES } from "../valueobjects/file-refusal.ts";
 import { isPlainObject } from "../valueobjects/schema-model.ts";
+import type { UncheckedFile } from "../valueobjects/unchecked.ts";
 import { globMatcher } from "./glob-match.ts";
+import { RESULT_CEILING_BYTES } from "./schema/schema-validate.ts";
 
 /** Whether a workspace-relative path is in the scope. */
 export type InScope = (path: string) => boolean;
@@ -74,4 +77,130 @@ export function handedOnFindings(
   if (sourced !== -1) return { problem: `Result.items[${sourced}].source is set by the SDK, and a finding may not set it` };
   const kept = findings.items.filter((finding) => inScope === undefined || typeof finding.path !== "string" || inScope(finding.path));
   return { result: { items: kept.map((finding) => (Object.hasOwn(finding, "source") ? { ...finding } : { ...finding, source })) } };
+}
+
+/**
+ * E-47: the unchecked entries in what an invoked child returned, to be carried into the parent's
+ * list. A child built on another SDK version may send an entry the parent's Result would reject,
+ * so only well-formed entries are kept, rebuilt with the known keys.
+ */
+export function receivedUnchecked(result: unknown): UncheckedFile[] {
+  if (!isPlainObject(result) || !Array.isArray(result.unchecked)) return [];
+  return result.unchecked.flatMap((entry): UncheckedFile[] => {
+    if (!isPlainObject(entry) || typeof entry.path !== "string" || typeof entry.message !== "string") return [];
+    const cause = FILE_REFUSAL_CAUSES.find((known) => known === entry.cause);
+    if (cause === undefined) return [];
+    return [{ path: entry.path, cause, message: entry.message, ...(entry.stopped === true ? { stopped: true } : {}) }];
+  });
+}
+
+/**
+ * E-47: what the evaluation could not check. `refused` holds every file the Session was refused
+ * and `carried` the entries of invoked children; a file is handled when `items` holds a finding
+ * on that path, and the refusal that ended the factory is marked `stopped`. One entry per path,
+ * sorted by path.
+ */
+export function uncheckedFiles(
+  refused: readonly UncheckedFile[],
+  carried: readonly UncheckedFile[],
+  items: readonly Finding[],
+  stoppedAt?: string
+): UncheckedFile[] {
+  const handled = new Set(items.map((finding) => finding.path).filter((path): path is string => typeof path === "string"));
+  const byPath = new Map<string, UncheckedFile>();
+  for (const entry of [...refused, ...carried]) {
+    const known = byPath.get(entry.path);
+    byPath.set(entry.path, known === undefined ? entry : known.stopped === true || entry.stopped !== true ? known : { ...known, stopped: true });
+  }
+  const stopped = stoppedAt === undefined ? undefined : byPath.get(stoppedAt);
+  if (stopped !== undefined) byPath.set(stopped.path, { path: stopped.path, cause: stopped.cause, message: stopped.message, stopped: true });
+  return [...byPath.values()].filter((entry) => !handled.has(entry.path)).sort((a, b) => compareText(a.path, b.path));
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+// The numbers of a range's start and end, so an absent range sorts before any range.
+function rangeOf(finding: Finding): number[] {
+  const range = finding.range;
+  if (!isPlainObject(range)) return [];
+  const point = (value: unknown): number[] => (isPlainObject(value) ? [Number(value.line), Number(value.column)] : []);
+  return [...point(range.start), ...point(range.end)];
+}
+
+// L-10: the path first, with the findings that have none before every finding that has one, then the range.
+function byPathThenRange(a: Finding, b: Finding): number {
+  const pathA = typeof a.path === "string" ? a.path : undefined;
+  const pathB = typeof b.path === "string" ? b.path : undefined;
+  if (pathA !== pathB) return pathA === undefined ? -1 : pathB === undefined ? 1 : compareText(pathA, pathB);
+  const rangeA = rangeOf(a);
+  const rangeB = rangeOf(b);
+  for (let i = 0; i < rangeA.length || i < rangeB.length; i++) {
+    const [x, y] = [rangeA[i], rangeB[i]];
+    if (x !== y) return x === undefined ? -1 : y === undefined ? 1 : x - y;
+  }
+  return 0;
+}
+
+const byL10 = (a: Finding, b: Finding): number => byPathThenRange(a, b) || compareText(String(a.rule), String(b.rule));
+
+const severityRank = (finding: Finding): number => (finding.severity === "error" ? 0 : 1);
+
+const encodedBytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value), "utf8");
+
+/** A Findings Result as the SDK sends it: `unchecked` and `truncated` are present only when they say something. */
+export interface RepliedFindings {
+  items: Finding[];
+  unchecked?: UncheckedFile[];
+  truncated?: { findingsTotal: number; findingsReported: number; uncheckedTotal?: number; uncheckedReported?: number };
+}
+
+/**
+* E-48: the Findings Result that leaves the factory, in the order the factory reported. When the
+ * JSON encoding goes past the ceiling of E-40, the findings are cut to the longest prefix of this order that fits: `error` before `warning`, then L-10 (path, range,
+ * rule), ties in the order reported; the kept ones are sent in the order of L-10. `unchecked` is cut
+ * last, in path order, and only when the Result does not fit with no finding at all.
+ */
+export function fitFindings(items: readonly Finding[], unchecked: readonly UncheckedFile[]): RepliedFindings {
+  const reply = (kept: Finding[], listed: readonly UncheckedFile[], counts?: NonNullable<RepliedFindings["truncated"]>): RepliedFindings => ({
+    items: kept,
+    ...(listed.length === 0 ? {} : { unchecked: [...listed] }),
+    ...(counts === undefined ? {} : { truncated: counts }),
+  });
+  const reported = items.map((finding, index) => ({ finding, index }));
+  const whole = reply(reported.map((entry) => entry.finding), unchecked);
+  if (encodedBytes(whole) <= RESULT_CEILING_BYTES) return whole;
+
+  const selection = [...reported].sort(
+    (a, b) => severityRank(a.finding) - severityRank(b.finding) || byL10(a.finding, b.finding) || a.index - b.index
+  );
+  const keep = (count: number): Finding[] =>
+    selection
+      .slice(0, count)
+      .sort((a, b) => byL10(a.finding, b.finding) || a.index - b.index)
+      .map((entry) => entry.finding);
+  const cutFindings = (count: number): RepliedFindings =>
+    reply(keep(count), unchecked, { findingsTotal: items.length, findingsReported: count });
+  const cutUnchecked = (count: number): RepliedFindings =>
+    reply([], unchecked.slice(0, count), {
+      findingsTotal: items.length,
+      findingsReported: 0,
+      uncheckedTotal: unchecked.length,
+      uncheckedReported: count,
+    });
+  const largest = (count: number, fits: (n: number) => boolean): number => {
+    let [low, high] = [0, count];
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      if (fits(middle)) low = middle;
+      else high = middle - 1;
+    }
+    return low;
+  };
+
+  if (encodedBytes(cutFindings(0)) <= RESULT_CEILING_BYTES) {
+    return cutFindings(largest(items.length - 1, (count) => encodedBytes(cutFindings(count)) <= RESULT_CEILING_BYTES));
+  }
+  return cutUnchecked(largest(unchecked.length, (count) => encodedBytes(cutUnchecked(count)) <= RESULT_CEILING_BYTES));
 }

@@ -10,6 +10,7 @@ import { CONFORMANCE_STEPS } from "./authoring/conformance-steps.ts";
 import { EVALUATION_STEPS } from "./authoring/evaluation-steps.ts";
 import { GLOB_STEPS } from "./authoring/glob-steps.ts";
 import { HANDLE_STEPS } from "./authoring/handle-steps.ts";
+import { INCOMPLETE_RUN_STEPS } from "./authoring/incomplete-run-steps.ts";
 import { TYPE_AWARE_STEPS } from "./authoring/type-aware-steps.ts";
 import { SESSION_STEPS } from "./authoring/session-steps.ts";
 import { ROOT_RESULT_STEPS } from "./execution/root-result-steps.ts";
@@ -39,6 +40,7 @@ export const STEP_DEFINITIONS: readonly StepDefinition[] = [
   ...ROOT_RESULT_STEPS,
   ...CODEGEN_STEPS,
   ...EVALUATION_STEPS,
+  ...INCOMPLETE_RUN_STEPS,
   ...RUNNER_MANIFEST_STEPS,
   ...SDK_IMPORT_STEPS,
   ...DIALECT_SETTINGS_REPORT_STEPS,

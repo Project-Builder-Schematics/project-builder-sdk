@@ -13,6 +13,7 @@
  */
 export class ReadTooLargeError extends Error {
   readonly path: string;
+  override readonly cause = "read-ceiling" as const;
   /** The file's size in bytes. */
   readonly size: number;
   /** The largest file a read serves, in bytes. */
